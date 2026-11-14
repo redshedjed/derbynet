@@ -12,6 +12,8 @@
 #   sudo derbynet-pi sync      Standby: copy from the server now
 #   sudo derbynet-pi export    Server: refresh the copy the standby pulls
 #   derbynet-pi desktop    Start the kiosk browser (run at desktop login)
+#   sudo derbynet-pi video-sync      Video hub: fetch the network cameras now
+#   derbynet-pi frame NAME > x.jpg   Video hub: save a still from a camera
 #
 # How Pis find the server: a server announces itself on the local network
 # (DNS-SD service _derbynet._tcp, via avahi), and also publishes an alias name,
@@ -37,7 +39,19 @@ RSYNC_SECRETS=/etc/derbynet-rsyncd.secrets
 AVAHI_SERVICE=/etc/avahi/services/derbynet.service
 SERVICE_TYPE=_derbynet._tcp
 SYNC_USER=derbynet
-KNOWN_ROLES="server standby kiosk"
+KNOWN_ROLES="server standby kiosk video"
+# Video hub (the "video" role): go2rtc pulls each network camera's stream once
+# and re-serves it as WebRTC; nginx passes on just the parts DerbyNet uses,
+# under /derbynet-video/.
+VIDEO_USER=derbynet-video
+VIDEO_DIR=/var/lib/derbynet-video
+GO2RTC=/usr/local/bin/go2rtc
+GO2RTC_CONF=/etc/derbynet-video/go2rtc.yaml
+GO2RTC_API=http://127.0.0.1:1984
+NGINX_SNIPPETS=/etc/nginx/derbynet.d
+# The network cameras from DerbyNet's Settings > Cameras, as last fetched
+# ("stream address" lines; the addresses may hold camera passwords)
+SETTINGS_CAMERAS=$STATE/network-cameras
 # SQLite files are copied with sqlite3's .backup, never directly, since a
 # direct copy of a database being written can be corrupt.
 SQLITE_EXCLUDES=('--exclude=*.sqlite' '--exclude=*.sqlite3' '--exclude=*-journal' '--exclude=*-wal' '--exclude=*-shm')
@@ -56,6 +70,9 @@ load_conf() {
     SERVER_ALIAS="derbynet"
     SYNC_PASSWORD=""
     DERBYNET_SERVER=""
+    HUB_USER=Photo
+    HUB_PASSWORD=flashbulb
+    VIDEO_WEBRTC_CANDIDATES=""
     for f in "$ETC_CONF" "$BOOT_CONF" ; do
         [ -f "$f" ] && . <(sed -e 's/\r$//' "$f")
     done
@@ -66,7 +83,8 @@ load_conf() {
     # mean kiosk.
     ROLES=$(echo " $ROLES " | sed -e 's/ backup / standby /g' \
              -e 's/ replay-camera / kiosk /g' -e 's/ replay / kiosk /g' -e 's/ camera / kiosk /g' \
-             -e 's/ photo-station / kiosk /g' -e 's/ photostand / kiosk /g' -e 's/ photo / kiosk /g')
+             -e 's/ photo-station / kiosk /g' -e 's/ photostand / kiosk /g' -e 's/ photo / kiosk /g' \
+             -e 's/ video-hub / video /g' -e 's/ hub / video /g' -e 's/ rtsp / video /g')
     # (Each role once)
     ROLES=$(echo $ROLES | tr ' ' '\n' | awk '!seen[$0]++' | tr '\n' ' ')
     ROLES=$(echo $ROLES)
@@ -281,13 +299,21 @@ cmd_apply() {
     mkdir -p "$STATE"
 
     # Web server: on for server and standby (a standby is "warm": ready to
-    # serve the moment it's promoted).
+    # serve the moment it's promoted).  A video hub needs nginx, but not PHP.
     local fpm
     fpm=$(php_fpm_unit)
     if has_role server || has_role standby ; then
-        enable_units on nginx "$fpm"
+        enable_units on "$fpm"
     else
-        enable_units off nginx "$fpm"
+        enable_units off "$fpm"
+    fi
+    # Before nginx (re)starts, so it picks up the hub's locations
+    apply_video
+    if has_role server || has_role standby || has_role video ; then
+        enable_units on nginx
+        systemctl try-reload-or-restart --no-block nginx >/dev/null 2>&1
+    else
+        enable_units off nginx
     fi
 
     # Announcement and alias: only the server.
@@ -332,6 +358,208 @@ cmd_apply() {
     fi
 
     echo "$ROLES" > "$STATE/applied-roles"
+}
+
+######## Video hub
+
+# Prints "stream address" for each network camera, as last fetched from
+# DerbyNet's Settings > Cameras.  Needs root (the addresses may hold camera
+# passwords); see published_camera_names for just the names.
+video_cameras() {
+    local name src
+    [ -r "$SETTINGS_CAMERAS" ] || return 0
+    while read -r name src ; do
+        [[ "$name" =~ ^[A-Za-z0-9_-]{1,64}$ ]] && [ -n "$src" ] && echo "$name $src"
+    done < "$SETTINGS_CAMERAS"
+}
+
+# The camera names this hub is serving, readable without root.
+published_camera_names() {
+    sed -e 's/.*\[//' -e 's/\].*//' -e 's/[",]/ /g' "$VIDEO_DIR/www/cameras.json" 2>/dev/null
+}
+
+yaml_quote() {
+    printf "'%s'" "$(printf '%s' "$1" | sed -e "s/'/''/g")"
+}
+
+write_go2rtc_conf() {
+    local tmp="$GO2RTC_CONF.tmp" name src c
+    mkdir -p "$(dirname "$GO2RTC_CONF")"
+    {
+        cat <<'EOF'
+# Written by derbynet-pi from the network cameras in DerbyNet's Settings >
+# Cameras, and rewritten whenever they change: change them there, not here.
+api:
+  # Only this Pi talks to go2rtc directly.  nginx passes on the one part
+  # DerbyNet uses (WebRTC setup, under /derbynet-video/); the rest, including
+  # go2rtc's web page and config editor, stays private.  To see go2rtc's web
+  # page from a laptop:
+  #   ssh -L 1984:127.0.0.1:1984 <user>@<this Pi>    then open http://localhost:1984
+  listen: "127.0.0.1:1984"
+rtsp:
+  # Not re-served as RTSP; browsers get WebRTC
+  listen: ""
+webrtc:
+  listen: ":8555"
+  # Race venues often have no internet, so no STUN: the cameras, this Pi, and
+  # the browsers are all on the local network.
+  ice_servers: []
+EOF
+        if [ -n "$VIDEO_WEBRTC_CANDIDATES" ] ; then
+            echo "  # From VIDEO_WEBRTC_CANDIDATES"
+            echo "  candidates:"
+            for c in $VIDEO_WEBRTC_CANDIDATES ; do
+                echo "    - $(yaml_quote "$c")"
+            done
+        fi
+        echo "streams:"
+        video_cameras | while read -r name src ; do
+            echo "  $name: $(yaml_quote "$src")"
+        done
+    } > "$tmp"
+    # Camera passwords are in here
+    chgrp "$VIDEO_USER" "$tmp" 2>/dev/null
+    chmod 640 "$tmp"
+    mv -f "$tmp" "$GO2RTC_CONF"
+}
+
+# Just the camera names: DerbyNet reads this to check it can reach the hub.
+write_cameras_json() {
+    local names
+    mkdir -p "$VIDEO_DIR/www"
+    names=$(video_cameras | cut -d' ' -f1 | sed -e 's/.*/"&"/' | paste -sd, -)
+    echo "{\"cameras\": [$names]}" > "$VIDEO_DIR/www/cameras.json.tmp"
+    chmod 644 "$VIDEO_DIR/www/cameras.json.tmp"
+    mv -f "$VIDEO_DIR/www/cameras.json.tmp" "$VIDEO_DIR/www/cameras.json"
+}
+
+# Included in the server block of the nginx site that setup.sh writes.
+write_video_nginx() {
+    mkdir -p "$NGINX_SNIPPETS"
+    cat > "$NGINX_SNIPPETS/video.conf" <<EOF
+# Written by derbynet-pi for the video role.  Passes on just the part of
+# go2rtc's API that DerbyNet uses.
+location = /derbynet-video/cameras.json {
+    alias $VIDEO_DIR/www/cameras.json;
+    default_type application/json;
+    add_header Cache-Control no-store;
+}
+location = /derbynet-video/api/webrtc {
+    limit_except POST { deny all; }
+    proxy_pass $GO2RTC_API/api/webrtc;
+    proxy_read_timeout 25s;
+}
+EOF
+}
+
+apply_video() {
+    if has_role video ; then
+        [ -x "$GO2RTC" ] || log "go2rtc isn't installed; re-run setup.sh (with internet access) for the video role"
+        mkdir -p "$VIDEO_DIR/www" "$STATE"
+        write_video_nginx
+        write_go2rtc_conf
+        write_cameras_json
+        enable_units on derbynet-go2rtc.service derbynet-video-sync.timer
+        systemctl restart --no-block derbynet-go2rtc.service >/dev/null 2>&1
+    else
+        rm -f "$NGINX_SNIPPETS/video.conf"
+        enable_units off derbynet-go2rtc.service derbynet-video-sync.timer
+    fi
+}
+
+# Video hub (run by derbynet-video-sync.timer, every 15 seconds): fetches the
+# network cameras from DerbyNet's Settings > Cameras and applies any change.
+# Logs in to DerbyNet as HUB_USER (the Photo role, by default), since camera
+# addresses can include passwords.  Also tells DerbyNet this hub's address,
+# which it uses if its video hub setting is empty.
+cmd_video_sync() {
+    need_root video-sync
+    load_conf
+    has_role video || exit 0
+    mkdir -p "$STATE"
+    local url jar errf ip hub_urls list status attempt
+    url=$(server_url)
+    if [ -z "$url" ] ; then
+        video_sync_failed "no DerbyNet server found"
+        return
+    fi
+    jar="$STATE/video-sync-cookies"
+    errf=$(mktemp)
+    ip=$(primary_ipv4)
+    hub_urls="http://$(hostname).local/derbynet-video${ip:+ http://$ip/derbynet-video}"
+    # Try with the session from last time; log in again only if it's expired.
+    for attempt in 1 2 ; do
+        list=$(curl --insecure --silent --max-time 15 -b "$jar" -c "$jar" \
+                    --data-urlencode action=video.hub-sync --data-urlencode "hub-urls=$hub_urls" \
+                    "$url/action.php" \
+                   | python3 -c "$VIDEO_SYNC_PARSER" 2> "$errf")
+        status=$?
+        [ $status -eq 3 ] && [ $attempt -eq 1 ] || break
+        if ! curl --insecure --silent --max-time 10 -b "$jar" -c "$jar" \
+                  --data-urlencode action=role.login --data-urlencode "name=$HUB_USER" \
+                  --data-urlencode "password=$HUB_PASSWORD" "$url/action.php" | grep -q '"success"' ; then
+            video_sync_failed "couldn't log in to $url as $HUB_USER (see HUB_USER and HUB_PASSWORD)"
+            rm -f "$errf"
+            return
+        fi
+    done
+    if [ $status -eq 3 ] ; then
+        echo "logged in as $HUB_USER, but that role may not fetch the camera list" > "$errf"
+    fi
+    if [ $status -ne 0 ] ; then
+        video_sync_failed "$url: $(head -c 300 "$errf")"
+        rm -f "$errf"
+        return
+    fi
+    rm -f "$errf"
+    ( umask 077 ; { [ -n "$list" ] && printf '%s\n' "$list" ; } > "$SETTINGS_CAMERAS.new" )
+    if cmp -s "$SETTINGS_CAMERAS.new" "$SETTINGS_CAMERAS" ; then
+        rm -f "$SETTINGS_CAMERAS.new"
+    else
+        mv -f "$SETTINGS_CAMERAS.new" "$SETTINGS_CAMERAS"
+        log "network cameras changed in DerbyNet's Settings: $(echo $(video_cameras | cut -d' ' -f1))"
+        write_go2rtc_conf
+        write_cameras_json
+        systemctl restart --no-block derbynet-go2rtc.service >/dev/null 2>&1
+    fi
+    rm -f "$STATE/video-sync-error"
+    echo "$url" > "$STATE/video-synced-from"
+    date +%s > "$STATE/video-synced"
+}
+
+video_sync_failed() {
+    # Log only when the problem changes, not every 15 seconds.
+    if [ "$(cat "$STATE/video-sync-error" 2>/dev/null)" != "$1" ] ; then
+        log "couldn't get the network cameras from DerbyNet (keeping the last ones): $1"
+    fi
+    echo "$1" > "$STATE/video-sync-error"
+}
+
+# Reads action.video.hub-sync's response; prints "stream address" lines.
+# Exits 3 if not logged in, 2 (with the reason on stderr) for other failures.
+VIDEO_SYNC_PARSER='
+import json, re, sys
+try:
+    d = json.load(sys.stdin)
+except Exception:
+    sys.exit("no answer, or not one from DerbyNet")
+o = d.get("outcome") or {}
+if o.get("code") == "notauthorized":
+    sys.exit(3)
+if o.get("summary") != "success":
+    print("DerbyNet said: %s (is it up to date?)" % (o.get("description") or o.get("code")), file=sys.stderr)
+    sys.exit(2)
+for c in d.get("cameras") or []:
+    name, url = str(c.get("stream", "")), str(c.get("url", ""))
+    if re.fullmatch(r"[A-Za-z0-9_-]{1,64}", name) and re.fullmatch(r"\S+", url):
+        print(name, url)
+'
+
+# Video hub: writes a still from camera NAME to stdout, e.g. for aiming it.
+cmd_frame() {
+    [ -n "$1" ] || die "usage: derbynet-pi frame NAME > picture.jpg   (NAME: one of $(echo $(published_camera_names)))"
+    [ -t 1 ] && die "redirect the output to a file: derbynet-pi frame $1 > $1.jpg"
+    curl --fail --silent --show-error --max-time 25 "$GO2RTC_API/api/frame.jpeg?src=$1"
 }
 
 # Server (run by derbynet-alias.service): publish SERVER_ALIAS.local as an
@@ -595,6 +823,24 @@ cmd_status() {
         fi
     fi
 
+    if has_role video ; then
+        local names synced
+        echo "Video hub:   go2rtc $(svc_state derbynet-go2rtc.service), nginx $(svc_state nginx)"
+        [ -x "$GO2RTC" ] || echo "  WARNING: go2rtc isn't installed; re-run setup.sh with internet access"
+        names=$(echo $(published_camera_names))
+        [ -n "$names" ] || names="none yet (in DerbyNet, Settings > Cameras > Use a network camera)"
+        echo "Network cameras: $names"
+        if [ -f "$STATE/video-synced" ] ; then
+            synced=$(cat "$STATE/video-synced")
+            echo "Camera list: from $(cat "$STATE/video-synced-from" 2>/dev/null)," \
+                 "$(( $(date +%s) - synced )) seconds ago"
+        else
+            echo "Camera list: not fetched from DerbyNet yet (sync timer $(svc_state derbynet-video-sync.timer))"
+        fi
+        [ -s "$STATE/video-sync-error" ] && echo "  WARNING: $(cat "$STATE/video-sync-error")"
+        echo "  Hub address: http://$(hostname).local/derbynet-video  (DerbyNet fills this in itself)"
+    fi
+
     if has_role standby ; then
         echo "Copying:     timer $(svc_state derbynet-sync.timer), last from $(cat "$STATE/synced-from" 2>/dev/null || echo -)"
         echo "Data as of:  $(last_sync_text)"
@@ -637,6 +883,26 @@ cmd_doctor() {
         echo "Keyboards (a photo stand's USB barcode scanner shows up as one):"
         ls /dev/input/by-id 2>/dev/null | grep -- '-event-kbd$' | sed -e 's/^/    /'
         ls /dev/input/by-id 2>/dev/null | grep -q . || echo "    none"
+    fi
+    if has_role video ; then
+        echo "Network cameras (one that isn't answering takes up to 20 seconds):"
+        local name res codecs
+        for name in $(published_camera_names) ; do
+            res=$(curl --silent --max-time 20 -o /dev/null -w '%{http_code} %{size_download}' \
+                       "$GO2RTC_API/api/frame.jpeg?src=$name")
+            codecs=$(curl --silent --max-time 5 "$GO2RTC_API/api/streams?src=$name" \
+                         | grep -o -E 'H264|H265|HEVC|MJPEG' | sort -u | tr '\n' ' ')
+            case "$res" in
+                200*) echo "    $name: OK (video ${codecs:-?})" ;;
+                *) echo "    $name: NOT WORKING (go2rtc: ${res%% *}); check its address, user name and password" ;;
+            esac
+            case "$codecs" in
+                *H265*|*HEVC*)
+                    echo "      WARNING: $name sends H.265, which browsers can't show; set the camera to H.264" ;;
+            esac
+        done
+        [ -n "$(published_camera_names)" ] || echo "    none yet"
+        command -v ffmpeg >/dev/null || echo "  NOTE: without ffmpeg, the stills above (and derbynet-pi frame) may fail for H.264 cameras"
     fi
 }
 
@@ -733,5 +999,7 @@ case "$1" in
     status|"") cmd_status ;;
     doctor) cmd_doctor ;;
     desktop) cmd_desktop ;;
-    *) sed -n -e '3,20p' "$0" | sed -e 's/^# \{0,1\}//' ; exit 1 ;;
+    video-sync) cmd_video_sync ;;
+    frame) load_conf ; cmd_frame "$2" ;;
+    *) sed -n -e '3,22p' "$0" | sed -e 's/^# \{0,1\}//' ; exit 1 ;;
 esac

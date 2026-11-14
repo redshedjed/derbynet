@@ -92,7 +92,8 @@ if ($is_action) {
       !($args['action'] == 'timer-message' && $args['message'] == 'HEARTBEAT') &&
       // replay.poll comes several times a second; logging it would
       // flood ActionHistory.
-      array_search($args['action'], array('role.login', 'vote.cast', 'replay.poll')) === false) {
+      array_search($args['action'], array('role.login', 'vote.cast', 'replay.poll',
+                                          'video.webrtc', 'video.hub-sync')) === false) {
     record_action($args);
   }
 }

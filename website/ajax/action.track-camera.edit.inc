@@ -3,7 +3,8 @@
 // Dashboard says where each comes from.
 //
 // $_POST['name']  the camera
-// $_POST['op']    'add', 'rename', 'update', 'delete', 'up', 'down' or 'assign'
+// $_POST['op']    'add', 'rename', 'update', 'delete', 'up', 'down', 'assign'
+//                 or 'network'
 // For 'rename':   $_POST['new_name']
 // For 'update', any of:
 //   $_POST['enabled']   0/1
@@ -13,6 +14,9 @@
 // For 'assign' (the Kiosk Dashboard, when a kiosk is signed in):
 //   $_POST['kiosk']     the kiosk's address ('' for no source)
 //   $_POST['device']    which of the kiosk's cameras, by its name
+// For 'network' (Settings > Cameras): the camera is a network camera, served
+// by the video hub (inc/video-hub.inc), in place of any kiosk's camera:
+//   $_POST['url']       its address, e.g. rtsp://user:password@192.168.1.60/stream1
 //
 // Setting cameras up is for the Administrator; assigning them to a kiosk's
 // cameras is also for whoever runs the Kiosk Dashboard.
@@ -57,6 +61,16 @@ if (!have_permission($op == 'assign' ? (SET_UP_PERMISSION | CONTROL_RACE_PERMISS
     $device = isset($_POST['device']) ? substr(trim($_POST['device']), 0, 250) : '';
     set_camera_source($name, $kiosk, $device);
     json_success();
+  } else if ($op == 'network') {
+    require_once('inc/video-hub.inc');
+    $url = isset($_POST['url']) ? trim($_POST['url']) : '';
+    $problem = network_camera_url_problem($url);
+    if ($problem !== '') {
+      json_failure('bad-url', $problem);
+    } else {
+      set_camera_url($name, $url);
+      json_success();
+    }
   } else {
     json_failure('bad-op', 'Unrecognized op: '.$op);
   }

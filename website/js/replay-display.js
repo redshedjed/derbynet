@@ -382,7 +382,10 @@ function sync_track_cameras() {
   }
   let wanted = g_replay.cameras.map(function(cam) { return cam.name; });
   for (let name in g_replay.track) {
-    if (wanted.indexOf(name) < 0) {
+    let cam = g_replay.cameras.find(function(c) { return c.name == name; });
+    // (Also starts over with a camera switched between a kiosk's camera and
+    // a network camera.)
+    if (!cam || !!cam.network != g_replay.track[name].network) {
       disconnect_track_camera(name);
     }
   }
@@ -404,13 +407,21 @@ function connect_track_camera(name) {
                + "<div class='track-tile-label'></div>"
                + "</div>");
   tile.find('.track-tile-label').text(name + ': waiting for the camera');
-  let entry = {remote: null, recorder: null, tile: tile};
+  let cam = g_replay.cameras.find(function(c) { return c.name == name; });
+  let entry = {remote: null, recorder: null, tile: tile, network: !!(cam && cam.network)};
   g_replay.track[name] = entry;
   if (g_own_cameras[name]) {
     // One of this kiosk's own cameras: its picture is right here
     if (g_own_cameras[name].stream()) {
       use_camera_stream(name, g_own_cameras[name].stream());
     }
+    return;
+  }
+  if (entry.network) {
+    // A network camera, from the video hub (network-camera.js)
+    entry.remote = new NetworkCamera(make_id_string('viewer-'),
+                                     function(stream) { use_camera_stream(name, stream); },
+                                     name);
     return;
   }
   entry.remote = new RemoteCamera(

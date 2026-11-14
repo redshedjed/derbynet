@@ -1,8 +1,9 @@
 #! /bin/bash
 #
 # One-time setup of a Raspberry Pi for DerbyNet.  Installs everything needed for
-# every role (server, standby, and kiosk -- a display, track camera or photo
-# stand, as the Kiosk Dashboard decides).  Which roles the Pi actually performs
+# every role (server, standby, kiosk -- a display, track camera or photo
+# stand, as the Kiosk Dashboard decides -- and video, the hub for network
+# cameras).  Which roles the Pi actually performs
 # is chosen by ROLES= in derbynet.conf on the SD card's boot partition, and can
 # be changed later without re-running this script.
 #
@@ -62,7 +63,7 @@ install_text() {  # install_text MODE SRC DEST
 ######## Initial roles
 
 if [ -z "$ROLES_ARG" ] && ! { [ -f "$BOOT_CONF" ] && grep -q '^ROLES=' "$BOOT_CONF" ; } ; then
-    echo "Which roles should this Pi start with?  Any of: server standby kiosk"
+    echo "Which roles should this Pi start with?  Any of: server standby kiosk video"
     echo "(You can change this later by editing $BOOT_CONF.)"
     read -r -p "Roles [kiosk]: " ROLES_ARG
     ROLES_ARG=${ROLES_ARG:-kiosk}
@@ -103,6 +104,47 @@ if [ -n "$(echo $NEED)" ] ; then
 else
     echo "All packages already installed."
 fi
+
+######## go2rtc, for the video role (the hub for network cameras)
+
+# A single program, from its GitHub releases (it isn't packaged for Raspberry
+# Pi OS).  Pinned, so every Pi runs the same, tested version.  Installed on
+# every Pi, so any of them can take on the video role later; a failed download
+# only matters to that role.
+GO2RTC_VERSION=1.9.9
+GO2RTC_STAMP=/usr/local/lib/derbynet/go2rtc.version
+step "Installing go2rtc $GO2RTC_VERSION (for the video role)"
+case "$(uname -m)" in
+    aarch64) GO2RTC_ARCH=arm64 ;;
+    armv7l) GO2RTC_ARCH=arm ;;
+    armv6l) GO2RTC_ARCH=armv6 ;;
+    x86_64) GO2RTC_ARCH=amd64 ;;
+    *) GO2RTC_ARCH="" ;;
+esac
+if [ -x /usr/local/bin/go2rtc ] && [ "$(cat "$GO2RTC_STAMP" 2>/dev/null)" = "$GO2RTC_VERSION" ] ; then
+    echo "Already installed."
+elif [ -z "$GO2RTC_ARCH" ] ; then
+    echo "WARNING: no go2rtc download for $(uname -m); the video role won't work on this Pi."
+else
+    GO2RTC_TMP=$(mktemp)
+    if curl --fail --silent --show-error --location -o "$GO2RTC_TMP" \
+            "https://github.com/AlexxIT/go2rtc/releases/download/v$GO2RTC_VERSION/go2rtc_linux_$GO2RTC_ARCH" ; then
+        sudo install -m 755 "$GO2RTC_TMP" /usr/local/bin/go2rtc
+        sudo mkdir -p "$(dirname "$GO2RTC_STAMP")"
+        echo "$GO2RTC_VERSION" | sudo tee "$GO2RTC_STAMP" > /dev/null
+    else
+        echo "WARNING: couldn't download go2rtc; the video role won't work until setup.sh is re-run with internet access."
+    fi
+    rm -f "$GO2RTC_TMP"
+fi
+if ! id derbynet-video > /dev/null 2>&1 ; then
+    sudo useradd --system --home-dir /var/lib/derbynet-video --no-create-home \
+         --shell /usr/sbin/nologin derbynet-video
+fi
+sudo mkdir -p /var/lib/derbynet-video/www /etc/derbynet-video
+# go2rtc's configuration holds camera passwords
+sudo chown root:derbynet-video /etc/derbynet-video
+sudo chmod 750 /etc/derbynet-video
 
 ######## DerbyNet website, from this checkout
 
@@ -188,8 +230,12 @@ server {
     location / {
         try_files \$uri \$uri/ =404;
     }
+
+    # Written by derbynet-pi for roles that serve more (the video hub)
+    include /etc/nginx/derbynet.d/*.conf;
 }
 EOF
+sudo mkdir -p /etc/nginx/derbynet.d
 sudo rm -f /etc/nginx/sites-enabled/default
 sudo ln -sf /etc/nginx/sites-available/derbynet /etc/nginx/sites-enabled/derbynet
 sudo nginx -t
@@ -289,6 +335,42 @@ AccuracySec=1s
 WantedBy=timers.target
 EOF
 done
+sudo tee /etc/systemd/system/derbynet-go2rtc.service > /dev/null <<'EOF'
+[Unit]
+Description=DerbyNet video hub: go2rtc, re-serving network (RTSP) cameras
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=derbynet-video
+ExecStart=/usr/local/bin/go2rtc -config /etc/derbynet-video/go2rtc.yaml
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
+EOF
+sudo tee /etc/systemd/system/derbynet-video-sync.service > /dev/null <<'EOF'
+[Unit]
+Description=DerbyNet video hub: fetch the network cameras from DerbyNet's Settings
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/derbynet-pi video-sync
+EOF
+sudo tee /etc/systemd/system/derbynet-video-sync.timer > /dev/null <<'EOF'
+[Unit]
+Description=DerbyNet video hub: fetch the network cameras, every 15 seconds
+
+[Timer]
+OnBootSec=10s
+OnUnitInactiveSec=15s
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target
+EOF
 sudo systemctl daemon-reload
 sudo systemctl enable derbynet-roles.service
 
@@ -314,7 +396,7 @@ EOF
     fi
 else
     step "No desktop installed"
-    echo "This is Raspberry Pi OS Lite, so only the server and standby roles will work."
+    echo "This is Raspberry Pi OS Lite, so only the server, standby and video roles will work."
 fi
 
 ######## Apply

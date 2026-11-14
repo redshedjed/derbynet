@@ -88,6 +88,7 @@ if (have_permission(SET_UP_PERMISSION)) {
     'use-master-sched' => array('setting' => 'use-master-sched', 'type' => 'checkbox'),
     'use-points' => array('setting' => 'use-points', 'type' => 'checkbox'),
     'use-xbs' => array('setting' => 'use-xbs', 'type' => 'checkbox'),
+    'video-hub-url' => array('setting' => 'video-hub-url'),
     'warn-no-timer' => array('setting' => 'warn-no-timer', 'type' => 'checkbox'),
     'xbs-award' => array('setting' => 'xbs-award'),
   );

@@ -12,6 +12,13 @@ if ($camera === '') {
     $camera = $cameras[0]['name'];
   }
 }
+// A network camera comes from the video hub, not a kiosk
+$is_network = false;
+foreach (track_cameras() as $cam) {
+  if ($cam['name'] == $camera) {
+    $is_network = $cam['network'];
+  }
+}
 ?><!DOCTYPE html>
 <html>
 <head>
@@ -67,9 +74,11 @@ html, body {
 <?php require('inc/kiosk-poller.inc'); ?>
 <script type="text/javascript" src="js/message-poller.js"></script>
 <script type="text/javascript" src="js/viewer-signaling.js"></script>
+<script type="text/javascript" src="js/network-camera.js"></script>
 <script type="text/javascript">
 var g_websocket_url = <?php echo json_encode(read_raceinfo('_websocket_url', '')); ?>;
 var g_camera_name = <?php echo json_encode($camera); ?>;
+var g_camera_is_network = <?php echo json_encode($is_network); ?>;
 var g_chosen_camera = <?php echo json_encode(isset($params['camera']) ? $params['camera'] : ''); ?>;
 
 $(function() {
@@ -78,13 +87,17 @@ $(function() {
     $("#live-label").addClass('hidden');
   } else {
     $("#live-camera-name").text(g_camera_name);
-    new RemoteCamera(make_id_string('live-'),
-                     {width: $(window).width(), height: $(window).height()},
-                     function(stream) {
-                       document.getElementById('live').srcObject = stream;
-                       $("#live-waiting").addClass('hidden');
-                     },
-                     g_camera_name);
+    let show = function(stream) {
+      document.getElementById('live').srcObject = stream;
+      $("#live-waiting").addClass('hidden');
+    };
+    if (g_camera_is_network) {
+      new NetworkCamera(make_id_string('live-'), show, g_camera_name);
+    } else {
+      new RemoteCamera(make_id_string('live-'),
+                       {width: $(window).width(), height: $(window).height()},
+                       show, g_camera_name);
+    }
   }
   // A different camera chosen on the Kiosk Dashboard: start over with it.
   KioskPoller.param_callback = function(parameters) {

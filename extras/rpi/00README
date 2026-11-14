@@ -30,9 +30,12 @@ any combination of:
   kiosk     a full-screen kiosk: a display, a track camera (USB webcam or Pi
             camera) or a photo stand (camera plus barcode scanner), whichever
             the Kiosk Dashboard makes it
+  video     the hub for network (IP/RTSP) cameras: connects to each camera
+            once and serves its video to the replay displays (see Network
+            Cameras, below)
 
 A kiosk needs Raspberry Pi OS with desktop.  Lite is enough
-for a Pi that will only ever be a server or standby, but can't later take on
+for a Pi that will only ever be a server, standby or video hub, but can't later take on
 the other roles.  On the Pi, as the normal user:
 
     sudo apt install -y git        # if git isn't already installed
@@ -90,3 +93,25 @@ Checking on a Pi
     derbynet-pi status     what this Pi is doing, and whether it's healthy
     derbynet-pi doctor     status, plus hardware checks (cameras, scanners)
     derbynet-pi servers    DerbyNet servers announced on the network
+
+
+Network Cameras
+---------------
+
+Browsers can't play an IP camera's RTSP stream, so a Pi with the "video" role
+runs go2rtc, which connects to each camera once and re-serves its video to the
+replay displays as WebRTC (without re-encoding it, so it's light work; the hub
+can share a Pi with the server or a kiosk).
+
+  1. Give a Pi the video role, e.g. ROLES="server kiosk video".
+  2. In DerbyNet, Settings > Cameras: add a track camera (Finish, say), and
+     click "Use a network camera" to give its RTSP address, e.g.
+         rtsp://user:password@192.168.1.60:554/stream1
+     Set the camera to send H.264: browsers can't show H.265.
+  3. Within 15 seconds the hub fetches the camera (it logs in to DerbyNet with
+     the Photo role; see HUB_USER in derbynet.conf) and fills in Settings >
+     Cameras > Video hub itself.  The camera's status there turns green once
+     a replay display has its picture.
+
+"derbynet-pi doctor" on the hub checks each camera, and
+"derbynet-pi frame Finish > finish.jpg" saves a still, for aiming it.

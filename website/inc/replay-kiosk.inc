@@ -40,6 +40,7 @@ html, body {
 <script type="text/javascript" src="js/jquery-ui.min.js"></script>
 <script type="text/javascript" src="js/message-poller.js"></script>
 <script type="text/javascript" src="js/viewer-signaling.js"></script>
+<script type="text/javascript" src="js/network-camera.js"></script>
 <script type="text/javascript" src="js/camera-signaling.js"></script>
 <script type="text/javascript" src="js/camera-source.js"></script>
 <script type="text/javascript" src="js/track-camera.js"></script>

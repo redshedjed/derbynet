@@ -39,6 +39,7 @@ $kiosk_url = '//'.substr($url, 0, $last + 1).'kiosk.php?'.http_build_query($kios
 <script type="text/javascript" src="js/screenfull.min.js"></script>
 <script type="text/javascript" src="js/message-poller.js"></script>
 <script type="text/javascript" src="js/viewer-signaling.js"></script>
+<script type="text/javascript" src="js/network-camera.js"></script>
 <script type="text/javascript" src="js/camera-source.js"></script>
 <script type="text/javascript" src="js/replay-recorder.js"></script>
 <script type="text/javascript">

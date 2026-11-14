@@ -23,7 +23,9 @@
 // tuning of its own.  Each camera's source -- which kiosk, and which of that
 // kiosk's cameras -- is chosen on the Kiosk Dashboard and kept in RaceInfo
 // (camera-sources); a kiosk streams the cameras assigned to it, whatever page
-// it shows.
+// it shows.  A camera's source can instead be a network (RTSP) camera's
+// address, set in Settings > Cameras and served to the displays by a video
+// hub; see inc/video-hub.inc.
 
 require_once('inc/data.inc');
 require_once('inc/sql-script.inc');
@@ -203,11 +205,15 @@ function track_cameras($enabled_only = false) {
   $cameras = array();
   $sources = camera_sources();
   foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
-    $src = isset($sources[$row['name']]) ? $sources[$row['name']] : null;
+    $src = isset($sources[$row['name']]) ? $sources[$row['name']] : array();
     $cameras[] = array('name' => $row['name'],
                        // Where it comes from: a kiosk's address and camera, or ''
-                       'kiosk' => $src ? $src['kiosk'] : '',
-                       'device' => $src ? $src['device'] : '',
+                       'kiosk' => isset($src['kiosk']) ? $src['kiosk'] : '',
+                       'device' => isset($src['device']) ? $src['device'] : '',
+                       // ... or a network camera, through the video hub.  (Not
+                       // its address: that may hold a password, and displays
+                       // get this list.  See network_cameras().)
+                       'network' => isset($src['url']),
                        'sortorder' => intval($row['sortorder']),
                        'enabled' => $row['enabled'] != 0,
                        'skipback' => intval($row['skipback']),
@@ -282,7 +288,8 @@ function rename_track_camera($name, $new_name) {
 
 // ---------------- Where each camera comes from ----------------
 
-// {camera name: {kiosk: address, device: the kiosk's name for its camera}}
+// {camera name: {kiosk: address, device: the kiosk's name for its camera}
+//               or {url: a network camera's address}}
 function camera_sources() {
   $sources = json_decode(read_raceinfo('camera-sources', '{}'), true);
   return is_array($sources) ? $sources : array();
@@ -294,7 +301,8 @@ function camera_sources() {
 function set_camera_source($name, $kiosk, $device) {
   $sources = camera_sources();
   foreach ($sources as $n => $src) {
-    if ($n == $name || ($kiosk !== '' && $src['kiosk'] == $kiosk && $src['device'] == $device)) {
+    if ($n == $name || ($kiosk !== '' && isset($src['kiosk'])
+                        && $src['kiosk'] == $kiosk && $src['device'] == $device)) {
       unset($sources[$n]);
     }
   }
@@ -304,14 +312,34 @@ function set_camera_source($name, $kiosk, $device) {
   write_raceinfo('camera-sources', json_encode((object) $sources));
 }
 
+// Makes the network camera at $url (see inc/video-hub.inc) the source of
+// track camera $name, in place of any kiosk's camera.
+function set_camera_url($name, $url) {
+  $sources = camera_sources();
+  $sources[$name] = array('url' => $url);
+  write_raceinfo('camera-sources', json_encode((object) $sources));
+}
+
+// The names of the track cameras a kiosk's camera can be made, in replay
+// order, for the Kiosk Dashboard: all but the network cameras (Settings >
+// Cameras makes a camera a kiosk's again).
+function kiosk_assignable_camera_names() {
+  $names = array();
+  foreach (track_cameras() as $cam) {
+    if (!$cam['network']) {
+      $names[] = $cam['name'];
+    }
+  }
+  return $names;
+}
+
 // The track cameras the kiosk at $address streams: [{name, device}], in
 // replay order
 function cameras_for_kiosk($address) {
-  $sources = camera_sources();
   $mine = array();
   foreach (track_cameras() as $cam) {
-    if (isset($sources[$cam['name']]) && $sources[$cam['name']]['kiosk'] == $address) {
-      $mine[] = array('name' => $cam['name'], 'device' => $sources[$cam['name']]['device']);
+    if ($cam['kiosk'] !== '' && $cam['kiosk'] == $address) {
+      $mine[] = array('name' => $cam['name'], 'device' => $cam['device']);
     }
   }
   return $mine;

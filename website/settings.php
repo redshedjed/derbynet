@@ -344,7 +344,9 @@ function photo_aspect_select($repo_name, $label, $choices) {
         has can be made one of these; it then streams that camera whatever it's showing.
         Displays whose location has <b>Show replays</b> (Kiosk Editor) show the cameras
         that are on, one after another, in this order.  Length, showings and speed follow
-        the Race Dashboard's Replay Settings unless set here.</p>
+        the Race Dashboard's Replay Settings unless set here.  A camera can instead be a
+        <b>network camera</b> (an IP camera with an RTSP address), served to the displays by
+        a video hub: a Raspberry Pi with the "video" role.</p>
       <div class="track-cameras-scroll">
       <table id="track-cameras-table">
         <thead>
@@ -364,6 +366,15 @@ function photo_aspect_select($repo_name, $label, $choices) {
       </p>
       <p><b>Replay displays</b></p>
       <ul id="replay-displays"></ul>
+      <p>
+        <label for="video-hub-url">Video hub (for network cameras)</label>
+        <input id="video-hub-url" name="video-hub-url" type="text" class="not-mobile" size="40"
+               placeholder="e.g. http://videohub.local/derbynet-video"
+               value="<?php echo htmlspecialchars(read_raceinfo('video-hub-url', ''), ENT_QUOTES, 'UTF-8'); ?>"/>
+      </p>
+      <p class="settings-hint">Normally left empty: a DerbyNet Pi with the "video" role fills it
+         in when it first checks in.</p>
+      <p id="video-hub-status"></p>
     </div>
   </section>
 
