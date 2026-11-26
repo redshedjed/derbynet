@@ -76,7 +76,12 @@ fi
 step "Installing packages"
 REQUIRED="curl rsync sqlite3 iputils-ping avahi-daemon avahi-utils libnss-mdns
           nginx php-fpm php-curl php-gd php-sqlite3 ssl-cert
-          python3 v4l-utils nodejs npm"
+          python3 v4l-utils nodejs"
+# Installed without the packages apt "recommends": for npm those are a C/C++
+# compiler toolchain and ~270 other packages (on Debian 12 and 13), which
+# roughly double a first install's time.  The headless timer doesn't need
+# them: npm only fetches its two packages, and serialport comes prebuilt.
+LEAN="npm"
 OPTIONAL=""
 if [ $HAVE_DESKTOP -eq 1 ] ; then
     REQUIRED="$REQUIRED x11-utils xbitmaps"
@@ -88,7 +93,7 @@ missing() {
         dpkg-query -W -f='${Status}' "$p" 2>/dev/null | grep -q "install ok installed" || echo "$p"
     done
 }
-NEED=$(missing $REQUIRED $OPTIONAL)
+NEED=$(missing $REQUIRED $LEAN $OPTIONAL)
 if [ $HAVE_DESKTOP -eq 1 ] && [ ! -x /usr/bin/chromium ] && [ ! -x /usr/bin/chromium-browser ] ; then
     NEED="$NEED chromium"
 fi
@@ -96,6 +101,8 @@ if [ -n "$(echo $NEED)" ] ; then
     sudo apt-get update
     # shellcheck disable=SC2046
     sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y $(missing $REQUIRED)
+    # shellcheck disable=SC2046
+    sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $(missing $LEAN)
     for p in $(missing $OPTIONAL) ; do
         sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y "$p" || echo "(optional package $p not available; skipping)"
     done
