@@ -9,7 +9,7 @@
 //
 // Returns cameras: [{stream, url}], the hub's name for each camera and its
 // address.  The addresses may include camera passwords, so this needs a
-// login: the hub uses the Photo role.
+// login: the hub uses RaceCrew (HUB_USER in derbynet.conf).
 
 require_once('inc/video-hub.inc');
 

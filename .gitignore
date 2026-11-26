@@ -10,7 +10,6 @@ IDEWorkspaceChecks.plist
 *.log
 *.pkg
 
-docs/dist/
 
 replay/build/
 
@@ -18,18 +17,11 @@ testing/*.curl
 testing/cookies.*
 testing/*.passwords
 
-timer/build/
-timer/out/
-timer/dist/
-timer/electron/
-timer/.idea/workspace.xml
-timer/.idea/encodings.xml
 
 website/css/timer.css
 
 website/inc/banner.inc
 website/inc/generated-*.inc
-website/quickref.pdf
 website/js/adapter.js
 website/local/
 
@@ -44,3 +36,4 @@ adapter-webrtc/
 
 # Images uploaded from outside (e.g. den images); not part of the project
 website/user_images/
+timer/headless/node_modules/

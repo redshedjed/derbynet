@@ -10,7 +10,6 @@ const HEARTBEAT_PACE = 500;
 var g_host_poller;  // See initialization at bottom of file
 
 class HostPoller {
-  // This URL is shared with role_finder.
   static url = 'action.php';
 
   // Set true between the start of an ajax call to the host and its completion.
@@ -141,7 +140,9 @@ class HostPoller {
               // decodeResponse also clears message_in_flight and sets
               // next_message_time
               success: this.decodeResponse.bind(this),
-              error: function() {
+              // An arrow function, so "this" is the poller: otherwise
+              // message_in_flight stays set and heartbeats stop for good.
+              error: () => {
                 console.error('sendMessage fails');
                 this.message_in_flight = false;
                 this.next_message_time = now + HEARTBEAT_PACE;
@@ -232,7 +233,5 @@ class HostPoller {
 
 
 $(function() {
-  if (!g_standalone) {
-    g_host_poller = new HostPoller();
-  }
+  g_host_poller = new HostPoller();
 });
