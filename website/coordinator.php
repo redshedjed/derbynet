@@ -119,6 +119,8 @@ $warn_no_timer = warn_no_timer();
     <div id='timer-test' class="status_buttons">
       <a class="btn btn-secondary btn-sm" href="#" onclick="open_timer_window(); return false;">Timer</a>
       <a class='btn btn-secondary btn-sm' href='timer-test.php'>Test</a>
+      <a class='btn btn-secondary btn-sm' href='fake-timer.php' target='_blank'
+         title='Race without a timer: a page that acts as the timer (keep its tab open)'>Fake Timer</a>
     </div>
    <?php } ?>
   </div>

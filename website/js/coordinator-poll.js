@@ -614,7 +614,7 @@ function update_next_step(json) {
   var to_race = rounds.filter(r => r.heats_scheduled > r.heats_run);
   var to_schedule = rounds.filter(r => r.heats_scheduled == 0 && r.unscheduled > 0);
   var current_has_heats = to_race.some(r => r.roundid == current.roundid);
-  var simulate = " (No timer?  <a target='_blank' href='timer-test.php'>Simulate racing</a>.)";
+  var simulate = " (No timer?  <a target='_blank' href='fake-timer.php'>Simulate racing</a> with the Fake Timer.)";
   var next = '';
   if (current.now_racing) {
     next = '';
