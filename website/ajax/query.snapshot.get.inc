@@ -1,3 +1,10 @@
+<?php
+// Everything, including racers' full names and the settings' passwords
+if (!have_permission(SET_UP_PERMISSION)) {
+  echo '<failure code="notauthorized">Not authorized -- please see race coordinator.</failure>'."\n";
+  return true;
+}
+?>
 <snapshot><![CDATA[
 <?php
 require_once('inc/export-schema.inc');

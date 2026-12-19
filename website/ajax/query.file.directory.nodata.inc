@@ -3,7 +3,11 @@
 {original:, path:, base-paths: [{path, basename}, ...], files: [{file:, readable:, writable:, isdir:}, ...]}
 */
 
-if (!isset($_GET['path'])) {
+// Only for choosing folders in Set-Up and Settings: otherwise anyone could look
+// through the server's files
+if (!have_permission(SET_UP_PERMISSION)) {
+  json_not_authorized();
+} else if (!isset($_GET['path'])) {
   json_failure('nopath', "No PATH query argument provided");
 } else {
   $dirpath = $_GET['path'];

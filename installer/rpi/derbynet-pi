@@ -926,6 +926,16 @@ using_servers() {
         | grep -o -E 'https?://[^ ]+' | sort -u
 }
 
+# Roles that still have the password DerbyNet is published with, so anyone could
+# log in as them
+default_passwords() {
+    local rp
+    for rp in RaceCrew:murphy RaceCoordinator:doyourbest Administrator:backstage ; do
+        grep -q -E "^[^/#]*'${rp%%:*}' *=> *array\( *'password' *=> *'${rp##*:}'" "$WWW/local/config-roles.inc" 2>/dev/null \
+            && echo "${rp%%:*}"
+    done
+}
+
 # Status for programs, asked for every few seconds: so only what this Pi knows
 # about itself, with no searching of the network (cmd_status does that).
 # Passwords are never included.
@@ -953,6 +963,8 @@ cmd_status_json() {
     echo ",\"syncFailed\":$(json_bool test "$(svc_state derbynet-sync.service)" = failed)"
     echo ",\"videoError\":$(json_str "$video_error")"
     echo ",\"serialPorts\":$(json_str "$ports")"
+    has_role server && [ -r "$WWW/local/config-roles.inc" ] \
+        && echo ",\"defaultPasswords\":$(json_str "$(echo $(default_passwords))")"
     echo ",\"units\":["
     json_units server nginx $fpm derbynet-export.timer ${SERVER_ALIAS:+derbynet-alias.service} ${SYNC_PASSWORD:+rsync}
     json_units standby nginx $fpm derbynet-sync.timer

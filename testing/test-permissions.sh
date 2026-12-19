@@ -56,6 +56,21 @@ curl_postj action.php "action=session.write&session_barcode-action=x" | check_jf
 curl_postj action.php "action=session.write&session_permissions=-1" | check_jfailure
 curl_postj action.php "action=heat.select" | check_jfailure
 
+# What an anonymous user mustn't be able to read
+curl_get "action.php?query=snapshot.get" | check_failure
+curl_getj "action.php?query=file.directory.nodata&path=/" | check_jfailure
+curl_getj "action.php?query=file.stat&path=/etc/passwd" | check_jfailure
+user_login_admin
+curl_postj action.php "action=settings.write&visitor-wifi-password=not-for-all" | check_jsuccess
+curl_getj "action.php?query=settings.list" | jq '.settings."visitor-wifi-password"' | expect_eq '"not-for-all"'
+user_logout
+curl_getj "action.php?query=settings.list" | jq '.settings | has("visitor-wifi-password") or has("db-connection")' | expect_eq false
+curl_getj "action.php?query=settings.list&key=visitor-wifi-password" | jq '.settings | length' | expect_eq 0
+curl_getj "action.php?query=stats" | jq '.race_info | has("visitor-wifi-password")' | expect_eq false
+user_login_admin
+curl_postj action.php "action=settings.write&visitor-wifi-password=" | check_jsuccess
+user_logout
+
 # Queries don't answer "<success/>" or "<failure/>", so there's really
 # nothing to check other than that they parse as JSON.
 curl_getj "action.php?query=class.list" > /dev/null

@@ -1,4 +1,5 @@
 <?php
+require_once('inc/private-settings.inc');
 
 json_out('timestamp', array('ymd' => date('Y-m-d H:i:s'),
                             'time' => time()));
@@ -7,7 +8,7 @@ $race_info = array();
 foreach ($db->query('SELECT * FROM RaceInfo') as $row) {
   $race_info[$row['itemkey']] = $row['itemvalue'];
 }
-json_out('race_info', $race_info);
+json_out('race_info', readable_settings($race_info));
 
 json_out('racers',
          array('total' => read_single_value('SELECT COUNT(*) FROM RegistrationInfo'),

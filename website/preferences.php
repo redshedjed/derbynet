@@ -4,6 +4,8 @@
 // in order to have full control over the Content-Type headers, without
 // interference from action.php.
 
+require_once('inc/authorize.inc');
+require_permission(SET_UP_PERMISSION);
 require_once('inc/preferences.inc');
 session_write_close();
 

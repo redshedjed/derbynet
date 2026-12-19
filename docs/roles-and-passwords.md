@@ -24,6 +24,15 @@ up to a determined attacker, so don't put a DerbyNet server on the public
 internet. Do change the default passwords, though: they're printed here, and
 a curious kid with a phone can find them.
 
+Keep the Pis on a Wi-Fi network of their own, with a password you don't give to
+guests. Anyone on the same network can:
+
+- see race results, schedules, racers' names and the network cameras' video,
+  which need no login
+- pass for the race timer, unless you give the Timer role a password
+- in principle, read logins as they're typed, since pages aren't encrypted, or
+  set up a false server for kiosks and the standby to find
+
 ## Changing passwords
 
 Roles and passwords are in `config-roles.inc`, in the server's configuration
@@ -45,6 +54,8 @@ Put a hash in single quotes in the file, since it contains `$` characters.
 
 If you change the Timer role's password, set `TIMER_PASSWORD` to match in
 `derbynet.conf` on the timer Pi (see [Raspberry Pi](raspberry-pi.md)).
+If you change RaceCrew's, set `HUB_PASSWORD` the same way on a Pi with the `video`
+role.
 
 The file is created, with the defaults above, when the database is first set
 up. **Until then, anyone who connects can do anything** — that's how the

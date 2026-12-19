@@ -1,6 +1,10 @@
 <?php
+require_once('inc/private-settings.inc');
 
-$settings = array('db-connection' => $db_connection_string);
+$settings = array();
+if (have_permission(SET_UP_PERMISSION)) {
+  $settings['db-connection'] = $db_connection_string;
+}
 
 if (isset($_GET['key'])) {
   $stmt = $db->prepare('SELECT itemvalue FROM RaceInfo WHERE itemkey = :key');
@@ -16,6 +20,6 @@ if (isset($_GET['key'])) {
   }
 }
 
-json_out('settings', $settings);
+json_out('settings', (object) readable_settings($settings));
 
 ?>

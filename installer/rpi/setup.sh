@@ -86,6 +86,8 @@ OPTIONAL=""
 if [ $HAVE_DESKTOP -eq 1 ] ; then
     REQUIRED="$REQUIRED x11-utils xbitmaps"
     OPTIONAL="$OPTIONAL unclutter x11-xserver-utils wlrctl rpicam-apps"
+    # For DerbyNet Pi Manager to show what's on the screen
+    OPTIONAL="$OPTIONAL grim wayvnc"
 fi
 
 missing() {
@@ -103,9 +105,16 @@ if [ -n "$(echo $NEED)" ] ; then
     sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y $(missing $REQUIRED)
     # shellcheck disable=SC2046
     sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $(missing $LEAN)
+    HAD_WAYVNC=1
+    [ -n "$(missing wayvnc)" ] && HAD_WAYVNC=0
     for p in $(missing $OPTIONAL) ; do
         sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y "$p" || echo "(optional package $p not available; skipping)"
     done
+    # It's started only while someone's watching, through SSH, so shouldn't be
+    # listening on the network.  (If it was already here, it's left as it was.)
+    if [ $HAD_WAYVNC -eq 0 ] ; then
+        sudo systemctl disable --now wayvnc.service wayvnc-control.service 2>/dev/null || true
+    fi
     if [ $HAVE_DESKTOP -eq 1 ] && [ ! -x /usr/bin/chromium ] && [ ! -x /usr/bin/chromium-browser ] ; then
         sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y chromium \
             || sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y chromium-browser
@@ -124,10 +133,10 @@ GO2RTC_VERSION=1.9.9
 GO2RTC_STAMP=/usr/local/lib/derbynet/go2rtc.version
 step "Installing go2rtc $GO2RTC_VERSION (for the video role)"
 case "$(uname -m)" in
-    aarch64) GO2RTC_ARCH=arm64 ;;
-    armv7l) GO2RTC_ARCH=arm ;;
-    armv6l) GO2RTC_ARCH=armv6 ;;
-    x86_64) GO2RTC_ARCH=amd64 ;;
+    aarch64) GO2RTC_ARCH=arm64 GO2RTC_SHA256=d13d4d692833d9606ac0d0e25675bba58e804f3f401e4f70761c867f38d2777a ;;
+    armv7l) GO2RTC_ARCH=arm GO2RTC_SHA256=8c5a563fe8d6b8a59f5a2b48364072681e6ba0d99b75c4f3ad5d7897cc587b30 ;;
+    armv6l) GO2RTC_ARCH=armv6 GO2RTC_SHA256=ac1fb009b05d5da9b6afcae22792ab14f0181ee53af7f2e4dc79a9bc8543b3d3 ;;
+    x86_64) GO2RTC_ARCH=amd64 GO2RTC_SHA256=aca941066c816cd69f4d689bf556f924057f5087449c2fdd7d5854d9aaec8ea9 ;;
     *) GO2RTC_ARCH="" ;;
 esac
 if [ -x /usr/local/bin/go2rtc ] && [ "$(cat "$GO2RTC_STAMP" 2>/dev/null)" = "$GO2RTC_VERSION" ] ; then
@@ -137,7 +146,8 @@ elif [ -z "$GO2RTC_ARCH" ] ; then
 else
     GO2RTC_TMP=$(mktemp)
     if curl --fail --silent --show-error --location -o "$GO2RTC_TMP" \
-            "https://github.com/AlexxIT/go2rtc/releases/download/v$GO2RTC_VERSION/go2rtc_linux_$GO2RTC_ARCH" ; then
+            "https://github.com/AlexxIT/go2rtc/releases/download/v$GO2RTC_VERSION/go2rtc_linux_$GO2RTC_ARCH" \
+            && echo "$GO2RTC_SHA256  $GO2RTC_TMP" | sha256sum --check --quiet ; then
         sudo install -m 755 "$GO2RTC_TMP" /usr/local/bin/go2rtc
         sudo mkdir -p "$(dirname "$GO2RTC_STAMP")"
         echo "$GO2RTC_VERSION" | sudo tee "$GO2RTC_STAMP" > /dev/null
@@ -254,6 +264,14 @@ server {
 }
 EOF
 sudo mkdir -p /etc/nginx/derbynet.d
+# Not for anyone to download: role passwords and other configuration (local),
+# and PHP source that isn't run as a page
+sudo tee /etc/nginx/derbynet.d/private.conf > /dev/null <<'EOF'
+# Written by DerbyNet's installer/rpi/setup.sh
+location ^~ /derbynet/local/ { deny all; }
+location ~ \.inc$ { deny all; }
+location ~ /\. { deny all; }
+EOF
 sudo rm -f /etc/nginx/sites-enabled/default
 sudo ln -sf /etc/nginx/sites-available/derbynet /etc/nginx/sites-enabled/derbynet
 sudo nginx -t

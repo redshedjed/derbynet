@@ -151,6 +151,7 @@ run_tests() {
     # Resets database
     `dirname $0`/test-balloting.sh "$BASE_URL"
 
+    user_login_admin
     SNAPSHOT=$(mktemp /tmp/derby-snapshot.xml.XXXXX)
     echo Taking snapshot in $SNAPSHOT
     curl_get "action.php?query=snapshot.get" > $SNAPSHOT
