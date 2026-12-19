@@ -12,8 +12,6 @@ require_once('inc/locked.inc');
 
 require_permission(CONTROL_RACE_PERMISSION);
 
-$urls = preferred_urls();
-
 ?><!DOCTYPE html>
 <html>
 <head>
@@ -40,8 +38,6 @@ var g_current_scene = <?php echo json_encode(read_raceinfo('current_scene', ''),
 var g_all_scene_kiosk_names = <?php echo json_encode(all_scene_kiosk_names(),
                                                      JSON_HEX_TAG | JSON_HEX_AMP); ?>;
 
-var g_url = <?php echo json_encode($urls[0],
-                                   JSON_HEX_TAG | JSON_HEX_AMP | JSON_PRETTY_PRINT); ?>;
 <?php
 $standings = new StandingsOracle();
 ?>

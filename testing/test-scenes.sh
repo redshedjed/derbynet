@@ -55,7 +55,7 @@ curl_getj "action.php?query=scene.list" | \
              .[3].kiosks[1].page == "kiosks\/results-by-racer.kiosk" and
              .[3].kiosks[1].parameters == "{}" and
              .[3].kiosks[2].kiosk_name == "Main" and
-             .[3].kiosks[2].page == "kiosks\/now-racing.kiosk" and
+             .[3].kiosks[2].page == "kiosks\/now-racing-table.kiosk" and
              .[3].kiosks[2].parameters == "{}" and
              .[4].name == "Awards" and
              (.[4].kiosks | length == 1) and
@@ -104,7 +104,7 @@ curl_getj "action.php?query=poll.kiosk&address=$KIOSK2" | expect_one welcome.kio
 
 # Setting a scene now affects the named kiosks
 curl_postj action.php "action=scene.apply&sceneid=4" | check_jsuccess
-curl_getj "action.php?query=poll.kiosk&address=$KIOSK1" | expect_one now-racing.kiosk
+curl_getj "action.php?query=poll.kiosk&address=$KIOSK1" | expect_one now-racing-table.kiosk
 curl_getj "action.php?query=poll.kiosk&address=$KIOSK2" | expect_one ondeck.kiosk
 
 # Now the third kiosk joins
@@ -114,7 +114,7 @@ curl_getj "action.php?query=poll.kiosk&address=$KIOSK3" | expect_one results-by-
 
 # Re-setting the scene affects the late kiosk
 curl_postj action.php "action=scene.apply&sceneid=4" | check_jsuccess
-curl_getj "action.php?query=poll.kiosk&address=$KIOSK1" | expect_one now-racing.kiosk
+curl_getj "action.php?query=poll.kiosk&address=$KIOSK1" | expect_one now-racing-table.kiosk
 curl_getj "action.php?query=poll.kiosk&address=$KIOSK2" | expect_one ondeck.kiosk
 curl_getj "action.php?query=poll.kiosk&address=$KIOSK3" | expect_one results-by-racer.kiosk
 
@@ -132,5 +132,5 @@ curl_getj "action.php?query=poll.kiosk&address=$KIOSK3" | expect_one welcome.kio
 
 curl_postj action.php "action=scene.apply&sceneid=6" | check_jsuccess
 curl_getj "action.php?query=poll.kiosk&address=$KIOSK1" | expect_one standings.kiosk
-curl_getj "action.php?query=poll.kiosk&address=$KIOSK2" | expect_one derbynet.kiosk
+curl_getj "action.php?query=poll.kiosk&address=$KIOSK2" | expect_one welcome.kiosk
 curl_getj "action.php?query=poll.kiosk&address=$KIOSK3" | expect_one feedback.kiosk

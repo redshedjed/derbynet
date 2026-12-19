@@ -135,7 +135,6 @@ var Lineup = {
         $('[data-lane] .photo').empty();
         $('[data-lane] .name').text('');
         $('[data-lane] .time').css({color: 'rgba(0,0,0,0)'}).text(zero);
-        $('[data-lane] .speed').css({color: 'rgba(0,0,0,0)'}).text('200.0');
         $('[data-lane] .place span').text('');
         $('[data-lane] .photo img').remove();
         for (var i = 0; i < racers.length; ++i) {
@@ -287,7 +286,7 @@ $(function() {
     if (photo_cells.length > 0) {
       // Position of the first td.photo may get adjusted
       g_row_height =
-        Math.floor(($(window).height() - photo_cells.position().top) / photo_cells.length) - border;
+        Math.floor(($(window).height() - photo_cells.offset().top) / photo_cells.length) - border;
     }
 
     return {query: 'poll',
@@ -299,7 +298,7 @@ $(function() {
   };
 });
 
-// Walks through each of the heat-result {lane= time= place= speed=} elements,
+// Walks through each of the heat-result {lane= time= place=} elements,
 // in order, building a mapping from the reported place to the matching lane.
 //
 function process_polling_result(data) {
@@ -320,9 +319,6 @@ function process_polling_result(data) {
         $('[data-lane="' + lane + '"] .place').css({color: 'rgba(0,0,0,0)'});
       }
       $('[data-lane="' + lane + '"] .place span').text(place);
-      if (hr.speed != '') {
-        $('[data-lane="' + lane + '"] .speed').text(hr.speed).css({color: 'black'});
-      }
     }
 
     if (FlyerAnimation.should_animate(heat_results.length)) {
@@ -349,7 +345,11 @@ function resize_table() {
   // the new window size.  We temporarily remove the photos and rely on
   // process_new_heat, above, to repopulate with different-sized photos.
   $("table td.photo").empty();
-  $("table").css({height: $(window).height() - 60});
+  var table = $("#main-table");
+  if (table.length == 0) {
+    return;  // Number of lanes not set yet
+  }
+  table.css({height: $(window).height() - table.offset().top});
 
   var place = $('[data-lane="1"] .place');
   var btop = parseInt(place.css('border-top'));

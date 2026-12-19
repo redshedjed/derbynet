@@ -214,39 +214,6 @@ g_kiosk_page_handlers['kiosks/award-presentations.kiosk'] = {
 };
 
 //////////////////////////////////////////////////////////////////////////
-// qrcode
-//////////////////////////////////////////////////////////////////////////
-
-function show_config_qrcode_modal(event) {
-  var parameters = event.data.parameters;  // parameters are { title, content }
-  $("#qrcode-content").val(g_url + "/vote.php");
-  if (parameters) {
-    if (parameters.title) {
-      $("#qrcode-title").val(parameters.title);
-    }
-    if (parameters.content) {
-      $("#qrcode-content").val(parameters.content);
-    }
-  }
-  show_modal("#config_qrcode_modal", function(ev) {
-    close_modal("#config_qrcode_modal");
-    event.data.callback({title: $("#qrcode-title").val(),
-                         content: $("#qrcode-content").val()});
-    return false;
-  });
-}
-
-g_kiosk_page_handlers['kiosks/qrcode.kiosk'] = {
-    // Parameters: { title: (string) content: (url) }
-  decorate: function(kiosk_div, parameters, callback) {
-    $('<input type="button" class="btn btn-secondary btn-sm" value="Configure"/>')
-      .on("click", /* selector */null, /* data: */{parameters: parameters, callback: callback},
-          /* handler */ show_config_qrcode_modal)
-      .appendTo(kiosk_div);
-    }
-};
-
-//////////////////////////////////////////////////////////////////////////
 // live-camera
 //////////////////////////////////////////////////////////////////////////
 g_kiosk_page_handlers['kiosks/live-camera.kiosk'] = {

@@ -60,13 +60,13 @@ make_scene(2, 'Opening', 'kiosks/flag.kiosk',
 make_scene(3, 'Check-In', 'kiosks/slideshow.kiosk',
            'kiosks/please-check-in.kiosk', 'kiosks/welcome.kiosk'),
 
-make_scene(4, 'Racing', 'kiosks/now-racing.kiosk',
+make_scene(4, 'Racing', 'kiosks/now-racing-table.kiosk',
            'kiosks/ondeck.kiosk', 'kiosks/results-by-racer.kiosk'),
 
 make_scene(5, 'Awards', 'kiosks/award-presentations.kiosk', '', ''),
 
 make_scene(6, 'Wrap-Up', 'kiosks/standings.kiosk',
-           'kiosks/derbynet.kiosk', 'local/kiosks/feedback.kiosk'),
+           'kiosks/welcome.kiosk', 'local/kiosks/feedback.kiosk'),
 
 );
 ?>

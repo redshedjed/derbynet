@@ -94,6 +94,23 @@ function parse_kiosk_params(&$row) {
   } else {
     $row['parameters'] = '{}';
   }
+  $row['page'] = current_kiosk_page($row['page']);
+}
+
+// Kiosk pages that have been removed or renamed, and what to show instead: scenes and
+// kiosks in an older database may still name them.
+function current_kiosk_page($page) {
+  $replaced = array('derbynet.kiosk' => 'welcome.kiosk',
+                    'qrcode.kiosk' => 'welcome.kiosk',
+                    'scale-MPH.kiosk' => 'now-racing-table.kiosk',
+                    'now-racing.kiosk' => 'now-racing-table.kiosk',
+                    'now-racing-columnar.kiosk' => 'now-racing-side-by-side.kiosk',
+                    'now-racing-columnar-reversed.kiosk' =>
+                        'now-racing-side-by-side-reversed.kiosk');
+  if (preg_match('#^(kiosks[/\\\\])([^/\\\\]+)$#', $page, $m) && isset($replaced[$m[2]])) {
+    return $m[1].$replaced[$m[2]];
+  }
+  return $page;
 }
 
 // Searches the Kiosks table, if there is one, for an entry for the given kiosk

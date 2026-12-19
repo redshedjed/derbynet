@@ -13,6 +13,7 @@ require_once('inc/photos-on-now-racing.inc');
 require_once('inc/pick_image_set.inc');
 require_once('inc/xbs.inc');
 require_once('inc/about-pack.inc');
+require_once('inc/welcome.inc');
 
 require_permission(SET_UP_PERMISSION);
 
@@ -456,6 +457,45 @@ function photo_aspect_select($repo_name, $label, $choices) {
         <a href="#" class="small-button"
            onclick="on_about_pack_default_click(); return false;">Use the Default Text</a>
       </p>
+    </div>
+  </section>
+
+  <!-- The Welcome kiosk page (kiosks/welcome.kiosk); see inc/welcome.inc -->
+  <section class="settings_group card card-accent accent-other" id="welcome-group">
+    <h2 class="card-title">Welcome Screen</h2>
+    <div class="settings_group_settings">
+      <p class="settings-hint">What the <b>welcome</b> kiosk page shows.</p>
+<?php
+  $welcome_mode = welcome_mode();
+  $welcome_image_url = welcome_image_url();
+  foreach (array('pack' => 'The Our Pack text from the About page (above)',
+                 'image' => 'A picture, filling the screen',
+                 'html' => 'Other text') as $value => $text) {
+    echo '<p><input type="radio" name="welcome-kiosk" value="'.$value.'"'
+        .' id="welcome-kiosk-'.$value.'" class="not-mobile"'
+        .($value == $welcome_mode ? ' checked="checked"' : '').'/>'
+        .'<label for="welcome-kiosk-'.$value.'">'.$text."</label></p>\n";
+  }
+?>
+      <div id="welcome-image-controls">
+        <p><img id="welcome-image-preview" alt="The welcome picture"<?php
+            echo $welcome_image_url === false ? ' class="hidden"' : ' src="'.$welcome_image_url.'"'; ?>/></p>
+        <p>
+          <input id="welcome-image-file" type="file" accept="image/png,image/jpeg,image/gif"
+                 class="hidden"/>
+          <a href="#" class="small-button"
+             onclick="$('#welcome-image-file').trigger('click'); return false;">Upload a Picture</a>
+          <span id="welcome-image-message" class="settings-hint">PNG, JPEG or GIF; a wide one
+            (like 1920 x 1080) fills a TV.</span>
+        </p>
+      </div>
+      <div id="welcome-html-controls">
+        <p><label for="welcome-html"><b>HTML</b></label></p>
+        <textarea id="welcome-html" name="welcome-html" rows="6" class="not-mobile"
+                  spellcheck="false"
+        ><?php echo htmlspecialchars(read_raceinfo('welcome-html', ''), ENT_QUOTES, 'UTF-8'); ?></textarea>
+      </div>
+      <p><a href="kiosk.php?page=kiosks/welcome.kiosk" target="_blank">See the welcome screen</a></p>
     </div>
   </section>
 

@@ -296,3 +296,46 @@ function on_about_pack_default_click() {
   box.val(box.attr('data-default'));
   PostSettingChange(box);
 }
+
+// Welcome Screen: show only the controls for what's chosen, and upload a
+// picture as soon as it's picked.
+function show_welcome_controls() {
+  var mode = $("input[name='welcome-kiosk']:checked").val();
+  $("#welcome-image-controls").toggleClass('hidden', mode != 'image');
+  $("#welcome-html-controls").toggleClass('hidden', mode != 'html');
+}
+
+$(function() {
+  show_welcome_controls();
+  $("input[name='welcome-kiosk']").on('change', show_welcome_controls);
+
+  $("#welcome-image-file").on('change', function() {
+    var file = this.files && this.files[0];
+    if (!file) {
+      return;
+    }
+    var form = new FormData();
+    form.append('action', 'welcome.image');
+    form.append('upload', file, file.name);
+    $(this).val('');  // so choosing the same file again still counts as a change
+    var message = $("#welcome-image-message").text('Uploading ' + file.name + '...');
+    $.ajax('action.php',
+           {type: 'POST',
+            data: form,
+            contentType: false,
+            processData: false,
+            success: function(data) {
+              if (data.outcome.summary == 'success') {
+                $("#welcome-image-preview").attr('src', data['welcome-image']).removeClass('hidden');
+                message.text('Saved.');
+              } else {
+                message.text(data.outcome.description);
+              }
+            },
+            error: function(jqXHR, ajaxSettings, thrownError) {
+              message.text(jqXHR.status == 413 ? 'That picture is too large to upload.'
+                           : 'The upload failed: ' + thrownError);
+            }
+           });
+  });
+});

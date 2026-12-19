@@ -16,64 +16,68 @@ $(function () {
   // seconds to update the list of missing racers.
   setInterval(function() { location.reload(true); }, 30000);
 
-  var visible_height = $(window).height() - $('.banner').height() - $('.kiosk_heading').height();
-  if ($('.wanted_container').height() < visible_height) {
-    // k columns (k = 1, 2, or 3) would take 4/k * container height, so we want smallest k that
-    // 4/k * container_height < visible_height, or
-    // 4 * container_height / visible_height < k
-    var k = Math.ceil(4 * $('.wanted_container').height() / visible_height);
-    if (k < 4) {
-      // The original layout has 4 columns with 4vw column-gap, leaving 22vw per
-      // column.  If we're reducing the number of columns, we can afford to make
-      // them a bit wider, 29vw for 2 or 3 columns, 32vw for a single column.
-      var vw = Math.max(32, k * 29);
-      $('.wanted_container').css({'column-count': k,
-                                  'width': vw + 'vw',
-                                  'margin-left': ((100 - vw) / 2) + 'vw'});
+  // The names as large as will fit: try each number of columns, and keep the
+  // one that allows the biggest text.
+  var container = $('.wanted_container');
+  if (container.length > 0) {
+    var height = window.innerHeight - container.offset().top;
+    var fits = function(columns, size) {
+      container.css({'column-count': columns, 'font-size': size + 'px'});
+      return container.outerHeight() <= height
+        && container[0].scrollWidth <= container[0].clientWidth;
+    };
+    var best = {columns: 5, size: 8};
+    for (var columns = 1; columns <= 5; ++columns) {
+      while (fits(columns, best.size + 1) && best.size < height / 14) {
+        best = {columns: columns, size: best.size + 1};
+      }
     }
+    fits(best.columns, best.size);
   }
-  if ($('.wanted_container').height() < visible_height) {
-    var font = parseInt($('.wanted_container').css('font-size'), 10);
-    var adjusted = Math.floor(Math.min(2, visible_height / $('.wanted_container').height()) * font);
-    // Adjusted accounts for the increased font height, but not for increased
-    // width, which leads to more word wrapping.
-    $('.wanted_container').css('font-size', adjusted);
-    while ($('.wanted_container').height() > visible_height) {
-      --adjusted;
-      $('.wanted_container').css('font-size', adjusted);
-    }
-  }
-  // console.log('After adjustment: wanted_container height', $('.wanted_container').height(),
-  //             'visible_height', visible_height);
 });
 //]]>
 </script>
 <style>
 body { overflow: hidden; }
+.kiosk_heading {
+  padding: 2vh 2vw 0 2vw;
+  font-size: var(--kiosk-text-base);
+  font-weight: var(--weight-semibold);
+}
+/* Its font size and number of columns are set above, to fill the screen */
 .wanted_container {
-  position: absolute;
-  top: 128px;
-  column-count: 4;
-  column-width:22vw;
-  column-gap: 4vw;
-  }
-.wanted_container li {
-  font-size: 1.5em;
-  }
-.wanted_list{
-  margin-top: 0px;
-  margin-bottom: 16px;
-  }
+  box-sizing: border-box;
+  padding: 2vh 2vw;
+  column-gap: 2vw;
+}
+.wanted_group {
+  margin-bottom: 0.6em;
+  overflow: hidden;
+  background: var(--color-surface);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
 .class_heading {
-  border-bottom: 2px solid black;
-  text-align:center;
-  font-size: 2em;
-  color: #FFFF00;
-  background-color: #023882;
-  margin-top:0;
-  margin-bottom:0;
-  }
-
+  margin: 0;
+  padding: 0.15em 0.5em;
+  font-size: 1.1em;
+  font-weight: var(--weight-semibold);
+  text-align: center;
+  color: var(--color-text-on-brand);
+  background: var(--color-brand);
+  break-after: avoid;
+}
+.wanted_list {
+  margin: 0;
+  padding: 0.2em 0.7em;
+  list-style: none;
+}
+.wanted_list li {
+  padding: 0.1em 0;
+  break-inside: avoid;
+}
 </style>
 </head>
 <body>
@@ -85,11 +89,11 @@ require_once('inc/banner.inc');
   //
   // <div class='kiosk_heading'>not yet checked in:</div>
   //
-  // <div class='wanted_container'>             column-count=4, width=22vw, gap=4vw
+  // <div class='wanted_container'>
   //   <div class='kiosk_wanted'>               - repeated for each group
   //     <p class='class_heading'> Tigers </p>
-  //     <ul class='wanted_list'>     margin-top: 0px; margin-bottom: 16px;
-  //       <li>...  font-size 1.5em
+  //     <ul class='wanted_list'>
+  //       <li>...
   //     </ul>
   //   </div>
   // </div>

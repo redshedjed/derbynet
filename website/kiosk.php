@@ -46,11 +46,11 @@ if (isset($_GET['page'])) {
   // Confirm the requested page falls under the kiosks directory
   // (Thank you, https://chocapikk.com !)
   $self = dirname(realpath($_SERVER['SCRIPT_FILENAME']));
-  $page = realpath($self.'/'.$_GET['page']);
+  $page = realpath($self.'/'.current_kiosk_page($_GET['page']));
   $kiosks_dir = $self.DIRECTORY_SEPARATOR.'kiosks';
   for ($i = 1; true; ++$i) {
     $dir = dirname($page, $i);
-    if ($dir == "/" || $dir == ".") {
+    if ($page === false || $dir == "/" || $dir == ".") {
       $page = 'kiosks/identify.kiosk';
       break;
     }
@@ -71,7 +71,9 @@ if (isset($_GET['page'])) {
     // (kiosk.php again, with inner=1).
     require('inc/replay-kiosk.inc');
   } else {
-    require($kpage['page']);
+    // A page that isn't there (e.g., a local one, on another server) would
+    // leave the screen blank and never ask for its next page
+    require(is_file($kpage['page']) ? $kpage['page'] : 'kiosks/identify.kiosk');
   }
 }
 ?>

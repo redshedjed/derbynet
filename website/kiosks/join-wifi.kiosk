@@ -71,6 +71,7 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   padding: 3vh 2vw;
   box-sizing: border-box;
   background: var(--color-surface);
@@ -110,8 +111,14 @@ body {
 </style>
 <script type="text/javascript">
 $(function() {
-  // As large as the space allows: the step cards' height, less the text
-  var size = Math.round(Math.min(0.42 * window.innerHeight, 0.3 * window.innerWidth));
+  // As large as fits in both cards, below and above their text
+  var size = Math.min(0.42 * window.innerHeight, 0.3 * window.innerWidth);
+  $(".step").each(function() {
+    var text = 0;  // the height of everything else, with its margins
+    $(this).children().each(function() { text += $(this).outerHeight(true); });
+    size = Math.min(size, $(this).height() - text);
+  });
+  size = Math.round(Math.max(size, 120));
   $(".qr[data-content]").each(function() {
     new QRCode(this, {text: $(this).attr('data-content'), width: size, height: size});
   });

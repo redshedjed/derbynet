@@ -89,6 +89,8 @@ if (have_permission(SET_UP_PERMISSION)) {
     'use-points' => array('setting' => 'use-points', 'type' => 'checkbox'),
     'use-xbs' => array('setting' => 'use-xbs', 'type' => 'checkbox'),
     'video-hub-url' => array('setting' => 'video-hub-url'),
+    'welcome-html' => array('setting' => 'welcome-html'),
+    'welcome-kiosk' => array('setting' => 'welcome-kiosk'),
     'warn-no-timer' => array('setting' => 'warn-no-timer', 'type' => 'checkbox'),
     'xbs-award' => array('setting' => 'xbs-award'),
   );

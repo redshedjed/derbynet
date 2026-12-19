@@ -52,7 +52,7 @@ curl_postj action.php "action=playlist.add&classid=4&round=1&top=3&bucketed=0&n_
 
 # Race roundid=1:
 curl_postj action.php "action=heat.select&roundid=1&now_racing=1" | check_jsuccess
-curl_getj "action.php?query=poll.kiosk&address=$KIOSK1" | expect_one now-racing.kiosk
+curl_getj "action.php?query=poll.kiosk&address=$KIOSK1" | expect_one now-racing-table.kiosk
 
 run_heat 1 1   101:0.00 102:0.00 - - x
 # An all-zeroes heat turns off now-racing
@@ -79,14 +79,14 @@ curl_postj action.php "action=kiosk.assign&address=$KIOSK1&page=kiosks/flag.kios
 
 # Race roundid=2:
 curl_postj action.php "action=heat.select&now_racing=1" | check_jsuccess
-curl_getj "action.php?query=poll.kiosk&address=$KIOSK1" | expect_one now-racing.kiosk
+curl_getj "action.php?query=poll.kiosk&address=$KIOSK1" | expect_one now-racing-table.kiosk
 
 run_heat 2 1   201:1.00 203:1.20 - -
 run_heat 2 2   202:1.00 201:1.30 - -
 run_heat 2 3   203:1.00 202:1.40 - - x
 
 # No scene change, move right into round 3
-curl_getj "action.php?query=poll.kiosk&address=$KIOSK1" | expect_one now-racing.kiosk
+curl_getj "action.php?query=poll.kiosk&address=$KIOSK1" | expect_one now-racing-table.kiosk
 
 curl_getj "action.php?query=poll.coordinator" | \
     jq -e ".[\"current-heat\"] | .[\"now_racing\"] == true and .roundid == 3" >/dev/null || \
@@ -96,7 +96,7 @@ run_heat 3 1   301:1.00 302:1.20 - -
 run_heat 3 2   302:1.00 301:1.40 - -  x
 
 # No scene change, move right into round 4, which picks a roster
-curl_getj "action.php?query=poll.kiosk&address=$KIOSK1" | expect_one now-racing.kiosk
+curl_getj "action.php?query=poll.kiosk&address=$KIOSK1" | expect_one now-racing-table.kiosk
 
 curl_getj "action.php?query=poll.coordinator" | \
     jq -e ".[\"current-heat\"] | .[\"now_racing\"] == true and .roundid == 4" >/dev/null || \

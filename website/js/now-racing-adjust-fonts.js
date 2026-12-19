@@ -25,7 +25,7 @@ var FontAdjuster = {
       return;  // No lanes yet, so there's nothing to size.
     }
     var row_height =
-        Math.floor(($(window).height() - cells.position().top) / cells.length) -
+        Math.floor(($(window).height() - cells.offset().top) / cells.length) -
         this.parse_px(cells.css('border-bottom-width'));
 
     // 1.3 here is the line height used throughout the page (from global.css)

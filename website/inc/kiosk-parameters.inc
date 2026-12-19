@@ -52,19 +52,3 @@
   </form>
 </div>
 
-<div id='config_qrcode_modal' class="modal_dialog wide_modal hidden block_buttons">
-  <form>
-    <div>
-      <label for="qrcode-title">Page Title</label>
-      <input id="qrcode-title" type="text"/>
-    </div>
-    <div>
-      <label for="qrcode-content">QR Code</label>
-      <input id="qrcode-content" type="text"/>
-    </div>
-    <input type="submit" value="Configure Kiosk"/>
-    <input type="button" value="Cancel"
-      onclick='close_modal("#config_qrcode_modal");'/>
-  </form>
-</div>
-

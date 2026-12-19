@@ -1,27 +1,139 @@
-<!DOCTYPE html>
+<?php
+// Welcome: the "Our Pack" text from the About page, a picture, or text of its
+// own, as chosen in Settings (see inc/welcome.inc).  Without any of those, the
+// emblem.
+require_once('inc/data.inc');
+require_once('inc/banner.inc');
+require_once('inc/about-pack.inc');
+require_once('inc/welcome.inc');
+
+$mode = welcome_mode();
+$image_url = $mode == 'image' ? welcome_image_url() : false;
+$html = $mode == 'pack' ? trim(about_pack_html($db))
+    : ($mode == 'html' ? trim(read_raceinfo('welcome-html', '')) : '');
+$title = read_raceinfo('home-banner-title', '');
+if ($title === '' || $title === 'DerbyNet') {  // not set for this pack
+  $title = 'Welcome';
+}
+// Identifies what's showing; the page reloads when this changes
+$version = md5(json_encode(array($image_url, $html, $title)));
+?><!DOCTYPE html>
 <html>
 <head>
 <meta http-equiv="Content-Type" content="text/html; charset=UTF-8"/>
 <title>Welcome</title>
+<meta name="welcome-version" content="<?php echo $version; ?>"/>
 <script type="text/javascript" src="js/jquery.js"></script>
 <script type="text/javascript" src="js/jquery-migrate.js"></script>
 <?php require('inc/kiosk-poller.inc'); ?>
 <?php require('inc/stylesheet.inc'); ?>
 <link rel="stylesheet" type="text/css" href="css/kiosks.css"/>
-<style>
-.full_page_center img {
-max-width: 100%;
-max-height: 80vh;
+<style type="text/css">
+body { overflow: hidden; }
+#welcome {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  height: calc(100vh - var(--banner-height));
+  padding: 4vh 4vw;
+}
+/* The text, laid out as on the About page; welcome_fit() enlarges it to suit
+   the screen */
+#welcome .card {
+  box-sizing: border-box;
+  width: 640px;
+  margin: 0;
+  text-align: center;
+}
+#welcome .card > :last-child {
+  margin-bottom: 0;
+}
+/* A list is centered as a whole, with its bullets lined up */
+#welcome .card ul, #welcome .card ol {
+  width: fit-content;
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: 1.2em;
+  text-align: left;
+}
+#welcome .card img {
+  max-width: 100%;
+}
+#welcome .card-title {
+  font-size: var(--text-xl);
+}
+#welcome .about_intro {
+  font-size: var(--text-lg);
+}
+#welcome-emblem {
+  max-width: 100%;
+  max-height: 80%;
+}
+/* A picture has the whole screen */
+#welcome-picture {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  object-fit: contain;
 }
 </style>
+<script type="text/javascript">
+//<![CDATA[
+// Makes the card as large as fits: its width stays 640px, so lines break the
+// same whatever its size.
+function welcome_fit() {
+  var card = document.querySelector('#welcome .card');
+  if (!card) {
+    return;
+  }
+  card.style.zoom = 1;
+  var style = getComputedStyle(document.getElementById('welcome'));
+  var width = window.innerWidth - 2 * parseFloat(style.paddingLeft);
+  var height = parseFloat(style.height) - 2 * parseFloat(style.paddingTop);
+  card.style.zoom = Math.min(width / card.offsetWidth, height / card.offsetHeight);
+}
+$(window).on('load resize', welcome_fit);
+
+// Shows changes made in Settings
+setInterval(function() {
+  var version = function(doc) {
+    var meta = doc.querySelector('meta[name="welcome-version"]');
+    return meta ? meta.getAttribute('content') : '';
+  };
+  fetch(location.href, {cache: 'no-store'})
+    .then(function(response) { return response.text(); })
+    .then(function(text) {
+      var latest = version(new DOMParser().parseFromString(text, 'text/html'));
+      if (latest != '' && latest != version(document)) {
+        location.reload();
+      }
+    })
+    .catch(function() {});
+}, 15000);
+//]]>
+</script>
 </head>
 <body>
-<div class="full_page_center">
-<img src="image.php/emblem"/>
-</div>
+<?php if ($image_url !== false) { ?>
+<img id="welcome-picture" src="<?php echo $image_url; ?>" alt="Welcome"/>
+<?php } else { ?>
+<?php make_banner($title, /* back_button */ false); ?>
+<div id="welcome">
+<?php if ($html !== '') { ?>
+<section class="card card-accent accent-ink">
+<?php echo $html; ?>
+
+</section>
+<?php } else { ?>
+<img id="welcome-emblem" src="image.php/emblem" alt=""/>
 <p class="kiosk_title">Welcome</p>
-
+<?php } ?>
+</div>
+<?php } ?>
 <?php require_once('inc/ajax-failure.inc'); ?>
-
 </body>
 </html>

@@ -62,9 +62,9 @@ class ResultAnimator {
       let racer_entry_div = $("div.lane").eq(lane_to_column(lane)).find("div.racer-entry:first");
       let time_div = racer_entry_div.find("div.heat_time");
       time_div.text(Number.parseFloat(heat_results[i].time).toFixed(precision))
-        .css({'background-color': 'red'});
+        .css({'background-color': '#CE1126'});
       let time_animation = new Promise(function(result) {
-        time_div.animate({'backgroundColor': '#c0c0c0'},
+        time_div.animate({'backgroundColor': '#E9E9E4'},
                          300,
                          function() { result(true); });
       });
