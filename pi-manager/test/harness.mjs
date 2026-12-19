@@ -53,7 +53,9 @@ export const shots = process.argv[2] ?? mkdtempSync(path.join(os.tmpdir(), 'pim-
 export const newDataDir = () => mkdtempSync(path.join(os.tmpdir(), 'pim-data-'));
 
 export async function launch(data) {
-  const app = await electron.launch({ executablePath: electronPath, args: [path.join(here, '..')], env: { ...process.env, PI_MANAGER_DATA: data } });
+  // PI_MANAGER_EXE: test a packaged app instead, e.g. release/win-unpacked/DerbyNet Pi Manager.exe
+  const exe = process.env.PI_MANAGER_EXE;
+  const app = await electron.launch({ executablePath: exe ?? electronPath, args: exe ? [] : [path.join(here, '..')], env: { ...process.env, PI_MANAGER_DATA: data } });
   app.process().stderr.on('data', d => process.env.VERBOSE && process.stderr.write(d));
   const page = await app.firstWindow(), errors = [];
   page.setDefaultTimeout(15_000);

@@ -10,6 +10,7 @@
   "scripts": {
     "build": "node build.mjs",
     "start": "node build.mjs && electron .",
+    "package": "npm run typecheck && npm test && node build.mjs && electron-builder --win",
     "typecheck": "tsc --noEmit",
     "test": "node --test test/*.test.ts"
   },
@@ -22,6 +23,7 @@
     "@xterm/xterm": "^6.0.0",
     "bonjour-service": "^1.4.4",
     "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2",
     "playwright-core": "^1.66.1",
     "react": "^19.3.1",

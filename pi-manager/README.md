@@ -22,12 +22,24 @@ First save the login your Pis share (Settings), then **Add a Pi** and **Search
 this network**, or type an address. A Pi can have its own login instead.
 Passwords are stored on the laptop, encrypted for your Windows login.
 
+## Making the .exe
+
+    npm run package
+
+This makes `release/DerbyNet Pi Manager <version>.exe`: one file that runs on any
+64-bit Windows PC without installing anything. It isn't signed, so Windows may
+warn the first time it's run: choose **More info**, then **Run anyway**. Settings
+are kept in `%APPDATA%\DerbyNet Pi Manager`, not beside the .exe.
+
 ## Developing
 
     npm run typecheck
     npm test                     # the health rules, alarms and settings
     npm run build && node test/e2e.mjs [screenshot-directory]
     node test/e2e-controls.mjs [screenshot-directory]
+
+To run those two on the packaged app, set `PI_MANAGER_EXE` to the full path of the
+.exe in `release/win-unpacked`.
 
 The last two drive the real app against simulated Pis, and need Docker. The Pis run
 the real `derbynet-pi`, with pretend hardware (`test/fake-pi`).
