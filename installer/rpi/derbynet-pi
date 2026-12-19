@@ -5,6 +5,7 @@
 # installer/rpi/setup.sh.
 #
 #   derbynet-pi status     What this Pi is doing, and whether it's healthy
+#   derbynet-pi status --json  The same, for programs (DerbyNet Pi Manager)
 #   derbynet-pi doctor     status, plus hardware checks (cameras, scanners)
 #   derbynet-pi servers    List DerbyNet servers announced on the network
 #   sudo derbynet-pi apply     Apply ROLES now (also runs at every boot)
@@ -39,6 +40,9 @@ RSYNCD_CONF=/etc/rsyncd.conf
 RSYNC_SECRETS=/etc/derbynet-rsyncd.secrets
 AVAHI_SERVICE=/etc/avahi/services/derbynet.service
 SERVICE_TYPE=_derbynet._tcp
+# Every Pi announces itself this way, whatever its roles, so that DerbyNet Pi
+# Manager can list them.  Servers are found by SERVICE_TYPE, never by this.
+AVAHI_PI_SERVICE=/etc/avahi/services/derbynet-pi.service
 SYNC_USER=derbynet
 KNOWN_ROLES="server standby kiosk timer video"
 # Video hub (the "video" role): go2rtc pulls each network camera's stream once
@@ -244,6 +248,25 @@ EOF
     systemctl reload --no-block avahi-daemon >/dev/null 2>&1
 }
 
+# Announces this Pi (its SSH port, and its roles) for DerbyNet Pi Manager.
+announce_pi() {
+    mkdir -p "$(dirname "$AVAHI_PI_SERVICE")"
+    cat > "$AVAHI_PI_SERVICE" <<EOF
+<?xml version="1.0" standalone='no'?>
+<!DOCTYPE service-group SYSTEM "avahi-service.dtd">
+<!-- Written by derbynet-pi: lets DerbyNet Pi Manager find this Pi. -->
+<service-group>
+  <name replace-wildcards="yes">%h</name>
+  <service>
+    <type>_derbynet-pi._tcp</type>
+    <port>22</port>
+    <txt-record>roles=$(echo "$ROLES" | tr -cd 'a-z0-9 -')</txt-record>
+  </service>
+</service-group>
+EOF
+    systemctl reload --no-block avahi-daemon >/dev/null 2>&1
+}
+
 write_rsyncd_conf() {
     if [ -f "$RSYNCD_CONF" ] && ! grep -q 'Written by derbynet-pi' "$RSYNCD_CONF" ; then
         log "$RSYNCD_CONF exists and isn't ours; not touching it.  Standby copying won't work."
@@ -333,6 +356,8 @@ cmd_apply() {
         set_announcement off
         enable_units off derbynet-alias.service
     fi
+
+    announce_pi
 
     # Server side of standby copying
     if has_role server ; then
@@ -869,6 +894,66 @@ cmd_status() {
     fi
 }
 
+json_str() {
+    printf '"%s"' "$(printf '%s' "$1" | tr '\n\t' '  ' | tr -d '\000-\037' | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g')"
+}
+
+json_bool() { if "$@" >/dev/null 2>&1 ; then echo true ; else echo false ; fi ; }
+
+# An epoch time or count from a file or command, or DEFAULT if it isn't one
+json_num() {  # json_num VALUE DEFAULT
+    case "$1" in ''|*[!0-9]*) echo "$2" ;; *) echo "$1" ;; esac
+}
+
+has_desktop() {
+    [ -e /usr/bin/labwc ] || [ -e /usr/bin/wayfire ] || [ -e /usr/bin/startlxde-pi ]
+}
+
+# json_units ROLE UNIT...: an entry for each service that ROLE depends on
+json_units() {
+    local role=$1 u restarts ; shift
+    has_role "$role" || return
+    for u in "$@" ; do
+        restarts=$(systemctl show -p NRestarts --value "$u" 2>/dev/null)
+        echo "$JSON_SEP{\"role\":\"$role\",\"unit\":$(json_str "$u"),\"state\":$(json_str "$(svc_state "$u")"),\"restarts\":$(json_num "$restarts" 0)}"
+        JSON_SEP=,
+    done
+}
+
+# Status for programs, asked for every few seconds: so only what this Pi knows
+# about itself, with no searching of the network (cmd_status does that).
+# Passwords are never included.
+cmd_status_json() {
+    load_conf
+    local fpm applied ports video_error=""
+    fpm=$(php_fpm_unit)
+    applied=$(cat "$STATE/applied-roles" 2>/dev/null || echo "$ROLES")
+    ports=$(echo $(ls /dev/serial/by-id 2>/dev/null))
+    has_role video && video_error=$(cat "$STATE/video-sync-error" 2>/dev/null)
+    JSON_SEP=""
+    echo "{\"format\":1"
+    echo ",\"now\":$(date +%s)"
+    echo ",\"roles\":$(json_str "$ROLES")"
+    echo ",\"unknownRoles\":$(json_str "$(echo $BAD_ROLES)")"
+    echo ",\"conflict\":$(json_str "$CONFLICT")"
+    echo ",\"appliedRoles\":$(json_str "$applied")"
+    echo ",\"pinnedServer\":$(json_str "$DERBYNET_SERVER")"
+    echo ",\"syncPasswordSet\":$(json_bool test -n "$SYNC_PASSWORD")"
+    echo ",\"desktop\":$(json_bool has_desktop)"
+    echo ",\"kioskRunning\":$(json_bool pgrep -f '[k]iosk\.sh http')"
+    echo ",\"dataAsOf\":$(json_num "$(cat "$STATE/synced-export-time" 2>/dev/null)" null)"
+    echo ",\"syncedFrom\":$(json_str "$(cat "$STATE/synced-from" 2>/dev/null)")"
+    echo ",\"syncFailed\":$(json_bool test "$(svc_state derbynet-sync.service)" = failed)"
+    echo ",\"videoError\":$(json_str "$video_error")"
+    echo ",\"serialPorts\":$(json_str "$ports")"
+    echo ",\"units\":["
+    json_units server nginx $fpm derbynet-export.timer ${SERVER_ALIAS:+derbynet-alias.service} ${SYNC_PASSWORD:+rsync}
+    json_units standby nginx $fpm derbynet-sync.timer
+    json_units timer derbynet-timer.service
+    json_units video nginx derbynet-go2rtc.service derbynet-video-sync.timer
+    echo "]}"
+}
+
 cmd_doctor() {
     cmd_status
     echo
@@ -1034,11 +1119,11 @@ case "$1" in
     sync) cmd_sync ;;
     promote) cmd_promote "$@" ;;
     servers) cmd_servers ;;
-    status|"") cmd_status ;;
+    status|"") if [ "$2" = --json ] ; then cmd_status_json ; else cmd_status ; fi ;;
     doctor) cmd_doctor ;;
     desktop) cmd_desktop ;;
     timer) cmd_timer ;;
     video-sync) cmd_video_sync ;;
     frame) load_conf ; cmd_frame "$2" ;;
-    *) sed -n -e '3,23p' "$0" | sed -e 's/^# \{0,1\}//' ; exit 1 ;;
+    *) sed -n -e '3,24p' "$0" | sed -e 's/^# \{0,1\}//' ; exit 1 ;;
 esac

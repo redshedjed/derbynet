@@ -1,0 +1,18 @@
+#! /bin/bash
+# Stands in for the commands that ask about hardware and services, answering
+# from the files in /fake.
+f() { /bin/cat "/fake/$1" 2>/dev/null || echo "$2" ; }
+case "$(basename "$0") $*" in
+    "vcgencmd measure_temp") echo "temp=$(f temp 48.7)'C" ;;
+    "vcgencmd get_throttled") echo "throttled=$(f throttled 0x0)" ;;
+    "systemctl is-active "*) s=$(f "units/$2" active) ; echo "$s" ; [ "$s" = active ] ;;
+    "systemctl show -p NRestarts --value "*) f "restarts/$5" 0 ;;
+    "systemctl list-unit-files "*) echo "php8.2-fpm.service enabled enabled" ;;
+    "systemctl "*) exit 0 ;;
+    "ip -o -4 addr show") f ip "1: lo inet 127.0.0.1/8 scope host lo" ;;
+    "ip "*) exec /usr/sbin/ip "$@" ;;
+    "iw "*) printf 'Connected to aa:bb\n\tSSID: Derby Net\n\tsignal: %s dBm\n' "$(f dbm -55)" ;;
+    "cat /proc/device-tree/model") printf '%s\0' "$(f model 'Raspberry Pi 4 Model B Rev 1.5')" ;;
+    "cat /proc/device-tree/serial-number") printf '%s\0' "$(f serial 0000)" ;;
+    "cat "*|"cat ") exec /bin/cat "$@" ;;
+esac

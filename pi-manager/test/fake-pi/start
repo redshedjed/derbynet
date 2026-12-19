@@ -1,0 +1,16 @@
+#! /bin/bash
+# ROLES, MODEL, SERIAL, IPS ("eth0 10.0.0.1,wlan0 10.0.0.2"), TIMER=1, OLD=1
+echo "$MODEL" > /fake/model ; echo "$SERIAL" > /fake/serial
+echo "$IPS" | tr ',' '\n' | awk '{print "2: " $1 "    inet " $2 "/24 brd 10.0.0.255 scope global " $1}' > /fake/ip
+echo 0123456789abcdef0123456789abcdef01234567 > /var/www/html/derbynet/inc/generated-commit-hash.inc
+echo 4321 > /var/www/html/derbynet/inc/generated-version.inc
+printf 'ROLES="%s"\r\nSYNC_PASSWORD="hunter2"\r\n' "$ROLES" > /boot/firmware/derbynet.conf
+[ "$TIMER" = 1 ] && mkdir -p /dev/serial/by-id && touch '/dev/serial/by-id/usb-FTDI_FT232R_USB_UART_A50285BI-if00-port0'
+[ "$OLD" = 1 ] && sed -i 's/status --json/status --jsom/' /usr/local/bin/derbynet-pi   # as before the app
+derbynet-pi apply
+case " $ROLES " in *" kiosk "*) (exec -a 'kiosk.sh http://derbynet.local/derbynet' sleep infinity) & ;; esac
+case " $ROLES " in *" standby "*) echo 10.0.0.10 > /var/lib/derbynet-pi/synced-from
+    (while [ ! -f /fake/nosync ] ; do date +%s > /var/lib/derbynet-pi/synced-export-time ; sleep 5 ; done) & ;; esac
+ssh-keygen -A
+avahi-daemon --no-drop-root --no-chroot -D
+exec /usr/sbin/sshd -D -e

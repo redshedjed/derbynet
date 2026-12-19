@@ -1,0 +1,114 @@
+import { app, BrowserWindow, dialog, ipcMain, Menu, Notification, safeStorage } from 'electron';
+import { mkdirSync } from 'node:fs';
+import path from 'node:path';
+import type { Alarm, Api, AppState, Result, Settings } from '../shared/types.ts';
+import { discover } from './discovery.ts';
+import { Monitor } from './monitor.ts';
+import { Store } from './store.ts';
+
+// For tests: a separate place for settings, and no window on the screen
+const testDir = process.env.PI_MANAGER_DATA;
+if (testDir) {
+  mkdirSync(testDir, { recursive: true });
+  app.setPath('userData', testDir);
+}
+
+let window: BrowserWindow | null = null;
+let monitor: Monitor;
+
+function notify(fresh: Alarm[], settings: Settings): void {
+  const critical = fresh.filter(a => a.severity === 'critical');
+  if (!settings.notifications || critical.length === 0 || testDir || !Notification.isSupported()) return;
+  const name = (a: Alarm) => monitor.state().pis.find(p => p.id === a.piId)?.name ?? 'Pis';
+  const n = new Notification({
+    title: critical.length === 1 ? name(critical[0]!) + ': ' + critical[0]!.title : critical.length + ' new problems',
+    body: critical.length === 1 ? critical[0]!.detail : critical.map(a => name(a) + ': ' + a.title).join('\n'),
+    silent: true,              // the window makes the sound
+  });
+  n.on('click', () => { window?.show(); window?.focus(); });
+  n.show();
+}
+
+function validSettings(s: Settings): Result {
+  const l = s.limits;
+  if (Object.values(l).some(v => typeof v !== 'number' || !Number.isFinite(v))) return { ok: false, error: 'Every limit needs a number.' };
+  if (l.tempWarn >= l.tempCrit || l.diskWarn >= l.diskCrit || l.memWarn >= l.memCrit || l.syncWarnSec >= l.syncCritSec) {
+    return { ok: false, error: 'Each warning limit must be below its critical limit.' };
+  }
+  if (l.offlineSec < 10) return { ok: false, error: 'Allow at least 10 seconds before a Pi counts as offline.' };
+  return { ok: true };
+}
+
+function start(): void {
+  if (!safeStorage.isEncryptionAvailable()) {
+    dialog.showErrorBox('DerbyNet Pi Manager', 'Windows can\'t encrypt passwords for this login, so they can\'t be saved safely.');
+    app.quit();
+    return;
+  }
+  const store = new Store(path.join(app.getPath('userData'), 'pi-manager.json'), {
+    encrypt: s => safeStorage.encryptString(s).toString('base64'),
+    decrypt: s => safeStorage.decryptString(Buffer.from(s, 'base64')),
+  });
+
+  Menu.setApplicationMenu(null);
+  window = new BrowserWindow({
+    width: 1360, height: 860, minWidth: 900, minHeight: 600,
+    show: !testDir, backgroundColor: '#0e1218', title: 'DerbyNet Pi Manager',
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
+      contextIsolation: true, sandbox: true, nodeIntegration: false,
+      backgroundThrottling: false,   // alarms must sound when it's minimized
+      offscreen: testDir !== undefined,
+      autoplayPolicy: 'no-user-gesture-required',
+    },
+  });
+  window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  window.webContents.on('will-navigate', e => e.preventDefault());
+  window.on('closed', () => { window = null; });
+
+  const send = (state: AppState) => {
+    if (window && !window.isDestroyed()) window.webContents.send('state', state);
+  };
+  monitor = new Monitor(store, (state, fresh) => {
+    send(state);
+    notify(fresh, state.settings);
+  });
+
+  const handlers: Omit<Api, 'onState'> = {
+    getState: async () => monitor.state(),
+    test: (form, id) => monitor.test(form, id),
+    addPi: async (form, test) => monitor.addPi(form, test),
+    editPi: async (id, form) => monitor.editPi(id, form),
+    removePi: async id => monitor.removePi(id),
+    trustIdentity: id => monitor.trustIdentity(id),
+    setDefaults: async login => monitor.setDefaults(login),
+    setSettings: async s => {
+      const result = validSettings(s);
+      if (result.ok) {
+        store.data.settings = s;
+        store.save();
+        monitor.publish();
+      }
+      return result;
+    },
+    discover: () => discover(monitor.knownAddresses()),
+    acknowledge: async key => monitor.acknowledge(key),
+  };
+  for (const [name, fn] of Object.entries(handlers)) {
+    ipcMain.handle(name, (_e, ...args) => (fn as (...a: unknown[]) => unknown)(...args));
+  }
+  void window.loadFile(path.join(__dirname, 'index.html'));
+}
+
+// One copy at a time: two would each hold connections and sound alarms
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (window?.isMinimized()) window.restore();
+    window?.focus();
+  });
+  app.setAppUserModelId('org.derbynet.pi-manager');
+  void app.whenReady().then(start);
+  app.on('window-all-closed', () => { monitor?.stop(); app.quit(); });
+}

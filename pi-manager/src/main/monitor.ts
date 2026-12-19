@@ -1,0 +1,269 @@
+// Keeps a reading of every Pi up to date, and the alarms that follow from them.
+
+import { randomUUID } from 'node:crypto';
+import type { Client } from 'ssh2';
+import type { Alarm, AppState, Link, PiForm, Result, Snapshot, TestResult } from '../shared/types.ts';
+import { AlarmBook } from './alarms.ts';
+import { groupProblems, noteRestarts, piProblems, type PiStatus } from './health.ts';
+import { parseProbe, PROBE } from './probe.ts';
+import { canSudo, connect, run, SshError } from './ssh.ts';
+import type { SavedPi, Store } from './store.ts';
+
+const POLL_MS = 5000;
+// After a refused login: often enough to notice it's been put right, not so
+// often that the Pi locks us out
+const LOGIN_RETRY_MS = 60_000;
+
+const OK: Result = { ok: true };
+const no = (error: string): Result => ({ ok: false, error });
+
+class Watched {
+  readonly saved: SavedPi;
+  link: Link = 'connecting';
+  linkDetail = '';
+  downSince: number | null = null;
+  lastSeen: number | null = null;
+  maxTempC: number | null = null;
+  snapshot: Snapshot | null = null;
+  restarts: PiStatus['restarts'] = new Map();
+  client: Client | null = null;
+  timer: NodeJS.Timeout | undefined;
+  generation = 0;              // goes up to abandon a poll that's under way
+
+  constructor(saved: SavedPi) { this.saved = saved; }
+
+  get name(): string {
+    return this.saved.label || this.saved.hostname || this.saved.host;
+  }
+
+  status(): PiStatus {
+    return {
+      id: this.saved.id, name: this.name, link: this.link, linkDetail: this.linkDetail,
+      downSince: this.downSince, everAnswered: this.lastSeen !== null,
+      snapshot: this.snapshot, restarts: this.restarts,
+    };
+  }
+
+  stop(): void {
+    ++this.generation;
+    clearTimeout(this.timer);
+    this.client?.destroy();
+    this.client = null;
+  }
+}
+
+export class Monitor {
+  private store: Store;
+  private pis = new Map<string, Watched>();
+  private book = new AlarmBook();
+  private changed: (state: AppState, fresh: Alarm[]) => void;
+  private tick: NodeJS.Timeout;
+
+  constructor(store: Store, changed: (state: AppState, fresh: Alarm[]) => void) {
+    this.store = store;
+    this.changed = changed;
+    for (const saved of store.data.pis) this.watch(saved);
+    // "Offline for..." alarms come due as time passes, without any new reading
+    this.tick = setInterval(() => this.publish(), 2000);
+  }
+
+  stop(): void {
+    clearInterval(this.tick);
+    for (const p of this.pis.values()) p.stop();
+  }
+
+  private watch(saved: SavedPi): void {
+    this.pis.get(saved.id)?.stop();
+    const p = new Watched(saved);
+    this.pis.set(saved.id, p);
+    void this.poll(p, p.generation);
+  }
+
+  private async poll(p: Watched, generation: number): Promise<void> {
+    let wait = POLL_MS;
+    try {
+      if (!p.client) {
+        const s = p.saved;
+        const conn = await connect({
+          addresses: [s.host, ...s.addresses, s.hostname ? s.hostname + '.local' : ''],
+          login: this.store.loginFor(s), hostKey: s.hostKey,
+        });
+        if (generation !== p.generation) { conn.client.destroy(); return; }
+        const client = conn.client;
+        p.client = client;
+        client.on('error', () => {});   // 'close' follows
+        client.on('close', () => { if (p.client === client) p.client = null; });
+      }
+      const snap = parseProbe((await run(p.client, 'bash -s', PROBE)).stdout, Date.now());
+      if (generation !== p.generation) return;
+      if (p.saved.serial && snap.serial && snap.serial !== p.saved.serial) {
+        // Same SSH identity but other hardware: a copied or moved SD card
+        throw new SshError('identity', 'This SD card, or a copy of it, is now in a different Pi.');
+      }
+      p.snapshot = snap;
+      p.link = 'online';
+      p.linkDetail = '';
+      p.downSince = null;
+      p.lastSeen = snap.at;
+      if (snap.tempC !== null) p.maxTempC = Math.max(p.maxTempC ?? snap.tempC, snap.tempC);
+      noteRestarts(p.status(), snap);
+      this.remember(p.saved, snap);
+    } catch (e) {
+      if (generation !== p.generation) return;
+      const kind = e instanceof SshError ? e.kind : 'unreachable';
+      p.client?.destroy();
+      p.client = null;
+      p.linkDetail = e instanceof Error ? e.message : String(e);
+      p.link = kind === 'login' ? 'login-failed' : kind === 'identity' ? 'identity-changed' : 'offline';
+      p.downSince ??= Date.now();
+      if (kind === 'login') wait = LOGIN_RETRY_MS;
+    }
+    this.publish();
+    p.timer = setTimeout(() => void this.poll(p, generation), wait);
+  }
+
+  /** Where to look for it next time, if its address changes. */
+  private remember(saved: SavedPi, snap: Snapshot): void {
+    const addresses = [...snap.lan, ...snap.wifi];
+    if (saved.hostname !== snap.hostname || saved.addresses.join() !== addresses.join()
+        || (!saved.serial && snap.serial)) {
+      saved.hostname = snap.hostname;
+      saved.addresses = addresses;
+      saved.serial ||= snap.serial;
+      this.store.save();
+    }
+  }
+
+  publish(): void {
+    const now = Date.now(), limits = this.store.data.settings.limits, active = this.book.activeKeys();
+    const statuses = [...this.pis.values()].map(p => p.status());
+    const fresh = this.book.update(
+      [...statuses.flatMap(s => piProblems(s, limits, active, now)), ...groupProblems(statuses, limits, now)], now);
+    this.changed(this.state(), fresh);
+  }
+
+  state(): AppState {
+    const { settings, defaults } = this.store.data;
+    const alarms = this.book.list();
+    return {
+      settings, alarms,
+      defaults: { username: defaults.username, hasPassword: defaults.secret !== '' },
+      pis: [...this.pis.values()].map(p => ({
+        id: p.saved.id, name: p.name, host: p.saved.host,
+        ownLogin: p.saved.login !== null, username: (p.saved.login ?? defaults).username,
+        link: p.link, linkDetail: p.linkDetail, lastSeen: p.lastSeen, maxTempC: p.maxTempC,
+        snapshot: p.snapshot,
+        problems: alarms.filter(a => a.piId === p.saved.id && a.cleared === null),
+      })),
+    };
+  }
+
+  knownAddresses(): Set<string> {
+    return new Set(this.store.data.pis.flatMap(p => [p.host, p.hostname, ...p.addresses]).filter(Boolean));
+  }
+
+  // ---- Changes asked for in the window ----
+
+  private loginFrom(form: PiForm, existing: SavedPi | undefined) {
+    if (!form.login) return this.store.open(this.store.data.defaults);
+    return this.store.open(this.store.seal(form.login, existing?.login ?? null));
+  }
+
+  async test(form: PiForm, piId?: string): Promise<TestResult> {
+    const result: TestResult = { ok: false, error: '', sudoOk: false, hostname: '', model: '', serial: '', roles: [], hostKey: '' };
+    const existing = this.store.data.pis.find(p => p.id === piId);
+    let client: Client | undefined;
+    try {
+      const login = this.loginFrom(form, existing);
+      const conn = await connect({ addresses: [form.host], login, hostKey: existing?.hostKey ?? '' });
+      client = conn.client;
+      client.on('error', () => {});
+      const snap = parseProbe((await run(client, 'bash -s', PROBE)).stdout, Date.now());
+      const twin = this.store.data.pis.find(p => p.id !== piId && p.serial !== '' && p.serial === snap.serial);
+      Object.assign(result, {
+        hostKey: conn.hostKey, hostname: snap.hostname, model: snap.model, serial: snap.serial, roles: snap.roles,
+        sudoOk: await canSudo(client, login.password),
+      });
+      if (twin) result.error = 'This Pi is already in the list, as ' + (twin.label || twin.hostname || twin.host) + '.';
+      else result.ok = true;
+    } catch (e) {
+      result.error = e instanceof Error ? e.message : String(e);
+    } finally {
+      client?.end();
+    }
+    return result;
+  }
+
+  addPi(form: PiForm, test: TestResult): Result {
+    if (!form.host.trim()) return no('Enter the Pi\'s name or address.');
+    if (!test.ok || !test.hostKey) return no('Test the connection first.');
+    const saved: SavedPi = {
+      id: randomUUID(), host: form.host.trim(), label: form.label.trim(),
+      login: form.login ? this.store.seal(form.login, null) : null,
+      hostKey: test.hostKey, serial: test.serial, hostname: test.hostname, addresses: [],
+    };
+    this.store.data.pis.push(saved);
+    this.store.save();
+    this.watch(saved);
+    this.publish();
+    return OK;
+  }
+
+  editPi(id: string, form: PiForm): Result {
+    const saved = this.store.data.pis.find(p => p.id === id);
+    if (!saved) return no('That Pi is no longer in the list.');
+    if (!form.host.trim()) return no('Enter the Pi\'s name or address.');
+    saved.host = form.host.trim();
+    saved.label = form.label.trim();
+    saved.login = form.login ? this.store.seal(form.login, saved.login) : null;
+    this.store.save();
+    this.watch(saved);
+    this.publish();
+    return OK;
+  }
+
+  removePi(id: string): Result {
+    this.pis.get(id)?.stop();
+    this.pis.delete(id);
+    this.store.data.pis = this.store.data.pis.filter(p => p.id !== id);
+    this.store.save();
+    this.publish();
+    return OK;
+  }
+
+  /** The Pi was reinstalled, or its SD card moved: accept it as it now is. */
+  async trustIdentity(id: string): Promise<Result> {
+    const saved = this.store.data.pis.find(p => p.id === id);
+    if (!saved) return no('That Pi is no longer in the list.');
+    const before = saved.hostKey;
+    try {
+      const conn = await connect({ addresses: [saved.host], login: this.store.loginFor(saved), hostKey: '' });
+      conn.client.on('error', () => {});
+      conn.client.end();
+      saved.hostKey = conn.hostKey;
+      saved.serial = '';
+    } catch (e) {
+      saved.hostKey = before;
+      return no(e instanceof Error ? e.message : String(e));
+    }
+    this.store.save();
+    this.watch(saved);
+    this.publish();
+    return OK;
+  }
+
+  setDefaults(login: { username: string; password: string }): Result {
+    if (!login.username.trim()) return no('Enter a user name.');
+    this.store.data.defaults = this.store.seal(login, this.store.data.defaults);
+    this.store.save();
+    for (const saved of this.store.data.pis) if (!saved.login) this.watch(saved);
+    this.publish();
+    return OK;
+  }
+
+  acknowledge(key: string | null): Result {
+    this.book.acknowledge(key);
+    this.publish();
+    return OK;
+  }
+}
