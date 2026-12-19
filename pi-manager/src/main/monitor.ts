@@ -6,7 +6,7 @@ import type { Alarm, AppState, Link, PiForm, PiView, Result, Snapshot, TestResul
 import { AlarmBook } from './alarms.ts';
 import { groupProblems, noteRestarts, piProblems, type PiStatus } from './health.ts';
 import { parseProbe, PROBE } from './probe.ts';
-import { canSudo, connect, run, SshError, type Target } from './ssh.ts';
+import { canSudo, connect, run, SshError, type Output, type Target } from './ssh.ts';
 import type { SavedPi, Store } from './store.ts';
 
 const POLL_MS = 5000;
@@ -19,6 +19,13 @@ const RESTART_MS = 180_000;
 const OK: Result = { ok: true };
 const no = (error: string): Result => ({ ok: false, error });
 
+/** How busy its processors were between two readings, in percent. */
+export function cpuUse(before: Snapshot | null, now: Snapshot): number | null {
+  const total = now.cpuTotal - (before?.cpuTotal ?? 0), idle = now.cpuIdle - (before?.cpuIdle ?? 0);
+  if (!before || before.cpuTotal === 0 || total <= 0) return null;   // the first, or since a restart
+  return Math.max(0, Math.min(100, Math.round(100 * (1 - idle / total))));
+}
+
 class Watched {
   readonly saved: SavedPi;
   link: Link = 'connecting';
@@ -27,6 +34,7 @@ class Watched {
   lastSeen: number | null = null;
   maxTempC: number | null = null;
   snapshot: Snapshot | null = null;
+  cpuPct: number | null = null;
   restarts: PiStatus['restarts'] = new Map();
   planned: PiStatus['planned'] = null;
   dropped = false;             // the connection was lost since a planned restart
@@ -103,6 +111,7 @@ export class Monitor {
         // Same SSH identity but other hardware: a copied or moved SD card
         throw new SshError('identity', 'This SD card, or a copy of it, is now in a different Pi.');
       }
+      p.cpuPct = cpuUse(p.snapshot, snap);
       p.snapshot = snap;
       // Back from being restarted or off (it can still answer for a moment beforehand)
       if (p.planned && (p.downSince !== null || p.dropped)) p.planned = null;
@@ -157,7 +166,7 @@ export class Monitor {
       pis: [...this.pis.values()].map(p => ({
         id: p.saved.id, name: p.name, host: p.saved.host,
         ownLogin: p.saved.login !== null, username: (p.saved.login ?? defaults).username,
-        link: p.link, linkDetail: p.linkDetail, planned: p.planned?.kind ?? null, lastSeen: p.lastSeen, maxTempC: p.maxTempC,
+        link: p.link, linkDetail: p.linkDetail, planned: p.planned?.kind ?? null, lastSeen: p.lastSeen, maxTempC: p.maxTempC, cpuPct: p.cpuPct,
         snapshot: p.snapshot,
         problems: alarms.filter(a => a.piId === p.saved.id && a.cleared === null),
       })),
@@ -174,6 +183,13 @@ export class Monitor {
       addresses: [s.host, ...s.addresses, s.hostname ? s.hostname + '.local' : ''],
       login: this.store.loginFor(s), hostKey: s.hostKey,
     };
+  }
+
+  /** Runs a script that only looks, on the connection used for readings. */
+  run(id: string, script: string): Promise<Output> {
+    const client = this.pis.get(id)?.client;
+    if (!client) return Promise.reject(new Error('That Pi isn\'t connected.'));
+    return run(client, 'bash -s', script);
   }
 
   view(id: string): PiView | undefined {

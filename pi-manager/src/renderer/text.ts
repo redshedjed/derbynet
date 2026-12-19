@@ -34,6 +34,12 @@ export function uptime(s: number): string {
   return Math.floor(s / 86400) + ' d ' + Math.floor(s % 86400 / 3600) + ' h';
 }
 
+/** Kilobytes as gigabytes: 3.7 GB, 18 GB. */
+export function gb(kb: number): string {
+  const g = kb / 1048576;
+  return g.toFixed(g < 9.95 ? 1 : 0) + ' GB';
+}
+
 export const clock = (t: number) =>
   new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 

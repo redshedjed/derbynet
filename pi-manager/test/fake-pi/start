@@ -44,5 +44,11 @@ while true ; do
     fi
     sleep 2
 done) &
+# A real desktop, drawn in memory, with a window that notes what's typed
+if has kiosk ; then
+    install -d -m 700 -o pi -g pi /run/user/1000
+    rm -f /run/user/1000/wayland-*
+    su pi -c 'XDG_RUNTIME_DIR=/run/user/1000 WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 exec labwc -s "foot --maximized sh -c \"echo Pinewood Derby on $(hostname) ; exec cat > /tmp/typed\""' > /tmp/labwc.log 2>&1 &
+fi
 has kiosk && su pi -c /usr/local/bin/browser &
 exec /usr/sbin/sshd -D -e

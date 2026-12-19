@@ -199,6 +199,14 @@ export function groupProblems(pis: PiStatus[], limits: Limits, now: number): Pro
     add('no-server', 'critical', 'No server', 'None of the Pis that are answering is the server.'
         + (spare.length > 0 ? ' ' + names(spare) + ' can take over as a standby.' : ''));
   }
+  // Without it, the server has copying turned off.  (If the standby has none either, that's already an alarm.)
+  const standbys = withRole('standby');
+  for (const s of standbys.length > 0 && standbys.every(p => p.snapshot!.derbynet?.syncPasswordSet !== false) ? servers : []) {
+    if (s.snapshot!.derbynet?.syncPasswordSet === false) {
+      out.push({ key: s.id + ':sync-password', piId: s.id, severity: 'critical', title: 'Server has no sync password',
+        detail: 'The standby can\'t copy from it, so it has no up-to-date results if this server fails.' });
+    }
+  }
   if (timers.length > 1) add('two-timers', 'critical', 'Two timer Pis', names(timers) + ' both have the timer role. The server accepts only one, so they can disrupt each other.');
 
   // setup.sh adds "-modified" if the Pi's checkout had local changes; the commit is what matters here

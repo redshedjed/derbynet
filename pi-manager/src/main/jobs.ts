@@ -2,13 +2,13 @@
 
 import { randomUUID } from 'node:crypto';
 import type { Client } from 'ssh2';
-import type { Action, JobView, PiView, Started } from '../shared/types.ts';
+import type { UpdateCheck, Action, JobView, PiView, Started } from '../shared/types.ts';
 import {
-  ADD_TIMER_ROLE, AS_ROOT, checkRoles, plain, POWER_OFF, READY_MARK, REBOOT, RESTART_BROWSER, restartUnit,
+  ADD_TIMER_ROLE, AS_ROOT, checkRoles, plain, POWER_OFF, READY_MARK, REBOOT, RESTART_BROWSER, restartUnit, checkUpdate,
   ROOT_MARK, rootInput, setRoles, setSyncPassword, unitLog, update, VERSION_MARK,
 } from './commands.ts';
 import type { Monitor } from './monitor.ts';
-import { connect, runLive } from './ssh.ts';
+import { connect, run, runLive } from './ssh.ts';
 
 const MAX_OUTPUT = 300_000;
 const KEEP_JOBS = 12;
@@ -279,6 +279,38 @@ export class Jobs {
         this.say(job, p.name + ' is copying.');
       }
     });
+  }
+
+  async checkUpdates(piIds: string[], branch: string): Promise<UpdateCheck[]> {
+    return Promise.all(piIds.map(async piId => {
+      const result: UpdateCheck = { piId, error: '', branch: '', behind: 0, matters: false, installed: false };
+      try {
+        const script = checkUpdate(branch.trim());
+        const { code, stdout, stderr } = await this.withPi(piId, c => run(c, 'bash -s', script, 60_000));
+        const m = /^(\S+) (\d+) (\d+) ([0-9a-f]{40})\s*$/.exec(stdout);
+        if (code !== 0 || !m) return { ...result, error: stderr.trim().split('\n').at(-1) || 'Couldn\'t check' };
+        const version = this.monitor.view(piId)?.snapshot?.version ?? '';
+        return { ...result, branch: m[1]!, behind: Number(m[2]), matters: Number(m[3]) > 0, installed: version.startsWith(m[4]!) };
+      } catch (e) {
+        return { ...result, error: e instanceof Error ? e.message : String(e) };
+      }
+    }));
+  }
+
+  /** The server last, so the others can finish what they're doing with it. */
+  shutDownAll(): Started {
+    const pis = this.monitor.state().pis.filter(p => p.link === 'online');
+    if (pis.length === 0) return { ok: false, error: 'None of the Pis are online.' };
+    const last = pis.filter(p => p.snapshot?.roles.includes('server')), first = pis.filter(p => !last.includes(p));
+    return this.begin('Shut down all Pis', pis.map(p => p.id), false, async job => {
+      const failed: string[] = [];
+      for (const group of [first, last]) {
+        await Promise.all(group.map(p => this.shutDown(job, p.id).catch((e: unknown) => {
+          failed.push(p.name + ' (' + (e instanceof Error ? e.message : String(e)) + ')');
+        })));
+      }
+      if (failed.length > 0) throw new Error('Still on: ' + failed.join(', '));
+    }, true);
   }
 
   startUpdate(piIds: string[], branch: string, reboot: boolean): Started {

@@ -1,10 +1,11 @@
 // A Pi's card on the dashboard, and its details.
 
 import { useEffect, useState, type ReactNode } from 'react';
-import type { Action, PiView } from '../shared/types.ts';
+import type { Action, PiView, Shot } from '../shared/types.ts';
 import { Menu, type Ask } from './actions.tsx';
 import { Board, Icon } from './icons.tsx';
-import { ago, clock, goingDown, levelOf, power, roleLevel, roleName, shortModel, statusText, unitState, uptime, worst, type Level } from './text.ts';
+import { Thumbnail } from './screen.tsx';
+import { ago, clock, gb, goingDown, levelOf, power, roleLevel, roleName, shortModel, statusText, unitState, uptime, worst, type Level } from './text.ts';
 
 function Stat({ label, value, level }: { label: string; value: string; level: Level }) {
   return <div className={'stat ' + level}><span>{label}</span><b>{value}</b></div>;
@@ -18,24 +19,25 @@ function RoleTag({ pi, role }: { pi: PiView; role: string }) {
 
 const POWER = { low: 'Low', dipped: 'Dipped', ok: 'OK' };
 
-export function Card({ pi, now, open }: { pi: PiView; now: number; open(): void }) {
+export function Card({ pi, now, shot, open, view }: { pi: PiView; now: number; shot: Shot | undefined; open(): void; view(): void }) {
   const level = levelOf(pi), s = pi.snapshot, live = pi.link === 'online';
   const about = (re: RegExp): Level => live ? worst(pi.problems.filter(p => re.test(p.key))) : 'unknown';
   const top = pi.problems[0], volts = power(s?.throttled ?? null);
-  return <button className={'card ' + level + (live ? '' : ' stale')} onClick={open}>
+  return <article className={'card ' + level + (live ? '' : ' stale')}>
     <div className="card-top">
       <Board />
       <div className="card-title">
-        <h3 title={pi.name}>{pi.name}</h3>
+        <h3 title={pi.name}><button className="card-open" onClick={open}>{pi.name}</button></h3>
         <p>{s ? shortModel(s.model) : pi.host}</p>
       </div>
       <span className={'pill ' + level}>{statusText(pi)}</span>
     </div>
-    <dl className="net">
+    <div className="card-mid"><dl className="net">
+      <dt>Host</dt><dd>{s?.hostname || '–'}</dd>
       <dt>LAN</dt><dd>{s?.lan.join(', ') || (s ? 'Not connected' : '–')}</dd>
       <dt>Wi-Fi</dt><dd>{s?.wifi.join(', ') || (s ? 'Not connected' : '–')}
         {s && s.wifi.length > 0 && s.wifiDbm !== null && <i> {s.wifiDbm} dBm</i>}</dd>
-    </dl>
+    </dl><Thumbnail pi={pi} shot={shot} now={now} open={view} /></div>
     <div className="roles">
       {s?.roles.map(r => <RoleTag key={r} pi={pi} role={r} />)}
       {s && s.roles.length === 0 && <span className="role unknown">No roles</span>}
@@ -43,22 +45,22 @@ export function Card({ pi, now, open }: { pi: PiView; now: number; open(): void 
     <div className="stats">
       <Stat label="Temp" value={s?.tempC != null ? s.tempC.toFixed(0) + '°C' : '–'} level={about(/:(hot|warm|throttled)$/)} />
       <Stat label="Power" value={volts ? POWER[volts] : '–'} level={about(/:power(-past)?$/)} />
-      <Stat label="Up" value={s ? uptime(s.uptimeSec) : '–'} level={live ? 'ok' : 'unknown'} />
+      <Stat label="Up Time" value={s ? uptime(s.uptimeSec) : '–'} level={live ? 'ok' : 'unknown'} />
     </div>
     <p className={'card-foot ' + (top?.severity ?? '')}>
       {goingDown(pi) ? statusText(pi) + ' from here' : top ? top.title + (pi.problems.length > 1 ? ', and ' + (pi.problems.length - 1) + ' more' : '')
         : live ? 'No problems' : pi.linkDetail || 'Connecting…'}
       {!live && pi.lastSeen !== null && ' · seen ' + ago(pi.lastSeen, now)}
     </p>
-  </button>;
+  </article>;
 }
 
 function Row({ name, children }: { name: string; children: ReactNode }) {
   return <><dt>{name}</dt><dd>{children}</dd></>;
 }
 
-export function Details({ pi, now, close, edit, run, ask, update, terminal, editConfig, setSync }: {
-  pi: PiView; now: number; close(): void; edit(): void;
+export function Details({ pi, now, shot, view, close, edit, run, ask, update, terminal, editConfig, setSync }: {
+  pi: PiView; now: number; shot: Shot | undefined; view(): void; close(): void; edit(): void;
   run(action: Action): void; ask(what: Ask): void; update(): void; terminal(): void; editConfig(): void; setSync(): void;
 }) {
   const s = pi.snapshot, d = s?.derbynet, level = levelOf(pi), live = pi.link === 'online';
@@ -70,7 +72,7 @@ export function Details({ pi, now, close, edit, run, ask, update, terminal, edit
     addEventListener('keydown', key);
     return () => removeEventListener('keydown', key);
   }, [close]);
-  const used = s && s.memTotalKb ? Math.round(100 * (1 - s.memAvailableKb / s.memTotalKb)) : null;
+  const usedKb = s ? s.memTotalKb - s.memAvailableKb : 0;
   const volts = power(s?.throttled ?? null);
 
   return <aside className={'details ' + level} aria-label={pi.name}>
@@ -80,6 +82,7 @@ export function Details({ pi, now, close, edit, run, ask, update, terminal, edit
     </header>
     <div className="toolbar">
       <button onClick={terminal}><Icon name="terminal" size={16} />Terminal</button>
+      <button disabled={!live || d?.desktop === false} title={d?.desktop === false ? 'It has no desktop' : undefined} onClick={view}><Icon name="screen" size={16} />Screen</button>
       <Menu label="Actions" items={[
         { text: 'Change roles…', off: !live || !s?.installed, run: () => ask('roles') },
         ...(s?.roles.includes('standby') ? [{ text: 'Make this the server…', off: !live, run: () => ask('promote') }] : []),
@@ -110,6 +113,7 @@ export function Details({ pi, now, close, edit, run, ask, update, terminal, edit
         {p.key.endsWith(':login') && <button onClick={edit}>Change its login</button>}
       </div>)}
       {error && <p className="error">{error}</p>}
+      <Thumbnail pi={pi} shot={shot} now={now} open={view} />
       {s && <>
         {pi.link !== 'online' && <p className="note">What follows is its last reading, from {clock(s.at)}.</p>}
         {s.installed && !d && <p className="note">Limited detail: this Pi’s DerbyNet can’t report everything, such as kiosk browsers, USB timers and standby copies, so problems with those won’t show here.</p>}
@@ -134,10 +138,10 @@ export function Details({ pi, now, close, edit, run, ask, update, terminal, edit
           <Row name="Temperature">{s.tempC === null ? 'Unknown' : s.tempC.toFixed(1) + '°C'}
             {pi.maxTempC !== null && ' (highest seen ' + pi.maxTempC.toFixed(1) + '°C)'}</Row>
           <Row name="Power">{volts === null ? 'Unknown' : volts === 'low' ? 'Low voltage now' : volts === 'dipped' ? 'OK now, but has been low' : 'OK'}</Row>
-          <Row name="Load">{s.load1.toFixed(2)} on {s.cores} cores</Row>
-          <Row name="Memory">{used === null ? 'Unknown' : used + '% of ' + (s.memTotalKb / 1048576).toFixed(1) + ' GB used'}</Row>
-          <Row name="SD card">{s.diskUsedPct === null ? 'Unknown' : s.diskUsedPct + '% used'}</Row>
-          <Row name="Running for">{uptime(s.uptimeSec)}</Row>
+          <Row name="CPU load">{pi.cpuPct === null ? 'Measuring…' : pi.cpuPct + '%'}</Row>
+          <Row name="Memory">{!s.memTotalKb ? 'Unknown' : gb(usedKb) + ' of ' + gb(s.memTotalKb) + ' used (' + Math.round(100 * usedKb / s.memTotalKb) + '%)'}</Row>
+          <Row name="SD card">{s.diskUsedPct === null ? 'Unknown' : gb(s.diskUsedKb) + ' used, ' + gb(s.diskFreeKb) + ' available (' + s.diskUsedPct + '% used)'}</Row>
+          <Row name="Up Time">{uptime(s.uptimeSec)}</Row>
           <Row name="Serial number">{s.serial || 'Unknown'}</Row>
         </dl>
         <h3>Network</h3>

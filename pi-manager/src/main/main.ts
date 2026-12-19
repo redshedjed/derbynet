@@ -5,6 +5,7 @@ import type { Alarm, Api, AppState, Result, Settings } from '../shared/types.ts'
 import { discover } from './discovery.ts';
 import { Jobs } from './jobs.ts';
 import { Monitor } from './monitor.ts';
+import { Screens } from './screens.ts';
 import { Store } from './store.ts';
 import { Terminals } from './terminals.ts';
 
@@ -65,6 +66,8 @@ function start(): void {
     },
   });
   if (testDir) window.webContents.setAudioMuted(true);
+  // It needs none of what web pages can ask for: camera, location...
+  window.webContents.session.setPermissionRequestHandler((_w, _p, answer) => answer(false));
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   window.webContents.on('will-navigate', e => e.preventDefault());
   window.on('closed', () => { window = null; });
@@ -82,6 +85,9 @@ function start(): void {
   };
   const jobs = new Jobs(monitor, list => toWindow('jobs', list));
   const terminals = new Terminals(monitor, (id, data) => toWindow('terminal', id, data));
+  const screens = new Screens(monitor,
+    () => store.data.settings.screens && window !== null && !window.isDestroyed() && (testDir !== undefined || (window.isVisible() && !window.isMinimized())),
+    shots => toWindow('screens', shots), (id, data) => toWindow('screenData', id, data));
   window.on('close', e => {
     if (jobs.running() && !testDir && dialog.showMessageBoxSync(window!, {
       type: 'warning', message: 'Something is still being done to a Pi.',
@@ -91,12 +97,20 @@ function start(): void {
   ipcMain.on('terminalInput', (_e, id: string, data: string) => terminals.input(id, data));
   ipcMain.on('terminalResize', (_e, id: string, cols: number, rows: number) => terminals.resize(id, cols, rows));
   ipcMain.on('closeTerminal', (_e, id: string) => terminals.close(id));
-  app.on('before-quit', () => terminals.closeAll());
+  ipcMain.on('screenInput', (_e, id: string, data: Uint8Array) => screens.input(id, data));
+  ipcMain.on('closeScreen', (_e, id: string) => screens.close(id));
+  app.on('before-quit', () => { terminals.closeAll(); screens.closeAll(); });
 
-  const handlers: Omit<Api, 'onState' | 'onJobs' | 'onTerminal' | 'terminalInput' | 'terminalResize' | 'closeTerminal'> = {
+  const handlers: Omit<Api, 'onState' | 'onJobs' | 'onTerminal' | 'terminalInput' | 'terminalResize' | 'closeTerminal'
+      | 'onScreens' | 'onScreenData' | 'screenInput' | 'closeScreen'> = {
     start: async (id, action) => jobs.start(id, action),
     startUpdate: async (ids, branch, reboot) => jobs.startUpdate(ids, branch, reboot),
     setSyncPassword: async (password, restart) => jobs.setSyncPassword(password, restart),
+    checkUpdates: (ids, branch) => jobs.checkUpdates(ids, branch),
+    shutDownAll: async () => jobs.shutDownAll(),
+    getScreens: async () => screens.all(),
+    still: id => screens.still(id),
+    openScreen: id => screens.open(id),
     stopJob: async id => jobs.stop(id),
     dismissJob: async id => jobs.dismiss(id),
     openTerminal: (id, cols, rows, editConfig) => terminals.start(id, cols, rows, editConfig),

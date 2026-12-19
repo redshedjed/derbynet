@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { currentServer, roleAdvice } from '../shared/advice.ts';
-import { ROLES, type Action, type AppState, type PiView, type Started } from '../shared/types.ts';
+import { ROLES, type Action, type AppState, type PiView, type Started, type UpdateCheck } from '../shared/types.ts';
 import { Modal } from './dialogs.tsx';
 import { Icon } from './icons.tsx';
 import { ago, roleName } from './text.ts';
@@ -178,13 +178,56 @@ export function SyncDialog({ state, close, started }: { state: AppState; close()
   </Modal>;
 }
 
+export function ShutDownAllDialog({ state, close, started }: { state: AppState; close(): void; started(s: Started): string | void }) {
+  const [error, setError] = useState('');
+  const on = state.pis.filter(p => p.link === 'online'), off = state.pis.filter(p => !on.includes(p));
+  return <Modal title="Shut down all Pis?" onClose={close}>
+    <form onSubmit={async e => {
+      e.preventDefault();
+      const problem = started(await window.api.shutDownAll());
+      if (problem) setError(problem); else close();
+    }}>
+      <p>This shuts down {on.length === 1 ? 'the 1 Pi' : 'all ' + on.length + ' Pis'} now online, the server last. To start them again you’ll have to unplug their power and plug it back in.</p>
+      <div className="problem warning"><p>DerbyNet stops for everyone, so don’t do this until the racing’s over.</p></div>
+      {off.length > 0 && <p className="note">Not online, so they’ll be left as they are: {off.map(p => p.name).join(', ')}.</p>}
+      {error && <p className="error" role="alert">{error}</p>}
+      <footer><i /><button type="button" onClick={close}>Cancel</button><button className="danger" disabled={on.length === 0}>Shut down all</button></footer>
+    </form>
+  </Modal>;
+}
+
+const CHECK_AFTER_MS = 700;   // since the last change to the branch name
+
+const needs = (c: UpdateCheck) => !c.error && (c.matters || !c.installed);
+
+function updateNote(c: UpdateCheck | undefined): string {
+  if (!c) return 'checking…';
+  if (c.error) return 'couldn’t check: ' + c.error;
+  if (c.matters) return c.behind > 0 ? c.behind + (c.behind === 1 ? ' change' : ' changes') + ' to get' : 'on a different version';
+  return c.installed ? 'up to date' : 'downloaded but not installed';
+}
+
 export function UpdateDialog({ state, first, close, started }: { state: AppState; first: string | null; close(): void; started(s: Started): string | void }) {
-  const ready = state.pis.filter(p => p.link === 'online' && p.snapshot?.installed);
-  const [ids, setIds] = useState(() => ready.filter(p => first === null || p.id === first).map(p => p.id));
+  const [ready] = useState(() => state.pis.filter(p => p.link === 'online' && p.snapshot?.installed));
+  const [ids, setIds] = useState(() => ready.filter(p => p.id === first).map(p => p.id));
   const [branch, setBranch] = useState('');
   const [reboot, setReboot] = useState(true);
   const [error, setError] = useState('');
+  const [checks, setChecks] = useState<UpdateCheck[] | null>(null);
+  const picked = useRef(first !== null);       // by hand, so leave the choice alone
+  useEffect(() => {
+    let gone = false;
+    setChecks(null);
+    const timer = setTimeout(async () => {
+      const all = await window.api.checkUpdates(ready.map(p => p.id), branch);
+      if (gone) return;
+      setChecks(all);
+      if (!picked.current) setIds(all.filter(needs).map(c => c.piId));
+    }, branch ? CHECK_AFTER_MS : 0);
+    return () => { gone = true; clearTimeout(timer); };
+  }, [branch]);
   const chosen = ready.filter(p => ids.includes(p.id));
+  const current = checks !== null && checks.length > 0 && checks.every(c => !c.error && !needs(c));
   return <Modal title="Update DerbyNet" onClose={close}>
     <form onSubmit={async e => {
       e.preventDefault();
@@ -192,16 +235,19 @@ export function UpdateDialog({ state, first, close, started }: { state: AppState
       if (problem) setError(problem); else close();
     }}>
       <p className="note">Gets the latest version from GitHub and installs it, one Pi at a time with the server last. If one fails, the rest are left alone. The Pis need internet access.</p>
+      {current && <div className="problem good" role="status"><b>{ready.length === 1 ? 'It’s up to date' : 'They’re all up to date'}</b><p>You can still tick one to install it again.</p></div>}
       <div className="choices">{state.pis.map(p => <label key={p.id} className="check">
-        <input type="checkbox" checked={ids.includes(p.id) && ready.includes(p)} disabled={!ready.includes(p)}
-          onChange={e => setIds(e.target.checked ? [...ids, p.id] : ids.filter(x => x !== p.id))} />
-        <span>{p.name} <small>{p.link !== 'online' ? 'not online' : !p.snapshot?.installed ? 'DerbyNet isn’t installed' : (p.snapshot.version.slice(0, 8) || 'version unknown') + ' · ' + (p.snapshot.roles.map(roleName).join(', ') || 'no roles')}</small></span></label>)}
+        <input type="checkbox" checked={ids.includes(p.id)} disabled={!ready.some(r => r.id === p.id)}
+          onChange={e => { picked.current = true; setIds(e.target.checked ? [...ids, p.id] : ids.filter(x => x !== p.id)); }} />
+        <span>{p.name} <small>{!ready.some(r => r.id === p.id) ? (p.link !== 'online' ? 'not online' : 'DerbyNet isn’t installed')
+          : (p.snapshot!.version.slice(0, 8) || 'version unknown') + ' · ' + updateNote(checks?.find(c => c.piId === p.id))}</small></span></label>)}
       </div>
       <label><span>Branch <small>(blank keeps the one each Pi is on)</small></span><input name="branch" value={branch} placeholder="master" onChange={e => setBranch(e.target.value)} /></label>
       <label className="check"><input name="reboot" type="checkbox" checked={reboot} onChange={e => setReboot(e.target.checked)} /><span>Restart each Pi afterwards <small>(kiosks need it to use the new version)</small></span></label>
       {chosen.some(p => p.snapshot!.roles.some(r => r === 'server' || r === 'timer')) && <div className="problem warning"><p>This interrupts the server or race timer, so don’t do it while racing.</p></div>}
       {error && <p className="error" role="alert">{error}</p>}
-      <footer><i /><button type="button" onClick={close}>Cancel</button><button className="primary" disabled={chosen.length === 0}>{chosen.length === 1 ? 'Update ' + chosen[0]!.name : 'Update ' + chosen.length + ' Pis'}</button></footer>
+      <footer><i /><button type="button" onClick={close}>Cancel</button><button className="primary" disabled={chosen.length === 0}>{
+        chosen.length === 1 ? 'Update ' + chosen[0]!.name : chosen.length === 0 ? (checks ? 'Nothing to update' : 'Checking…') : 'Update ' + chosen.length + ' Pis'}</button></footer>
     </form>
   </Modal>;
 }

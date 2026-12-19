@@ -6,7 +6,7 @@ import { check, fakePis, finish, launch, newDataDir, until } from './harness.mjs
 
 const data = newDataDir();
 const PIS = [
-  { name: 'derby-server', port: 2201, env: { ROLES: 'server timer', TIMER: 1, MODEL: 'Raspberry Pi 5 Model B Rev 1.0', SERIAL: 'a1', IPS: 'eth0 10.0.0.10,wlan0 10.0.0.52' } },
+  { name: 'derby-server', port: 2201, env: { ROLES: 'server timer', TIMER: 1, MODEL: 'Raspberry Pi 5 Model B Rev 1.0', SERIAL: 'a1', IPS: 'eth0 10.0.0.10,eth1 auto,wlan0 10.0.0.52' } },
   { name: 'derby-standby', port: 2202, env: { ROLES: 'standby', MODEL: 'Raspberry Pi 4 Model B Rev 1.5', SERIAL: 'a2', IPS: 'eth0 10.0.0.11' } },
   { name: 'derby-kiosk1', port: 2203, env: { ROLES: 'kiosk', MODEL: 'Raspberry Pi 4 Model B Rev 1.4', SERIAL: 'a3', IPS: 'wlan0 10.0.0.61' } },
   { name: 'derby-kiosk2', port: 2204, env: { ROLES: 'kiosk video', MODEL: 'Raspberry Pi 5 Model B Rev 1.0', SERIAL: 'a4', IPS: 'wlan0 10.0.0.62' } },
@@ -73,7 +73,25 @@ try {
   await page.getByRole('button', { name: 'Close details' }).click();
   check(!/raspberry|bobs-own|hunter2/.test(JSON.stringify(await state())), 'no password reaches the window');
   check(!/"raspberry"|bobs-own/.test(readFileSync(path.join(data, 'pi-manager.json'), 'utf8')), 'no readable password in the settings file');
+  const card = name => page.locator('.card', { hasText: name });
+  await until('the kiosks\' screens are shown', async () => await page.locator('.card .thumb').count() === 2, 60_000);
+  check(/Host\s+derby-server/.test(await card('derby-server').innerText()) && (await card('derby-server').innerText()).includes('Up Time'), 'cards have the host name and Up Time');
+  await until('all are healthy', async () => (await alarms()).length === 0, 60_000);
   await shot('4-dashboard');
+  await card('derby-kiosk1').click();
+  await until('hardware in plain terms', async () => {
+    const t = await page.locator('.details').innerText();
+    return /CPU load\s+\d+%/.test(t) && /Memory\s+[\d.]+ GB of [\d.]+ GB used \(\d+%\)/.test(t) && /SD card\s+[\d.]+ GB used, [\d.]+ GB available \(\d+% used\)/.test(t) && /Up Time/.test(t);
+  });
+  await shot('4c-details');
+  await page.getByRole('button', { name: 'Close details' }).click();
+  const preRace = async () => { await page.getByRole('button', { name: 'Manage' }).click(); await page.getByRole('menuitem', { name: 'Pre-race check' }).click(); };
+  await preRace();
+  await page.getByText('Ready to race, with').waitFor();
+  const found = await page.getByRole('dialog').innerText();
+  check(/original passwords/.test(found) && /RaceCrew, Administrator\./.test(found), 'the pre-race check notices published passwords still in use');
+  await shot('4d-check');
+  await page.keyboard.press('Escape');
 
   console.log('Trouble');
   inPi('derby-kiosk1', 'echo 83.2 > /fake/temp');
@@ -83,6 +101,10 @@ try {
   for (const t of ['Too hot: 83°C', 'Low voltage', 'Race timer not plugged in', 'Race timer program stopped', 'Standby copy out of date']) {
     await until(t, async () => (await alarms()).includes(t));
   }
+  await preRace();
+  check(/to fix before racing[^]*isn't plugged in[^]*Low voltage now/.test(await page.getByRole('dialog').innerText()) || /to fix before racing[^]*timer program isn't running/.test(await page.getByRole('dialog').innerText()), 'the pre-race check finds the trouble');
+  await shot('5b-check');
+  await page.keyboard.press('Escape');
   await page.locator('.card', { hasText: 'derby-server' }).click();
   await shot('5-trouble');
   await page.getByRole('button', { name: 'Acknowledge all' }).click();
@@ -122,7 +144,7 @@ try {
   inPi('derby-standby', `sed -i 's/standby/server/' /boot/firmware/derbynet.conf && derbynet-pi apply`);
   await until('two servers are noticed', async () => (await alarms()).includes('Two servers'));
 
-  inPi('derby-kiosk1', 'rm /etc/ssh/ssh_host_* ; ssh-keygen -A ; kill -HUP 1 ; pkill -f "sshd: pi"');
+  inPi('derby-kiosk1', 'rm /etc/ssh/ssh_host_* ; ssh-keygen -A ; kill -HUP 1 ; pkill -f "sshd(-session)?: pi"');
   await until('a changed identity is refused', async () => (await pi('derby-kiosk1')).link === 'identity-changed');
   await page.locator('.card', { hasText: 'derby-kiosk1' }).click();
   await page.getByRole('button', { name: 'accept it' }).click();

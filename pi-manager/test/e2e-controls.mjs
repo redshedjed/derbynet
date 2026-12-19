@@ -83,12 +83,47 @@ try {
   await shot('14-big-panel');
   await details.getByRole('button', { name: 'Actions' }).click();
   const menu = await page.getByRole('menu').boundingBox(), win = await page.evaluate(() => innerHeight);
+  check(menu.width < 300, 'the menu is narrow: ' + Math.round(menu.width));
+  check(await page.evaluate(() => document.querySelector('nav').getBoundingClientRect().top) === 0, 'the top of the window is in place');
   check(menu.y >= 0 && menu.y + menu.height <= win && menu.x + menu.width < await page.evaluate(() => innerWidth) - 5, 'the menu still fits in the window');
   check(await page.getByRole('menuitem').evaluateAll(all => all.every(m => { const r = m.getBoundingClientRect(); return m.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); })), '... in front of the panel');
   await shot('15-menu');
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Make the panel smaller' }).click();
   await page.getByRole('button', { name: 'Close c-kiosk' }).click();
+
+  console.log('Its screen');
+  const pic = page.locator('.card', { hasText: 'c-kiosk' }).locator('.thumb');
+  await until('a small picture is on its card', () => pic.isVisible(), 60_000);
+  await pic.click();
+  const screen = page.locator('dialog.screen');
+  await until('clicking it opens the live view', async () => (await screen.getByRole('status').innerText()) === 'Live');
+  const listening = () => inPi('c-kiosk', "ss -ltnH | awk '{print $4}' | grep -v -e ':22$' -e '^127\\.' -e ':80$' || true");
+  check(listening() === '', 'nothing more is listening on the network ' + listening());
+  await page.keyboard.press('Shift+KeyT');
+  await page.keyboard.type('yped from here\n');
+  await until('typing reaches it', () => inPi('c-kiosk', 'cat /tmp/typed') === 'Typed from here');
+  const drawn = () => page.evaluate(() => {
+    const c = document.querySelector('.vnc canvas'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    return new Set(new Uint32Array(d.buffer)).size;
+  });
+  await until('its picture is drawn', async () => await drawn() > 3);
+  await shot('20-screen');
+  await screen.getByLabel('View only').check();
+  await screen.locator('canvas').first().click();
+  await page.keyboard.type('not this\n');
+  await new Promise(r => setTimeout(r, 1500));
+  check(inPi('c-kiosk', 'cat /tmp/typed') === 'Typed from here', 'View only keeps hands off');
+  await screen.getByRole('button', { name: 'Close the screen' }).click();
+  await until('closing it stops the Pi sharing it', () => inPi('c-kiosk', 'pgrep -x wayvnc ; ls /run/user/1000 | grep pi-manager || true') === '');
+  inPi('c-kiosk', 'mv /usr/bin/wayvnc /usr/bin/wayvnc.off');
+  await details.getByRole('button', { name: 'Screen', exact: true }).click();
+  await until('without VNC, pictures instead', async () => (await screen.getByRole('status').innerText()) === 'Pictures only' && await screen.locator('.screen-body img').isVisible());
+  await shot('21-stills');
+  inPi('c-kiosk', 'mv /usr/bin/wayvnc.off /usr/bin/wayvnc');
+  await page.keyboard.press('Escape');
+  await until('Escape closes it', async () => await screen.count() === 0);
+  check(await details.isVisible(), '... and only it');
 
   console.log('Settings file');
   await open('c-timer');
@@ -194,12 +229,14 @@ try {
   for (const p of PIS) inPi(p.name, 'cd /srv/work && echo new > website/new && git add -A && GIT_AUTHOR_DATE="2026-01-02T00:00:00Z" GIT_COMMITTER_DATE="2026-01-02T00:00:00Z" git commit -qm "New version" && git push -q origin master');
   inPi('c-kiosk', 'echo changed >> /home/pi/derbynet/website/index.php');
   await open('c-kiosk');
+  inPi('c-timer', 'echo edited >> /home/pi/derbynet/installer/rpi/derbynet-pi.conf');
   await action('Update DerbyNet');
   await page.getByRole('button', { name: 'Update c-kiosk' }).click();
   check((await ended('c-kiosk: update', 'failed')).includes('website/index.php'), 'files changed by hand are left alone, and named');
   inPi('c-kiosk', 'cd /home/pi/derbynet && su pi -c "git checkout website/index.php"');
   await page.getByRole('button', { name: 'Manage' }).click();
   await page.getByRole('menuitem', { name: 'Update DerbyNet on the Pis' }).click();
+  await until('it finds what there is to get', async () => (await page.getByRole('dialog').innerText()).split('1 change to get').length === 5);
   await shot('10-update');
   await page.getByRole('button', { name: 'Update 4 Pis' }).click();
   await until('another job on those Pis has to wait', async () => /Still busy/.test((await start('c-timer', { kind: 'reboot' })).error ?? ''), 5000);
@@ -209,6 +246,12 @@ try {
   const order = [...out.matchAll(/=== (\S+) \(/g)].map(m => m[1]);
   check(order.length === 4 && order.at(-2) === 'c-standby' && order.at(-1) === 'c-server', 'standby then server go last: ' + order.join(', '));
   check((await state()).pis.every(p => p.snapshot.version !== before && p.link === 'online'), 'all have the new version');
+  check(out.includes('only a template') && inPi('c-timer', 'grep -c edited /home/pi/derbynet-pi.conf.changes') === '1', 'an edited template is put back, and the edit kept');
+  await page.getByRole('button', { name: 'Manage' }).click();
+  await page.getByRole('menuitem', { name: 'Update DerbyNet on the Pis' }).click();
+  await page.getByText('all up to date').waitFor();
+  check(await page.getByRole('button', { name: 'Nothing to update' }).isDisabled(), 'afterwards there\'s nothing to update');
+  await page.keyboard.press('Escape');
   check(out.includes('progress 100%') && !out.includes('progress 10%'), 'progress bars come out as plain text');
   check(!/raspberry/.test(JSON.stringify(jobs)), 'no password in any output');
   check(!(await state()).alarms.some(x => /Offline|No server/.test(x.title)), 'planned restarts raised no alarm');
@@ -244,6 +287,19 @@ try {
   check((await pi('c-kiosk')).planned === null, 'alarms for it are back on');
   await page.locator('.banner', { hasText: 'c-kiosk: restart failed' }).getByRole('button', { name: 'Close' }).click();
   await until('the failure shows in a banner until it\'s closed', async () => await page.locator('.banner', { hasText: 'restart failed' }).count() === 0);
+  console.log('Shutting everything down');
+  await page.evaluate(async () => {
+    const p = (await window.api.getState()).pis.find(p => p.name === 'c-kiosk');
+    await window.api.editPi(p.id, { host: p.host, label: '' });
+  });
+  await until('all online', async () => (await state()).pis.every(p => p.link === 'online' && p.username === 'pi'));
+  await page.getByRole('button', { name: 'Manage' }).click();
+  await page.getByRole('menuitem', { name: 'Shut down all Pis' }).click();
+  await shot('22-shutdown-all');
+  await page.getByRole('button', { name: 'Shut down all', exact: true }).click();
+  const down = await ended('Shut down all Pis', 'done', 120_000);
+  check(/c-standby…/.test(down.trim().split('\n').filter(l => l.startsWith('Shutting down ')).at(-1)), 'the server went last');
+  check((await state()).pis.every(p => p.planned === 'shutdown'), 'all show as shut down');
   check(a.errors.length === 0, 'no errors in the window' + (a.errors.length ? ': ' + a.errors.join(' | ') : ''));
 } catch (e) {
   check(false, String(e.stack ?? e));

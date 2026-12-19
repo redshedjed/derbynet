@@ -13,7 +13,7 @@ await Promise.all([
   build({ ...common, entryPoints: ['src/main/preload.ts'], outfile: 'dist/preload.cjs',
           platform: 'node', format: 'cjs', external: ['electron'] }),
   build({ ...common, entryPoints: ['src/renderer/index.tsx'], outfile: 'dist/renderer.js',
-          platform: 'browser', format: 'iife', minify: true }),
+          platform: 'browser', format: 'esm', target: 'chrome140', minify: true }),
 ]);
 cpSync('src/renderer/index.html', 'dist/index.html');
 cpSync('src/renderer/style.css', 'dist/style.css');

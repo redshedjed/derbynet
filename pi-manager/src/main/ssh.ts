@@ -25,7 +25,7 @@ export interface Target {
 
 export interface Output { code: number | null; stdout: string; stderr: string }
 
-const MAX_OUTPUT = 4_000_000;
+const MAX_OUTPUT = 16_000_000;   // a picture of a screen can take a few million
 
 export function splitHost(host: string): { address: string; port: number } {
   const m = /^([^:]+):(\d+)$/.exec(host.trim());

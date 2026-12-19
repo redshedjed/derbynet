@@ -14,11 +14,13 @@ export interface Snapshot {
   uptimeSec: number;
   tempC: number | null;
   throttled: number | null;   // vcgencmd get_throttled's bits
+  cpuTotal: number; cpuIdle: number;   // running totals since it started
   load1: number;
   cores: number;
   memTotalKb: number;
   memAvailableKb: number;
   diskUsedPct: number | null;
+  diskUsedKb: number; diskFreeKb: number;
   lan: string[];
   wifi: string[];
   wifiSsid: string;
@@ -43,6 +45,7 @@ export interface Snapshot {
     syncedFrom: string;
     syncFailed: boolean;
     videoError: string;
+    defaultPasswords: string | null;   // a server's roles that still have their published passwords
     serialPorts: string;
   };
 }
@@ -79,6 +82,7 @@ export interface PiView {
   planned: 'restart' | 'shutdown' | null;
   lastSeen: number | null;
   maxTempC: number | null;    // highest since the app started
+  cpuPct: number | null;
   snapshot: Snapshot | null;
   problems: Problem[];
 }
@@ -92,7 +96,7 @@ export interface Limits {
   wifiWarnDbm: number;
 }
 
-export interface Settings { limits: Limits; sound: boolean; notifications: boolean }
+export interface Settings { limits: Limits; sound: boolean; notifications: boolean; screens: boolean }
 
 export interface AppState {
   pis: PiView[];
@@ -137,11 +141,27 @@ export interface JobView {
   quiet: boolean;
 }
 
+/** A picture of a Pi's screen, as a data: URL. */
+export interface Shot { image: string; at: number }
+export type Still = { ok: true; image: string } | { ok: false; error: string };
+
+/** What an update would bring a Pi. */
+export interface UpdateCheck {
+  piId: string;
+  error: string;
+  branch: string;
+  behind: number;             // commits to come
+  matters: boolean;           // whether any of them change what's installed on a Pi
+  installed: boolean;         // whether what's running is what's been downloaded
+}
+
 export interface Api {
   start(piId: string, action: Action): Promise<Started>;
   startUpdate(piIds: string[], branch: string, reboot: boolean): Promise<Started>;
   /** On every Pi that's online. restart: the server's services, for it to take effect there. */
   setSyncPassword(password: string, restart: boolean): Promise<Started>;
+  checkUpdates(piIds: string[], branch: string): Promise<UpdateCheck[]>;
+  shutDownAll(): Promise<Started>;
   stopJob(id: string): Promise<void>;
   dismissJob(id: string): Promise<void>;
   onJobs(cb: (jobs: JobView[]) => void): void;
@@ -152,6 +172,16 @@ export interface Api {
   closeTerminal(id: string): void;
   /** data: null when it has closed. Returns a function to stop listening. */
   onTerminal(cb: (id: string, data: string | null) => void): () => void;
+  getScreens(): Promise<Record<string, Shot>>;
+  onScreens(cb: (shots: Record<string, Shot>) => void): void;
+  /** One larger picture, now. */
+  still(piId: string): Promise<Still>;
+  /** A live VNC session. */
+  openScreen(piId: string): Promise<Started>;
+  screenInput(id: string, data: Uint8Array): void;
+  closeScreen(id: string): void;
+  /** data: null when it has closed. Returns a function to stop listening. */
+  onScreenData(cb: (id: string, data: Uint8Array | null) => void): () => void;
   getState(): Promise<AppState>;
   onState(cb: (s: AppState) => void): void;
   test(form: PiForm, piId?: string): Promise<TestResult>;
@@ -171,5 +201,6 @@ export const DEFAULT_SETTINGS: Settings = {
     diskWarn: 80, diskCrit: 95, memWarn: 85, memCrit: 95, wifiWarnDbm: -75,
   },
   sound: true,
+  screens: true,
   notifications: true,
 };

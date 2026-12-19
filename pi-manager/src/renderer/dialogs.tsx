@@ -75,6 +75,7 @@ export function PiDialog({ state, pi, close }: { state: AppState; pi: PiView | n
       </div> : <p className="note">{state.defaults.hasPassword
         ? <>Uses the default login, <b>{state.defaults.username}</b>.</>
         : 'No default login is saved yet. Set one in Settings, or tick the box above.'}</p>}
+      {!pi && <p className="note">The login is sent to whatever answers at that address, so add Pis only on a network you trust. After that, the app recognizes each Pi and refuses an impostor.</p>}
       {test && <div className={'problem ' + (!test.ok ? 'critical' : test.sudoOk ? 'good' : 'warning')} role="status">
         <b>{test.ok ? 'Connected to ' + test.hostname : pi ? 'Connection failed' : 'Can’t add it'}</b>
         <p>{test.ok ? (test.model || 'Not a recognized Pi model') + (test.roles.length ? ' · ' + test.roles.join(', ') : '') : test.error}</p>
@@ -127,6 +128,9 @@ export function SettingsDialog({ state, close }: { state: AppState; close(): voi
       <h3>Alarms</h3>
       <label className="check"><input type="checkbox" checked={s.sound} onChange={e => setS({ ...s, sound: e.target.checked })} />Sound an alarm, once, for each new critical problem</label>
       <label className="check"><input type="checkbox" checked={s.notifications} onChange={e => setS({ ...s, notifications: e.target.checked })} />Show Windows notifications for critical problems</label>
+      <h3>Screens</h3>
+      <label className="check"><input type="checkbox" checked={s.screens} onChange={e => setS({ ...s, screens: e.target.checked })} />Show small pictures of the Pis’ screens</label>
+      <h3>Limits</h3>
       <div className="limits">
         {LIMITS.map(([name, fields]) => <fieldset key={name}><legend>{name}</legend>
           {fields.map(([key, label]) => <label key={key}>{label}

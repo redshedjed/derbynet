@@ -4,6 +4,12 @@
   "files": ["dist/**", "package.json"],
   "electronLanguages": ["en-US"],
   "npmRebuild": false,
+  "electronFuses": {
+    "runAsNode": false,
+    "enableNodeOptionsEnvironmentVariable": false,
+    "enableEmbeddedAsarIntegrityValidation": true,
+    "onlyLoadAppFromAsar": true
+  },
   "publish": null,
   "win": { "target": [{ "target": "portable", "arch": "x64" }], "icon": "assets/icon.png" },
   "portable": { "artifactName": "DerbyNet Pi Manager ${version}.${ext}", "unpackDirName": false }

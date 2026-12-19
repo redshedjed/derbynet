@@ -95,6 +95,32 @@ export const RESTART_BROWSER =
   'if pkill -f "[c]hromium.*--kiosk" ; then echo "Closed the browser; it starts again in a few seconds." ; else echo "The kiosk browser is not running." ; exit 1 ; fi';
 
 export const BRANCH = /^[A-Za-z0-9][A-Za-z0-9._\/-]{0,99}$/;
+const FIND_REPO = `
+REPO=""
+for d in "$HOME/derbynet" "$HOME"/*/ "$HOME"/*/*/ ; do
+    [ -e "$d/.git" ] && [ -d "$d/website" ] && [ -d "$d/installer" ] && { REPO=$(cd "$d" && pwd) ; break ; }
+done
+`;
+
+function checkBranch(branch: string): void {
+  if (branch !== '' && !BRANCH.test(branch)) throw new Error('That isn\'t a branch name: ' + branch);
+}
+
+/** Prints "<branch> <commits behind> <files that matter to a Pi> <commit>", or why not. Run by the login's own user. */
+export function checkUpdate(branch: string): string {
+  checkBranch(branch);
+  return `export GIT_TERMINAL_PROMPT=0` + FIND_REPO + `
+[ -n "$REPO" ] || { echo "No DerbyNet source checkout" >&2 ; exit 1 ; }
+cd "$REPO" || exit 1
+BRANCH=${quote(branch)}
+[ -n "$BRANCH" ] || BRANCH=$(git branch --show-current)
+[ -n "$BRANCH" ] || { echo "It isn't on a branch" >&2 ; exit 1 ; }
+timeout 40 git fetch -q origin 2>/dev/null || { echo "Can't reach GitHub" >&2 ; exit 1 ; }
+git rev-parse -q --verify "origin/$BRANCH" >/dev/null || { echo "GitHub has no branch $BRANCH" >&2 ; exit 1 ; }
+echo "$BRANCH $(git rev-list --count "HEAD..origin/$BRANCH") $(git diff --name-only HEAD "origin/$BRANCH" -- . ':!pi-manager' ':!testing' ':!docs' ':!.github' | wc -l) $(git rev-parse HEAD)"`;
+}
+
+const TEMPLATE = 'installer/rpi/derbynet-pi.conf';
 export const READY_MARK = '::ready', VERSION_MARK = '::version ';
 
 /**
@@ -104,7 +130,7 @@ export const READY_MARK = '::ready', VERSION_MARK = '::version ';
  * The password is sent once READY_MARK shows that echoing is off.
  */
 export function update(branch: string): string {
-  if (branch !== '' && !BRANCH.test(branch)) throw new Error('That isn\'t a branch name: ' + branch);
+  checkBranch(branch);
   return 'bash -c ' + quote(`
 trap "" HUP
 export GIT_TERMINAL_PROMPT=0
@@ -118,13 +144,15 @@ unset PW
 ( while sleep 50 ; do sudo -n -v || exit ; done ) >/dev/null 2>&1 &
 KEEP=$!
 trap "kill $KEEP 2>/dev/null" EXIT
-REPO=""
-for d in "$HOME/derbynet" "$HOME"/*/ "$HOME"/*/*/ ; do
-    [ -e "$d/.git" ] && [ -d "$d/website" ] && [ -d "$d/installer" ] && { REPO=$(cd "$d" && pwd) ; break ; }
-done
-[ -n "$REPO" ] || { echo "No DerbyNet source checkout in $HOME. Set this Pi up by hand first." ; exit 1 ; }
+${FIND_REPO}[ -n "$REPO" ] || { echo "No DerbyNet source checkout in $HOME. Set this Pi up by hand first." ; exit 1 ; }
 cd "$REPO" || exit 1
 echo "Updating $REPO, now at $(git log -1 --format="%h %s")"
+# The template does nothing once a Pi is set up, but is easily mistaken for the real derbynet.conf
+if ! git diff --quiet HEAD -- ${TEMPLATE} ; then
+    git diff HEAD -- ${TEMPLATE} > "$HOME/derbynet-pi.conf.changes"
+    git checkout -q HEAD -- ${TEMPLATE}
+    echo "Put back ${TEMPLATE}, which is only a template. What had been changed in it is in ~/derbynet-pi.conf.changes."
+fi
 CHANGES=$(git status --porcelain --untracked-files=no)
 [ -z "$CHANGES" ] || { echo "Files here have been changed by hand, so it was left alone:" ; echo "$CHANGES" ; exit 1 ; }
 git fetch origin || { echo "Couldn't reach GitHub. Does this Pi have internet access?" ; exit 1 ; }

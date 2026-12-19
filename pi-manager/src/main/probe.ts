@@ -15,11 +15,13 @@ kv uptime "$(cut -d. -f1 /proc/uptime)"
 kv temp "$(vcgencmd measure_temp 2>/dev/null | sed -n 's/^temp=\([0-9.]*\).*/\1/p')"
 kv tempmilli "$(cat /sys/class/thermal/thermal_zone0/temp 2>/dev/null)"
 kv throttled "$(vcgencmd get_throttled 2>/dev/null | sed -n 's/^throttled=//p')"
+kv cpu "$(awk '/^cpu / {t = 0 ; for (i = 2 ; i <= 9 ; i++) t += $i ; print t, $5 + $6}' /proc/stat)"
 kv load "$(cut -d' ' -f1 /proc/loadavg)"
 kv cores "$(nproc)"
 kv memtotal "$(awk '/^MemTotal:/ {print $2}' /proc/meminfo)"
 kv memavail "$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)"
 kv disk "$(df -P / | awk 'NR==2 {sub("%","",$5) ; print $5}')"
+kv diskkb "$(df -P / | awk 'NR==2 {print $3, $4}')"
 ip -o -4 addr show 2>/dev/null | awk '{split($4,a,"/") ; print "ip=" $2 " " a[1]}'
 W=$(ls -d /sys/class/net/wlan* /sys/class/net/wlp* 2>/dev/null | head -n 1)
 if [ -n "$W" ] ; then
@@ -105,9 +107,12 @@ export function parseProbe(text: string, at: number): Snapshot {
       usingServers: typeof j.usingServers === 'string' ? j.usingServers : null,
       dataAsOf: typeof j.dataAsOf === 'number' ? j.dataAsOf : null,
       syncedFrom: str(j.syncedFrom), syncFailed: j.syncFailed === true,
+      defaultPasswords: typeof j.defaultPasswords === 'string' ? j.defaultPasswords : null,
       videoError: str(j.videoError), serialPorts: str(j.serialPorts),
     };
   }
+  const [cpuTotal = 0, cpuIdle = 0] = (v.cpu ?? '').split(' ').map(x => Number(x) || 0);
+  const [diskUsedKb = 0, diskFreeKb = 0] = (v.diskkb ?? '').split(' ').map(x => Number(x) || 0);
   const milli = num(v.tempmilli);
   const throttled = v.throttled ? Number.parseInt(v.throttled, 16) : NaN;
   return {
@@ -116,6 +121,7 @@ export function parseProbe(text: string, at: number): Snapshot {
     uptimeSec: num(v.uptime) ?? 0,
     tempC: num(v.temp) ?? (milli === null ? null : milli / 1000),
     throttled: Number.isNaN(throttled) ? null : throttled,
+    cpuTotal, cpuIdle, diskUsedKb, diskFreeKb,
     load1: num(v.load) ?? 0, cores: num(v.cores) ?? 1,
     memTotalKb: num(v.memtotal) ?? 0, memAvailableKb: num(v.memavail) ?? 0,
     diskUsedPct: num(v.disk),

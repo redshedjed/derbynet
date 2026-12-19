@@ -7,18 +7,20 @@ import test from 'node:test';
 import { AlarmBook, RESOLVED_MS } from '../src/main/alarms.ts';
 import { searchable } from '../src/main/discovery.ts';
 import { groupProblems, noteRestarts, piProblems, type PiStatus } from '../src/main/health.ts';
+import { cpuUse } from '../src/main/monitor.ts';
 import { parseProbe } from '../src/main/probe.ts';
 import { Store } from '../src/main/store.ts';
-import { DEFAULT_SETTINGS, type Snapshot } from '../src/shared/types.ts';
+import { preRaceCheck } from '../src/shared/check.ts';
+import { DEFAULT_SETTINGS, type AppState, type Snapshot } from '../src/shared/types.ts';
 
 const limits = DEFAULT_SETTINGS.limits, NOW = 1_800_000_000_000;
 
 const derbynet = {
   now: NOW / 1000, unknownRoles: '', conflict: '', appliedRoles: 'server', pinnedServer: '', syncPasswordSet: true,
-  desktop: true, kioskRunning: true, usingServers: '', dataAsOf: NOW / 1000 - 10, syncedFrom: '', syncFailed: false, videoError: '', serialPorts: 'usb-FTDI',
+  desktop: true, kioskRunning: true, usingServers: '', dataAsOf: NOW / 1000 - 10, syncedFrom: '', syncFailed: false, videoError: '', serialPorts: 'usb-FTDI', defaultPasswords: null,
 };
 const healthy: Snapshot = {
-  at: NOW, hostname: 'a', model: 'Raspberry Pi 5', serial: '1', os: '', uptimeSec: 9999, tempC: 50, throttled: 0, load1: 0, cores: 4,
+  at: NOW, hostname: 'a', model: 'Raspberry Pi 5', serial: '1', os: '', uptimeSec: 9999, tempC: 50, throttled: 0, load1: 0, cores: 4, cpuTotal: 0, cpuIdle: 0, diskUsedKb: 9e6, diskFreeKb: 2e7,
   memTotalKb: 4e6, memAvailableKb: 3e6, diskUsedPct: 30, lan: ['10.0.0.1'], wifi: [], wifiSsid: '', wifiDbm: null,
   installed: true, version: 'abc', revision: '1', roles: ['server'], units: [{ role: 'server', unit: 'nginx', state: 'active', restarts: 0 }], derbynet,
 };
@@ -34,6 +36,27 @@ const keys = (p: PiStatus, active: string[] = [], now = NOW) =>
 const groupKeys = (...pis: PiStatus[]) => groupProblems(pis, limits, NOW).map(x => x.key.slice(6));
 
 test('a healthy Pi has no problems', () => assert.deepEqual(keys(pi('a')), []));
+
+test('CPU load is what was used between two readings', () => {
+  const at = (cpuTotal: number, cpuIdle: number, uptimeSec = 100): Snapshot => ({ ...healthy, cpuTotal, cpuIdle, uptimeSec });
+  assert.equal(cpuUse(null, at(1000, 900)), null);
+  assert.equal(cpuUse(at(1000, 900), at(1400, 1200, 110)), 25);
+  assert.equal(cpuUse(at(9000, 900), at(1400, 1200, 5)), null);   // restarted in between
+});
+
+test('the pre-race check', () => {
+  const state = (...pis: PiStatus[]): AppState => ({
+    pis: pis.map(p => ({ ...p, problems: piProblems(p, limits, new Set(), NOW) })), alarms: [], settings: DEFAULT_SETTINGS, defaults: {},
+  }) as unknown as AppState;
+  const results = (s: AppState) => preRaceCheck(s, NOW).filter(i => i.result !== 'pass').map(i => i.result + ': ' + i.title);
+  const server = pi('s', { roles: ['server'] }), timer = pi('t', { roles: ['timer'] }), standby = pi('b', { roles: ['standby'] });
+  assert.deepEqual(results(state(server, timer, standby)), []);
+  assert.deepEqual(results(state(server, timer)), ['warn: No standby']);
+  assert.deepEqual(results(state(timer, standby)), ['fail: No server']);
+  assert.deepEqual(results(state(server, standby, pi('t', { roles: ['timer'] }, { link: 'offline' }))), ['fail: Not every Pi is online', 'warn: No Pi has the timer role']);
+  const open = pi('s', { roles: ['server'], derbynet: { ...derbynet, syncPasswordSet: false, defaultPasswords: 'RaceCrew' } });
+  assert.deepEqual(results(state(open, timer, standby)), ['fail: The standby can\'t copy', 'warn: DerbyNet still has its original passwords']);
+});
 
 test('temperature, with a margin before it clears', () => {
   assert.deepEqual(keys(pi('a', { tempC: 69.9 })), []);
@@ -168,4 +191,12 @@ test('logins: the default, an override, and nothing readable in the file', () =>
   assert.deepEqual(again.data.pis.map(p => again.loginFor(p)), [{ username: 'pi', password: 'shared-pw' }, { username: 'bob', password: 'own-pw' }]);
   assert.equal(again.open(again.seal({ username: 'bob2', password: '' }, again.data.pis[1]!.login)).password, 'own-pw', 'a blank password keeps the old one');
   assert.doesNotMatch(readFileSync(file, 'utf8'), /shared-pw|own-pw/);
+});
+
+test('a server without a sync password, unless the standby already says so', () => {
+  const without = { ...derbynet, syncPasswordSet: false }, problems = (...pis: PiStatus[]) => groupProblems(pis, limits, NOW).map(x => x.key);
+  const server = pi('s', { roles: ['server'], derbynet: without });
+  assert.ok(problems(server, pi('b', { roles: ['standby'] })).includes('s:sync-password'));
+  assert.ok(!problems(server, pi('b', { roles: ['standby'], derbynet: without })).includes('s:sync-password'));
+  assert.ok(!problems(server).includes('s:sync-password'));
 });
