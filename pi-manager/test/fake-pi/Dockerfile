@@ -3,7 +3,7 @@
 # Build from the repository's top directory.
 FROM debian:bookworm
 RUN apt-get update && apt-get install -y --no-install-recommends \
-      openssh-server sudo iproute2 iputils-ping procps curl git dbus avahi-daemon avahi-utils \
+      openssh-server sudo iproute2 iputils-ping procps curl git nano dbus avahi-daemon avahi-utils \
  && rm -rf /var/lib/apt/lists/* /etc/ssh/ssh_host_* \
  && useradd -m -s /bin/bash pi && echo 'pi:raspberry' | chpasswd && usermod -aG sudo pi \
  && useradd -m -s /bin/bash bob && echo 'bob:bobs-own' | chpasswd \

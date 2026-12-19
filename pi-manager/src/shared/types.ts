@@ -118,7 +118,8 @@ export interface Found { host: string; name: string; source: 'announced' | 'ssh'
 
 export type Result = { ok: true } | { ok: false; error: string };
 
-export type Started = { ok: true; id: string } | { ok: false; error: string };
+/** quiet: shown by the Pi's own status, not as a tab. */
+export type Started = { ok: true; id: string; quiet?: boolean } | { ok: false; error: string };
 
 export type Action =
   | { kind: 'doctor' | 'restart-browser' | 'apply' | 'reboot' | 'shutdown' }
@@ -133,15 +134,19 @@ export interface JobView {
   output: string;
   startedAt: number;
   canStop: boolean;
+  quiet: boolean;
 }
 
 export interface Api {
   start(piId: string, action: Action): Promise<Started>;
   startUpdate(piIds: string[], branch: string, reboot: boolean): Promise<Started>;
+  /** On every Pi that's online. restart: the server's services, for it to take effect there. */
+  setSyncPassword(password: string, restart: boolean): Promise<Started>;
   stopJob(id: string): Promise<void>;
   dismissJob(id: string): Promise<void>;
   onJobs(cb: (jobs: JobView[]) => void): void;
-  openTerminal(piId: string, cols: number, rows: number): Promise<Started>;
+  /** editConfig: opens derbynet.conf in an editor, rather than a shell. */
+  openTerminal(piId: string, cols: number, rows: number, editConfig: boolean): Promise<Started>;
   terminalInput(id: string, data: string): void;
   terminalResize(id: string, cols: number, rows: number): void;
   closeTerminal(id: string): void;

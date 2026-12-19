@@ -39,11 +39,12 @@ export function checkRoles(roles: string[]): string[] {
 /** It goes inside double quotes in derbynet.conf, which is read as a shell script. */
 export const SYNC_PASSWORD = /^[A-Za-z0-9_.@%+=:,-]{4,64}$/;
 
-const CONF = `
+const FIND_CONF = `
 CONF=/boot/firmware/derbynet.conf
 [ -f /boot/firmware/config.txt ] || CONF=/boot/derbynet.conf
 [ -f "$CONF" ] || { echo "There is no $CONF: run DerbyNet's setup.sh on this Pi first." ; exit 1 ; }
-put() {  # put NAME, with the value in VALUE
+`;
+const CONF = FIND_CONF + `put() {  # put NAME, with the value in VALUE
     awk -v name="$1" '
         function line() { print name "=\\"" ENVIRON["VALUE"] "\\"" ; done = 1 }
         { sub(/\\r$/, "") }
@@ -53,11 +54,20 @@ put() {  # put NAME, with the value in VALUE
 }
 `;
 
-export function setRoles(roles: string[], syncPassword: string): string {
-  const list = checkRoles(roles).join(' ');
-  if (syncPassword !== '' && !SYNC_PASSWORD.test(syncPassword)) {
+function checkSyncPassword(password: string): void {
+  if (!SYNC_PASSWORD.test(password)) {
     throw new Error('A sync password needs 4 to 64 letters, digits, or these: _ . @ % + = : , -');
   }
+}
+
+export function setSyncPassword(password: string): string {
+  checkSyncPassword(password);
+  return CONF + `VALUE=${quote(password)} put SYNC_PASSWORD`;
+}
+
+export function setRoles(roles: string[], syncPassword: string): string {
+  const list = checkRoles(roles).join(' ');
+  if (syncPassword !== '') checkSyncPassword(syncPassword);
   return CONF + `VALUE=${quote(list)} put ROLES\n`
     + (syncPassword ? `VALUE=${quote(syncPassword)} put SYNC_PASSWORD\n` : '')
     + 'derbynet-pi apply';
@@ -126,6 +136,36 @@ bash installer/rpi/setup.sh </dev/null || { echo "setup.sh failed." ; exit 1 ; }
 echo "${VERSION_MARK}$(git rev-parse HEAD)"
 `);
 }
+
+/**
+ * Opens derbynet.conf in nano as root, then offers to apply it.  Needs a pty.
+ * As with update(), the password is sent once READY_MARK shows.
+ */
+export const EDIT_CONFIG = 'bash -c ' + quote(`
+stty -echo
+echo "${READY_MARK}"
+IFS= read -r PW
+if ! sudo -n true 2>/dev/null ; then
+    printf "%s\\n" "$PW" | sudo -S -p "" -v || { echo "This login can't use sudo, or its password is wrong." ; exit 1 ; }
+fi
+unset PW
+stty echo
+exec sudo TERM="$TERM" bash -c ` + quote(FIND_CONF + `
+command -v nano >/dev/null || { echo "nano isn't installed on this Pi." ; exit 1 ; }
+BEFORE=$(cksum < "$CONF")
+nano "$CONF"
+if [ "$(cksum < "$CONF")" = "$BEFORE" ] ; then echo "No changes were saved." ; exit ; fi
+sync
+echo "Saved $CONF."
+echo
+echo "Applying it restarts DerbyNet's services on this Pi, including the race timer's."
+echo "(Starting or stopping the kiosk needs the Pi to be restarted.)"
+read -r -p "Apply it now? [y/N] " ANSWER
+case "$ANSWER" in
+    [Yy]*) derbynet-pi apply && echo "Applied." ;;
+    *) echo "Not applied. It takes effect when the Pi restarts, or with Actions > Apply roles again." ;;
+esac
+`));
 
 /** Terminal output as plain text: no colours, and progress bars as they ended up. */
 export function plain(text: string): string {

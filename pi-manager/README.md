@@ -2,8 +2,9 @@
 
 A Windows app that watches the Raspberry Pis running DerbyNet: their hardware,
 network, roles and services, with alarms when something's wrong. It can also
-open a terminal on a Pi, change its roles, update it, restart it, and have a
-standby take over as the server. It looks after the Pis only; races are run from
+open a terminal on a Pi, edit its settings file, change its roles, set the sync
+password on all of them, update it, restart it, and have a standby take over as
+the server. It looks after the Pis only; races are run from
 DerbyNet itself.
 
 It connects to each Pi over SSH, from a laptop on the same network. Nothing

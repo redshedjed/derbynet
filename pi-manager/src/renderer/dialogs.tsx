@@ -140,12 +140,13 @@ export function SettingsDialog({ state, close }: { state: AppState; close(): voi
   </Modal>;
 }
 
-export function AlarmsDialog({ state, close }: { state: AppState; close(): void }) {
+export function AlarmsDialog({ state, close, setSync }: { state: AppState; close(): void; setSync(): void }) {
   const name = (a: Alarm) => a.piId === null ? 'All Pis' : state.pis.find(p => p.id === a.piId)?.name ?? 'Removed Pi';
   const active = state.alarms.filter(a => a.cleared === null), past = state.alarms.filter(a => a.cleared !== null);
   const row = (a: Alarm) => <div key={a.key + a.since} className={'problem ' + a.severity + (a.cleared ? ' past' : '')}>
     <b>{name(a)}: {a.title}</b><p>{a.detail}</p>
     <small>{clock(a.since)}{a.cleared && ' to ' + clock(a.cleared)}{a.acknowledged && ' · acknowledged'}</small>
+    {a.cleared === null && a.key.endsWith(':sync-password') && <button onClick={setSync}>Set the sync password…</button>}
     {a.cleared === null && !a.acknowledged && <button onClick={() => void window.api.acknowledge(a.key)}>Acknowledge</button>}
   </div>;
   return <Modal title="Alarms" onClose={close} wide>

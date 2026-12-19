@@ -7,7 +7,7 @@ const ask = (name: string) => (...args: unknown[]) => ipcRenderer.invoke(name, .
 const api = {
   ...Object.fromEntries(['getState', 'test', 'addPi', 'editPi', 'removePi', 'trustIdentity',
     'setDefaults', 'setSettings', 'discover', 'acknowledge',
-    'start', 'startUpdate', 'stopJob', 'dismissJob', 'openTerminal'].map(n => [n, ask(n)])),
+    'start', 'startUpdate', 'setSyncPassword', 'stopJob', 'dismissJob', 'openTerminal'].map(n => [n, ask(n)])),
   ...Object.fromEntries(['terminalInput', 'terminalResize', 'closeTerminal'].map(n =>
     [n, (...args: unknown[]) => ipcRenderer.send(n, ...args)])),
   onJobs(cb: (j: unknown) => void) { ipcRenderer.on('jobs', (_e, j) => cb(j)); },

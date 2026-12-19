@@ -63,6 +63,99 @@ try {
   await page.getByRole('button', { name: 'Close c-kiosk' }).click();
   await until('closing the tab ends the login', () => inPi('c-kiosk', 'pgrep -u pi -x bash || echo none') === 'none');
 
+  console.log('The panel');
+  await details.getByRole('button', { name: 'Terminal' }).click();
+  await until('a prompt appears', async () => (await rows.innerText()).includes('pi@c-kiosk'));
+  await page.getByRole('button', { name: 'Minimize the panel' }).click();
+  const dock = page.locator('.dock');
+  check((await dock.boundingBox()).height < 60 && !await rows.isVisible(), 'minimized to a bar');
+  await page.getByRole('button', { name: 'Show the panel' }).click();
+  check(await rows.isVisible() && (await rows.innerText()).includes('pi@c-kiosk'), 'shown again, still logged in');
+  await page.getByRole('button', { name: 'Make the panel bigger' }).click();
+  const onTop = await page.evaluate(() => {
+    const d = document.querySelector('.dock').getBoundingClientRect(), under = [];
+    for (let x = d.left + 5; x < d.right; x += 20) for (let y = d.top + 3; y < d.bottom; y += 10) {
+      if (!document.elementFromPoint(x, y)?.closest('.dock')) under.push([x, y]);
+    }
+    return under.length;
+  });
+  check(onTop === 0, 'nothing shows over the big panel');
+  await shot('14-big-panel');
+  await details.getByRole('button', { name: 'Actions' }).click();
+  const menu = await page.getByRole('menu').boundingBox(), win = await page.evaluate(() => innerHeight);
+  check(menu.y >= 0 && menu.y + menu.height <= win && menu.x + menu.width < await page.evaluate(() => innerWidth) - 5, 'the menu still fits in the window');
+  check(await page.getByRole('menuitem').evaluateAll(all => all.every(m => { const r = m.getBoundingClientRect(); return m.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); })), '... in front of the panel');
+  await shot('15-menu');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Make the panel smaller' }).click();
+  await page.getByRole('button', { name: 'Close c-kiosk' }).click();
+
+  console.log('Settings file');
+  await open('c-timer');
+  for (const [name, why] of [['c-timer', 'without a sudo password'], ['c-kiosk', 'with one']]) {
+    await open(name);
+    await action('Edit the settings file');
+    await until('nano opens ' + why, async () => /GNU nano[^]*derbynet.conf[^]*A comment, kept/.test((await rows.innerText()).replaceAll('\u00a0', ' ')));
+    if (name === 'c-kiosk') await shot('16-nano');
+    check(!(await rows.innerText()).includes('raspberry'), 'no password on the screen');
+    if (name === 'c-timer') {
+      await page.keyboard.press('Control+x');
+      await until('leaving without changes', async () => (await rows.innerText()).replaceAll('\u00a0', ' ').includes('No changes were saved'));
+    } else {
+      await page.keyboard.type('# Edited\n');
+      await page.keyboard.press('Control+o');
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('Control+x');
+      await until('it offers to apply', async () => (await rows.innerText()).replaceAll('\u00a0', ' ').includes('Apply it now?'));
+      check(inPi(name, 'head -n 1 /boot/firmware/derbynet.conf') === '# Edited', 'the change was saved');
+      await page.keyboard.type('y\n');
+      await until('applied', async () => (await rows.innerText()).replaceAll('\u00a0', ' ').includes('Applied.'));
+      inPi(name, "sed -i '1d' /boot/firmware/derbynet.conf");
+    }
+    await page.getByRole('button', { name: 'Close ' + name + ': settings file' }).click();
+  }
+
+  console.log('Sync password');
+  for (const p of PIS) inPi(p.name, `sed -i 's/^SYNC_PASSWORD=.*/SYNC_PASSWORD=""/' /boot/firmware/derbynet.conf`);
+  inPi('c-server', 'derbynet-pi apply ; : > /fake/calls');
+  await until('the standby is warned about', async () => (await alarms()).includes('Standby can\'t copy'));
+  await shot('17-sync-warning');
+  await page.locator('.banner').getByRole('button', { name: 'Set the sync password' }).click();
+  await page.getByRole('heading', { name: 'Set the sync password' }).waitFor();
+  check(true, 'the banner links to it');
+  await page.keyboard.press('Escape');
+  await page.locator('.alarm').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Set the sync password' }).click();
+  await page.getByRole('heading', { name: 'Set the sync password' }).waitFor();
+  check(true, '... so does the alarm list');
+  await page.keyboard.press('Escape');
+  await open('c-standby');
+  await details.locator('.problem').getByRole('button', { name: 'Set the sync password' }).click();
+  await page.locator('input[name=sync]').fill('bad "one"');
+  await page.getByRole('button', { name: 'Set on 4 Pis' }).click();
+  await page.getByText('A sync password needs').waitFor();
+  check(true, '... and the standby\'s details; a bad password is refused');
+  await page.locator('input[name=sync]').fill('Derby+2026');
+  await shot('18-sync');
+  await page.getByRole('button', { name: 'Set on 4 Pis' }).click();
+  check((await ended('Set the sync password', 'done', 120_000)).includes('c-standby is copying'), 'the standby is seen to copy');
+  check(PIS.every(p => inPi(p.name, 'grep -c \'^SYNC_PASSWORD="Derby+2026"$\' /boot/firmware/derbynet.conf') === '1'), 'it\'s in every Pi\'s file');
+  check(inPi('c-server', 'cat /etc/derbynet-rsyncd.secrets').includes('Derby+2026'), 'the server is using it');
+  check(inPi('c-server', 'cat /fake/calls').includes('rsync'), 'its copying service was restarted');
+  check(!/Derby\+2026/.test(JSON.stringify(jobs)), 'it isn\'t in any output');
+  await until('the warning is gone', async () => !(await alarms()).includes('Standby can\'t copy'));
+
+  console.log('Restarting');
+  await open('c-kiosk');
+  const tabCount = await page.locator('.dock .tab').count();
+  await action('Restart the Pi');
+  await page.getByRole('button', { name: 'Restart', exact: true }).click();
+  await until('its status says so', async () => (await details.locator('.pill').innerText()) === 'Restarting' && (await page.locator('.card', { hasText: 'c-kiosk' }).innerText()).includes('Restarting'), 10_000);
+  await shot('19-restarting');
+  check(await page.locator('.dock .tab').count() === tabCount, 'no new tab');
+  await ended('c-kiosk: restart', 'done', 120_000);
+  await until('it\'s back', async () => (await pi('c-kiosk')).link === 'online' && (await pi('c-kiosk')).planned === null);
+
   console.log('Small things');
   await action('Restart kiosk browser');
   await ended('restart kiosk browser', 'done');
@@ -149,6 +242,8 @@ try {
   await start('c-kiosk', { kind: 'reboot' });
   check((await ended('c-kiosk: restart', 'failed')).includes('can\'t use sudo'), 'it can\'t restart the Pi, and says why');
   check((await pi('c-kiosk')).planned === null, 'alarms for it are back on');
+  await page.locator('.banner', { hasText: 'c-kiosk: restart failed' }).getByRole('button', { name: 'Close' }).click();
+  await until('the failure shows in a banner until it\'s closed', async () => await page.locator('.banner', { hasText: 'restart failed' }).count() === 0);
   check(a.errors.length === 0, 'no errors in the window' + (a.errors.length ? ': ' + a.errors.join(' | ') : ''));
 } catch (e) {
   check(false, String(e.stack ?? e));

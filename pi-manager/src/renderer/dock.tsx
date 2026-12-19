@@ -6,7 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { JobView } from '../shared/types.ts';
 import { Icon } from './icons.tsx';
 
-export interface TermTab { key: string; piId: string; name: string }
+export interface TermTab { key: string; piId: string; name: string; editConfig: boolean }
 
 function TerminalView({ tab, shown }: { tab: TermTab; shown: boolean }) {
   const box = useRef<HTMLDivElement>(null), term = useRef<Terminal>(null), fit = useRef<FitAddon>(null);
@@ -30,7 +30,7 @@ function TerminalView({ tab, shown }: { tab: TermTab; shown: boolean }) {
       if (data !== null) return t.write(data);
       state = 'closed';
       id = null;
-      t.write('\r\n\x1b[33mDisconnected. Press Enter to reconnect.\x1b[0m\r\n');
+      t.write('\r\n\x1b[33m' + (tab.editConfig ? 'Closed. Press Enter to open the file again.' : 'Disconnected. Press Enter to reconnect.') + '\x1b[0m\r\n');
     };
     const unlisten = window.api.onTerminal((from, data) => {
       if (state === 'opening') early.push([from, data]);
@@ -40,7 +40,7 @@ function TerminalView({ tab, shown }: { tab: TermTab; shown: boolean }) {
       state = 'opening';
       early = [];
       t.write('Connecting to ' + tab.name + '…\r\n');
-      const r = await window.api.openTerminal(tab.piId, t.cols, t.rows);
+      const r = await window.api.openTerminal(tab.piId, t.cols, t.rows, tab.editConfig);
       if (gone) { if (r.ok) window.api.closeTerminal(r.id); return; }
       if (!r.ok) {
         state = 'closed';
@@ -89,10 +89,12 @@ export function Dock({ terminals, jobs, active, setActive, closeTerminal }: {
   terminals: TermTab[]; jobs: JobView[]; active: string | null; setActive(key: string | null): void; closeTerminal(key: string): void;
 }) {
   const [tall, setTall] = useState(false);
-  const strip = useRef<HTMLDivElement>(null);
+  const strip = useRef<HTMLDivElement>(null), last = useRef<string | null>(null);
+  if (active !== null) last.current = active;
   // With many tabs, keep the one that's open in sight
   useEffect(() => { strip.current?.querySelector('.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, [active, terminals.length, jobs.length]);
   if (terminals.length + jobs.length === 0) return null;
+  const keys = [...terminals.map(t => t.key), ...jobs.map(j => j.id)];
   const job = jobs.find(j => j.id === active);
   const open = job !== undefined || terminals.some(t => t.key === active);
   const tab = (key: string, icon: string, name: string, status: string, close?: () => void) =>
@@ -108,7 +110,10 @@ export function Dock({ terminals, jobs, active, setActive, closeTerminal }: {
       </div>
       {job && <span className={'job-status ' + job.status} role="status">{JOB_STATUS[job.status]}</span>}
       {job?.canStop && job.status === 'running' && <button onClick={() => void window.api.stopJob(job.id)}>Stop after this Pi</button>}
-      {open && <button className="ghost" aria-label={tall ? 'Make the panel smaller' : 'Make the panel bigger'} onClick={() => setTall(!tall)}><Icon name={tall ? 'down' : 'up'} size={16} /></button>}
+      {open ? <>
+        <button className="ghost" title="Minimize" aria-label="Minimize the panel" onClick={() => setActive(null)}><Icon name="minimize" size={16} /></button>
+        <button className="ghost" title={tall ? 'Smaller' : 'Bigger'} aria-label={tall ? 'Make the panel smaller' : 'Make the panel bigger'} onClick={() => setTall(!tall)}><Icon name={tall ? 'restore' : 'maximize'} size={16} /></button>
+      </> : <button className="ghost" title="Show" aria-label="Show the panel" onClick={() => setActive(keys.find(k => k === last.current) ?? keys.at(-1)!)}><Icon name="up" size={16} /></button>}
     </div>
     <div className="dock-body">
       {terminals.map(t => <TerminalView key={t.key} tab={t} shown={t.key === active} />)}

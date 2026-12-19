@@ -5,7 +5,7 @@ import type { Client } from 'ssh2';
 import type { Action, JobView, PiView, Started } from '../shared/types.ts';
 import {
   ADD_TIMER_ROLE, AS_ROOT, checkRoles, plain, POWER_OFF, READY_MARK, REBOOT, RESTART_BROWSER, restartUnit,
-  ROOT_MARK, rootInput, setRoles, unitLog, update, VERSION_MARK,
+  ROOT_MARK, rootInput, setRoles, setSyncPassword, unitLog, update, VERSION_MARK,
 } from './commands.ts';
 import type { Monitor } from './monitor.ts';
 import { connect, runLive } from './ssh.ts';
@@ -33,8 +33,8 @@ export class Jobs {
   }
 
   list(): JobView[] {
-    return this.jobs.map(({ id, title, status, output, startedAt, canStop, stop }) =>
-      ({ id, title, status, output, startedAt, canStop: canStop && !stop }));
+    return this.jobs.map(({ id, title, status, output, startedAt, canStop, stop, quiet }) =>
+      ({ id, title, status, output, startedAt, quiet, canStop: canStop && !stop }));
   }
 
   running(): boolean {
@@ -56,10 +56,10 @@ export class Jobs {
     this.write(job, (job.raw === '' || job.raw.endsWith('\n') ? '' : '\n') + text + '\n');
   }
 
-  private begin(title: string, piIds: string[], canStop: boolean, work: (job: Job) => Promise<void>): Started {
+  private begin(title: string, piIds: string[], canStop: boolean, work: (job: Job) => Promise<void>, quiet = false): Started {
     const busy = this.jobs.find(j => j.status === 'running' && j.piIds.some(id => piIds.includes(id)));
     if (busy) return { ok: false, error: 'Still busy with: ' + busy.title + '. Wait for that to finish.' };
-    const job: Job = { id: randomUUID(), title, piIds, status: 'running', output: '', raw: '', startedAt: Date.now(), canStop, stop: false };
+    const job: Job = { id: randomUUID(), title, piIds, status: 'running', output: '', raw: '', startedAt: Date.now(), canStop, stop: false, quiet };
     this.jobs.push(job);
     while (this.jobs.length > KEEP_JOBS && this.jobs[0]!.status !== 'running') this.jobs.shift();
     void work(job).then(
@@ -67,7 +67,7 @@ export class Jobs {
       (e: unknown) => { job.status = 'failed'; this.say(job, e instanceof Error ? e.message : String(e)); },
     ).finally(() => this.publish());
     this.publish();
-    return { ok: true, id: job.id };
+    return { ok: true, id: job.id, quiet };
   }
 
   /** Between Pis only: stopping an installation half-way would leave a Pi broken. */
@@ -167,8 +167,8 @@ export class Jobs {
         }
         case 'restart-browser': return go('restart kiosk browser', j => this.asUser(j, piId, RESTART_BROWSER));
         case 'apply': return go('apply roles', j => this.asRoot(j, piId, 'derbynet-pi apply'));
-        case 'reboot': return go('restart', j => this.restart(j, piId));
-        case 'shutdown': return go('shut down', j => this.shutDown(j, piId));
+        case 'reboot': return this.begin(pi.name + ': restart', [piId], false, j => this.restart(j, piId), true);
+        case 'shutdown': return this.begin(pi.name + ': shut down', [piId], false, j => this.shutDown(j, piId), true);
         case 'roles': {
           const script = setRoles(a.roles, a.syncPassword), roles = checkRoles(a.roles).join(' ');
           return go('change roles', async j => {
@@ -232,6 +232,53 @@ export class Jobs {
     }, 150_000);
     if (waiting.size > 0) throw new Error('Not switched yet: ' + [...waiting.values()].join(', ') + '. Restart them if they don\'t.');
     if (a.takeTimer) this.say(job, 'Plug the race timer\'s USB cable into ' + self()!.name + '.');
+  }
+
+  /**
+   * On every Pi, whatever its roles, so any of them can become the server or a
+   * standby later.  A standby reads it for each copy; only the server has a
+   * service that needs restarting.
+   */
+  setSyncPassword(password: string, restart: boolean): Started {
+    const pis = this.monitor.state().pis.filter(p => p.link === 'online' && p.snapshot?.installed);
+    if (pis.length === 0) return { ok: false, error: 'None of the Pis are online.' };
+    let script: string;
+    try {
+      script = setSyncPassword(password);
+    } catch (e) {
+      return { ok: false, error: (e as Error).message };
+    }
+    const copied = (p: PiView) => this.monitor.view(p.id)?.snapshot?.derbynet?.dataAsOf ?? 0;
+    return this.begin('Set the sync password', pis.map(p => p.id), false, async job => {
+      const failed: string[] = [], before = new Map(pis.map(p => [p.id, copied(p)]));
+      let serving = false;
+      for (const p of pis) {
+        const server = p.snapshot!.roles.includes('server');
+        try {
+          await this.asRoot(job, p.id, script + (server && restart ? '\nderbynet-pi apply' : ''), 'Setting it');
+          this.say(job, p.name + ': set' + (!server ? '.' : restart ? ', and its services restarted.' : '. It takes effect when its services restart.'));
+          serving ||= server && restart;
+        } catch (e) {
+          failed.push(p.name);
+          this.say(job, p.name + ': ' + (e instanceof Error ? e.message : String(e)));
+        }
+      }
+      if (failed.length > 0) throw new Error('Not set on: ' + failed.join(', ') + '. Copying only works when the server and the standby have the same one.');
+      if (!serving) return;
+
+      // Does it work?
+      for (const p of pis.filter(p => p.snapshot!.roles.includes('standby'))) {
+        if (!p.snapshot!.derbynet) {
+          this.say(job, p.name + ': can\'t tell from here whether it\'s copying; run "derbynet-pi status" in its terminal.');
+          continue;
+        }
+        this.say(job, 'Waiting for ' + p.name + ' to copy from the server…');
+        if (!await this.monitor.waitFor(() => copied(p) > before.get(p.id)!, 90_000)) {
+          throw new Error(p.name + ' hasn\'t copied anything yet. See the log of its derbynet-sync.service.');
+        }
+        this.say(job, p.name + ' is copying.');
+      }
+    });
   }
 
   startUpdate(piIds: string[], branch: string, reboot: boolean): Started {

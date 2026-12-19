@@ -1,6 +1,6 @@
 // The things that can be done to the Pis: the menu, and the dialogs that ask first.
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { currentServer, roleAdvice } from '../shared/advice.ts';
 import { ROLES, type Action, type AppState, type PiView, type Started } from '../shared/types.ts';
 import { Modal } from './dialogs.tsx';
@@ -9,8 +9,22 @@ import { ago, roleName } from './text.ts';
 
 export type Ask = 'roles' | 'promote' | 'reboot' | 'shutdown';
 
+const MENU_GAP = 5;
+
 export function Menu({ label, items }: { label: string; items: ({ text: string; danger?: boolean; off?: boolean; run(): void } | null)[] }) {
-  const [open, setOpen] = useState(false), ref = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false), ref = useRef<HTMLDivElement>(null), list = useRef<HTMLDivElement>(null);
+  // Placed against the window, so that no panel can cut it off
+  useLayoutEffect(() => {
+    if (!open) return;
+    const at = ref.current!.getBoundingClientRect(), menu = list.current!, s = menu.style;
+    const height = Math.min(menu.offsetHeight, innerHeight - 2 * MENU_GAP);
+    s.maxHeight = innerHeight - 2 * MENU_GAP + 'px';
+    s.top = Math.max(MENU_GAP, Math.min(at.bottom + MENU_GAP, innerHeight - height - MENU_GAP)) + 'px';
+    s.left = Math.max(MENU_GAP, Math.min(at.left, innerWidth - menu.offsetWidth - 18)) + 'px';
+    const shut = () => setOpen(false);
+    addEventListener('resize', shut);
+    return () => removeEventListener('resize', shut);
+  }, [open]);
   useEffect(() => {
     if (!open) return;
     ref.current?.querySelector<HTMLElement>('[role=menuitem]')?.focus();
@@ -29,7 +43,7 @@ export function Menu({ label, items }: { label: string; items: ({ text: string; 
   };
   return <div className="menu" ref={ref} onKeyDown={key}>
     <button aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>{label}<Icon name="down" size={14} /></button>
-    {open && <div role="menu">{items.map((it, i) => it === null ? <hr key={i} />
+    {open && <div role="menu" ref={list}>{items.map((it, i) => it === null ? <hr key={i} />
       : <button key={i} role="menuitem" disabled={it.off} className={it.danger ? 'risky' : ''} onClick={() => { setOpen(false); it.run(); }}>{it.text}</button>)}</div>}
   </div>;
 }
@@ -65,7 +79,7 @@ function RolesDialog(props: AskProps) {
         <Icon name={r} />{roleName(r)}{r === 'kiosk' && lite && <small>needs Pi OS with desktop</small>}</label>)}</div>
       {(roles.includes('server') || roles.includes('standby')) && <label>
         <span>Sync password <small>(the same on the server and the standby; blank keeps the current one)</small></span>
-        <input name="sync" type="password" autoComplete="off" value={password} onChange={e => setPassword(e.target.value)} /></label>}
+        <input name="sync" spellCheck={false} autoComplete="off" value={password} onChange={e => setPassword(e.target.value)} /></label>}
       <label className="check"><input type="checkbox" checked={restart} onChange={e => setReboot(e.target.checked)} />Restart the Pi afterwards</label>
       {kioskChanged && !restart && <p className="note">Starting or stopping the kiosk takes effect when the Pi restarts.</p>}
       {clash && <p className="error">A Pi can’t be both the server and a standby.</p>}
@@ -127,6 +141,41 @@ export function AskDialog(props: AskProps & { ask: Ask }) {
     case 'promote': return <PromoteDialog {...props} />;
     default: return <PowerDialog {...props} kind={props.ask} />;
   }
+}
+
+export function SyncDialog({ state, close, started }: { state: AppState; close(): void; started(s: Started): string | void }) {
+  const [password, setPassword] = useState('');
+  const [restart, setRestart] = useState(true);
+  const [error, setError] = useState('');
+  const ready = state.pis.filter(p => p.link === 'online' && p.snapshot?.installed);
+  const has = (p: PiView, r: string) => p.snapshot?.roles.includes(r) ?? false;
+  const servers = ready.filter(p => has(p, 'server'));
+  const missed = state.pis.filter(p => !ready.includes(p) && (has(p, 'server') || has(p, 'standby')));
+  const list = (pis: PiView[]) => pis.map(p => p.name).join(' and ');
+  return <Modal title="Set the sync password" onClose={close}>
+    <form onSubmit={async e => {
+      e.preventDefault();
+      const problem = started(await window.api.setSyncPassword(password, restart));
+      if (problem) setError(problem); else close();
+    }}>
+      <p className="note">The standby uses it to copy the server’s data. It’s saved in derbynet.conf on every Pi below that’s online, replacing any there now.</p>
+      <label><span>Sync password <small>(4 or more letters and digits; it’s stored as plain text)</small></span>
+        <input name="sync" autoFocus required spellCheck={false} autoComplete="off" value={password} onChange={e => { setPassword(e.target.value); setError(''); }} /></label>
+      <ul className="plain">{state.pis.map(p => <li key={p.id}><b>{p.name}</b> <small>{[
+        p.snapshot?.roles.map(roleName).join(', ') || 'no roles',
+        !ready.includes(p) ? (p.link !== 'online' ? 'not online, so it won’t be set' : 'DerbyNet isn’t installed')
+          : !p.snapshot!.derbynet ? '' : p.snapshot!.derbynet.syncPasswordSet ? 'has one now' : 'none set',
+      ].filter(Boolean).join(' · ')}</small></li>)}</ul>
+      {servers.length > 0
+        ? <label className="check"><input name="restart" type="checkbox" checked={restart} onChange={e => setRestart(e.target.checked)} />
+          <span>Restart the services on {list(servers)} now <small>(needed there for it to take effect; the Pi itself stays on)</small></span></label>
+        : <p className="note">No services need restarting on these Pis.</p>}
+      {restart && servers.some(p => has(p, 'timer')) && <div className="problem warning"><p>That includes the race timer’s program, so don’t do this during a heat.</p></div>}
+      {missed.length > 0 && <div className="problem warning"><p>{list(missed)} can’t be reached, so do this again when {missed.length > 1 ? 'they’re' : 'it’s'} back. Copying only works when the server and the standby have the same password.</p></div>}
+      {error && <p className="error" role="alert">{error}</p>}
+      <footer><i /><button type="button" onClick={close}>Cancel</button><button className="primary" disabled={ready.length === 0}>{'Set on ' + ready.length + (ready.length === 1 ? ' Pi' : ' Pis')}</button></footer>
+    </form>
+  </Modal>;
 }
 
 export function UpdateDialog({ state, first, close, started }: { state: AppState; first: string | null; close(): void; started(s: Started): string | void }) {

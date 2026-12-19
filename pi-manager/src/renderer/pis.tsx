@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import type { Action, PiView } from '../shared/types.ts';
 import { Menu, type Ask } from './actions.tsx';
 import { Board, Icon } from './icons.tsx';
-import { ago, clock, levelOf, power, roleLevel, roleName, shortModel, statusText, unitState, uptime, worst, type Level } from './text.ts';
+import { ago, clock, goingDown, levelOf, power, roleLevel, roleName, shortModel, statusText, unitState, uptime, worst, type Level } from './text.ts';
 
 function Stat({ label, value, level }: { label: string; value: string; level: Level }) {
   return <div className={'stat ' + level}><span>{label}</span><b>{value}</b></div>;
@@ -46,8 +46,8 @@ export function Card({ pi, now, open }: { pi: PiView; now: number; open(): void 
       <Stat label="Up" value={s ? uptime(s.uptimeSec) : '–'} level={live ? 'ok' : 'unknown'} />
     </div>
     <p className={'card-foot ' + (top?.severity ?? '')}>
-      {top ? top.title + (pi.problems.length > 1 ? ', and ' + (pi.problems.length - 1) + ' more' : '')
-        : live ? 'No problems' : pi.planned ? statusText(pi) + ' from here' : pi.linkDetail || 'Connecting…'}
+      {goingDown(pi) ? statusText(pi) + ' from here' : top ? top.title + (pi.problems.length > 1 ? ', and ' + (pi.problems.length - 1) + ' more' : '')
+        : live ? 'No problems' : pi.linkDetail || 'Connecting…'}
       {!live && pi.lastSeen !== null && ' · seen ' + ago(pi.lastSeen, now)}
     </p>
   </button>;
@@ -57,9 +57,9 @@ function Row({ name, children }: { name: string; children: ReactNode }) {
   return <><dt>{name}</dt><dd>{children}</dd></>;
 }
 
-export function Details({ pi, now, close, edit, run, ask, update, terminal }: {
+export function Details({ pi, now, close, edit, run, ask, update, terminal, editConfig, setSync }: {
   pi: PiView; now: number; close(): void; edit(): void;
-  run(action: Action): void; ask(what: Ask): void; update(): void; terminal(): void;
+  run(action: Action): void; ask(what: Ask): void; update(): void; terminal(): void; editConfig(): void; setSync(): void;
 }) {
   const s = pi.snapshot, d = s?.derbynet, level = levelOf(pi), live = pi.link === 'online';
   const [error, setError] = useState('');
@@ -84,6 +84,8 @@ export function Details({ pi, now, close, edit, run, ask, update, terminal }: {
         { text: 'Change roles…', off: !live || !s?.installed, run: () => ask('roles') },
         ...(s?.roles.includes('standby') ? [{ text: 'Make this the server…', off: !live, run: () => ask('promote') }] : []),
         ...(s?.roles.includes('kiosk') ? [{ text: 'Restart kiosk browser', off: !live, run: () => run({ kind: 'restart-browser' }) }] : []),
+        { text: 'Set the sync password…', off: !live || !s?.installed, run: setSync },
+        { text: 'Edit the settings file…', off: !live || !s?.installed, run: editConfig },
         { text: 'Apply roles again', off: !live || !s?.installed, run: () => run({ kind: 'apply' }) },
         { text: 'Check-up report', off: !live || !s?.installed, run: () => run({ kind: 'doctor' }) },
         null,
@@ -96,12 +98,15 @@ export function Details({ pi, now, close, edit, run, ask, update, terminal }: {
     <div className="details-body">
       <p className="status-line"><span className={'pill ' + level}>{statusText(pi)}</span>
         {pi.lastSeen !== null ? 'Checked ' + ago(pi.lastSeen, now) : pi.linkDetail || 'No reading yet'}</p>
+      {goingDown(pi) && <div className="problem" role="status"><b>{statusText(pi)}</b><p>{pi.planned === 'restart' ? 'It’s usually back within a minute or so.'
+        : pi.link === 'online' ? 'It’s finishing what it’s doing.' : 'Wait for its green light to stop before unplugging it. To start it again, unplug its power and plug it back in.'}</p></div>}
       {pi.problems.map(p => <div key={p.key} className={'problem ' + p.severity}>
         <b>{p.title}</b><p>{p.detail}</p>
         {p.key.endsWith(':identity') && <button onClick={async () => {
           const r = await window.api.trustIdentity(pi.id);
           setError(r.ok ? '' : r.error);
         }}>I reinstalled or moved it: accept it</button>}
+        {p.key.endsWith(':sync-password') && <button onClick={setSync}>Set the sync password…</button>}
         {p.key.endsWith(':login') && <button onClick={edit}>Change its login</button>}
       </div>)}
       {error && <p className="error">{error}</p>}

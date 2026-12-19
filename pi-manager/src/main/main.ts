@@ -96,9 +96,10 @@ function start(): void {
   const handlers: Omit<Api, 'onState' | 'onJobs' | 'onTerminal' | 'terminalInput' | 'terminalResize' | 'closeTerminal'> = {
     start: async (id, action) => jobs.start(id, action),
     startUpdate: async (ids, branch, reboot) => jobs.startUpdate(ids, branch, reboot),
+    setSyncPassword: async (password, restart) => jobs.setSyncPassword(password, restart),
     stopJob: async id => jobs.stop(id),
     dismissJob: async id => jobs.dismiss(id),
-    openTerminal: (id, cols, rows) => terminals.start(id, cols, rows),
+    openTerminal: (id, cols, rows, editConfig) => terminals.start(id, cols, rows, editConfig),
     getState: async () => monitor.state(),
     test: (form, id) => monitor.test(form, id),
     addPi: async (form, test) => monitor.addPi(form, test),

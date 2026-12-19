@@ -8,8 +8,11 @@ export const LEVEL_TEXT: Record<Level, string> = {
   ok: 'Healthy', warning: 'Needs attention', critical: 'Problem', unknown: 'Connecting',
 };
 
+/** Restarting or shut down from here, and not overdue. */
+export const goingDown = (p: PiView) => p.planned !== null && !p.problems.some(x => x.key.endsWith(':offline'));
+
 export const statusText = (p: PiView) =>
-  p.link !== 'online' && p.planned && p.problems.length === 0 ? (p.planned === 'restart' ? 'Restarting' : 'Shut down') : LEVEL_TEXT[levelOf(p)];
+  !goingDown(p) ? LEVEL_TEXT[levelOf(p)] : p.planned === 'restart' ? 'Restarting' : p.link === 'online' ? 'Shutting down' : 'Shut down';
 
 const ROLE_NAMES: Record<string, string> = {
   server: 'Server', standby: 'Standby', timer: 'Timer', kiosk: 'Kiosk', video: 'Video hub',
@@ -51,7 +54,7 @@ export const worst = (problems: { severity: string }[]): Level =>
   problems.some(p => p.severity === 'critical') ? 'critical' : problems.length > 0 ? 'warning' : 'ok';
 
 export function levelOf(p: PiView): Level {
-  if (p.link !== 'online' && p.problems.length === 0) return 'unknown';
+  if (goingDown(p) || (p.link !== 'online' && p.problems.length === 0)) return 'unknown';
   return worst(p.problems);
 }
 

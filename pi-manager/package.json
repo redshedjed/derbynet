@@ -1,7 +1,7 @@
 {
   "name": "derbynet-pi-manager",
   "productName": "DerbyNet Pi Manager",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "private": true,
   "description": "Monitors and manages the Raspberry Pis that run DerbyNet",
   "license": "MIT",
