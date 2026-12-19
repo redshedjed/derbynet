@@ -10,7 +10,7 @@ export interface PiStatus {
   downSince: number | null;    // when it stopped answering, ms
   everAnswered: boolean;
   /** Restarted or shut down from here; until: when a restart is overdue. */
-  planned: { kind: 'restart' | 'shutdown'; until: number } | null;
+  planned: { kind: 'restart' | 'shutdown' | 'wifi'; until: number } | null;
   snapshot: Snapshot | null;
   /** Restart counts seen in the last few minutes, oldest first, by unit. */
   restarts: Map<string, { at: number; count: number }[]>;
@@ -181,7 +181,7 @@ export function groupProblems(pis: PiStatus[], limits: Limits, now: number): Pro
 
   const online = pis.filter(p => p.link === 'online' && p.snapshot);
   const settled = (p: PiStatus) => p.link !== 'connecting'
-    && !(p.planned?.kind === 'restart' && expectedOffline(p, now))
+    && !(p.planned && p.planned.kind !== 'shutdown' && expectedOffline(p, now))
     && (p.link !== 'offline' || (p.downSince !== null && now - p.downSince >= limits.offlineSec * 1000));
   if (online.length === 0) {
     if (pis.length > 1 && pis.every(p => p.link === 'offline' && settled(p) && !expectedOffline(p, now))) {

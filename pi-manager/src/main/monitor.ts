@@ -196,8 +196,8 @@ export class Monitor {
     return this.state().pis.find(p => p.id === id);
   }
 
-  /** It's about to restart or shut down, so don't raise an alarm when it goes. */
-  plan(id: string, kind: 'restart' | 'shutdown' | null): void {
+  /** It's about to restart, shut down or change networks, so don't raise an alarm when it goes. */
+  plan(id: string, kind: PiView['planned']): void {
     const p = this.pis.get(id);
     if (p) {
       p.planned = kind && { kind, until: Date.now() + RESTART_MS };

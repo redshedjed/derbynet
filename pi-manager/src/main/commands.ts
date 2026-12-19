@@ -3,7 +3,7 @@
 
 import { ROLES } from '../shared/types.ts';
 
-const quote = (s: string) => '\'' + s.replaceAll('\'', '\'\\\'\'') + '\'';
+export const quote = (s: string) => '\'' + s.replaceAll('\'', '\'\\\'\'') + '\'';
 
 /**
  * Runs the script that follows on its input, as root.  The first line of input

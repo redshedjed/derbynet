@@ -102,6 +102,7 @@ export function Details({ pi, now, shot, view, close, edit, run, ask, update, te
       <p className="status-line"><span className={'pill ' + level}>{statusText(pi)}</span>
         {pi.lastSeen !== null ? 'Checked ' + ago(pi.lastSeen, now) : pi.linkDetail || 'No reading yet'}</p>
       {goingDown(pi) && <div className="problem" role="status"><b>{statusText(pi)}</b><p>{pi.planned === 'restart' ? 'It’s usually back within a minute or so.'
+        : pi.planned === 'wifi' ? 'It may drop out for a moment. If it can’t join, it goes back to the network it was on.'
         : pi.link === 'online' ? 'It’s finishing what it’s doing.' : 'Wait for its green light to stop before unplugging it. To start it again, unplug its power and plug it back in.'}</p></div>}
       {pi.problems.map(p => <div key={p.key} className={'problem ' + p.severity}>
         <b>{p.title}</b><p>{p.detail}</p>

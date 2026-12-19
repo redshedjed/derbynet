@@ -3,7 +3,7 @@
 A Windows app that watches the Raspberry Pis running DerbyNet: their hardware,
 network, roles and services, with alarms when something's wrong. It can also
 show a Pi's screen and control it, open a terminal on it, edit its settings file, change its roles, set the sync
-password on all of them, update them, restart them or shut them all down, and have
+password on all of them, put them on a Wi-Fi network, update them, restart them or shut them all down, and have
 a standby take over as the server. **Manage > Pre-race check** goes through what
 should be ready before racing. It looks after the Pis only; races are run from
 DerbyNet itself.
@@ -34,6 +34,17 @@ Without `wayvnc` you get a new picture every few seconds instead.
 
 The live view goes through the same encrypted SSH connection as everything else.
 `wayvnc` runs only while you're watching, and never listens on the network.
+
+## Joining a Wi-Fi network
+
+**Manage > Join a Wi-Fi network** puts all the Pis that are online, or the ones you
+tick, on a network. One goes first, so a mistyped password doesn't take them all off
+the air, and a Pi that can't join goes back to the network it was on. The Pis remember
+the network, and prefer it from then on.
+
+A Pi without an Ethernet cable moves to the new network, so put the laptop on it too.
+It needs Raspberry Pi OS 12 (Bookworm) or later, and doesn't do networks that ask for
+a user name, or for you to agree to something on a web page.
 
 ## Security
 
@@ -69,6 +80,7 @@ the real `derbynet-pi`, with pretend hardware (`test/fake-pi`).
 - `src/main/health.ts`: what counts as a problem
 - `src/main/monitor.ts`: keeps the readings and alarms up to date
 - `src/main/commands.ts`: the scripts behind the controls; `jobs.ts` runs them
+- `src/main/wifi.ts`: joining a Wi-Fi network
 - `src/main/screens.ts`: pictures of the screens, and the live view
 - `src/shared/check.ts`: the pre-race check
 - `src/renderer`: the window

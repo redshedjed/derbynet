@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Action, Api, AppState, JobView, Shot, Started } from '../shared/types.ts';
-import { AskDialog, Menu, ShutDownAllDialog, SyncDialog, UpdateDialog, type Ask } from './actions.tsx';
+import { AskDialog, Menu, ShutDownAllDialog, SyncDialog, UpdateDialog, WifiDialog, type Ask } from './actions.tsx';
 import { CheckDialog } from './check.tsx';
 import { AlarmsDialog, PiDialog, SettingsDialog } from './dialogs.tsx';
 import { Dock, type TermTab } from './dock.tsx';
@@ -33,7 +33,7 @@ function App() {
   const [state, setState] = useState<AppState | null>(null);
   const [now, setNow] = useState(Date.now());
   const [selected, setSelected] = useState<string | null>(null);
-  const [dialog, setDialog] = useState<'add' | 'edit' | 'settings' | 'alarms' | 'update' | 'sync' | 'check' | 'shutdown-all' | Ask | null>(null);
+  const [dialog, setDialog] = useState<'add' | 'edit' | 'settings' | 'alarms' | 'update' | 'sync' | 'wifi' | 'check' | 'shutdown-all' | Ask | null>(null);
   const [updating, setUpdating] = useState<string | null>(null);   // the Pi to update; null for all
   const [jobs, setJobs] = useState<JobView[]>([]);
   const [terminals, setTerminals] = useState<TermTab[]>([]);
@@ -98,6 +98,7 @@ function App() {
         null,
         { text: 'Update DerbyNet on the Pis…', run: updateAll },
         { text: 'Set the sync password…', run: setSync },
+        { text: 'Join a Wi-Fi network…', run: () => setDialog('wifi') },
         null,
         { text: 'Shut down all Pis…', danger: true, run: () => setDialog('shutdown-all') },
       ]} />}
@@ -132,6 +133,7 @@ function App() {
       && <AskDialog ask={dialog} pi={pi} state={state} close={close} started={started} />}
     {dialog === 'update' && <UpdateDialog state={state} first={updating} close={close} started={started} />}
     {dialog === 'sync' && <SyncDialog state={state} close={close} started={started} />}
+    {dialog === 'wifi' && <WifiDialog state={state} close={close} started={started} />}
     {dialog === 'check' && <CheckDialog state={state} now={now} close={close} setSync={setSync} update={updateAll} />}
     {dialog === 'shutdown-all' && <ShutDownAllDialog state={state} close={close} started={started} />}
     {viewed && <ScreenView key={viewed.id} pi={viewed} close={() => setViewing(null)} />}

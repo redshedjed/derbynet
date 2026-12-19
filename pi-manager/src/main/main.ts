@@ -107,6 +107,7 @@ function start(): void {
     startUpdate: async (ids, branch, reboot) => jobs.startUpdate(ids, branch, reboot),
     setSyncPassword: async (password, restart) => jobs.setSyncPassword(password, restart),
     checkUpdates: (ids, branch) => jobs.checkUpdates(ids, branch),
+    joinWifi: async (ids, wifi) => jobs.joinWifi(ids, wifi),
     shutDownAll: async () => jobs.shutDownAll(),
     getScreens: async () => screens.all(),
     still: id => screens.still(id),

@@ -2,13 +2,14 @@
 
 import { randomUUID } from 'node:crypto';
 import type { Client } from 'ssh2';
-import type { UpdateCheck, Action, JobView, PiView, Started } from '../shared/types.ts';
+import type { UpdateCheck, Action, JobView, PiView, Started, Wifi } from '../shared/types.ts';
 import {
   ADD_TIMER_ROLE, AS_ROOT, checkRoles, plain, POWER_OFF, READY_MARK, REBOOT, RESTART_BROWSER, restartUnit, checkUpdate,
   ROOT_MARK, rootInput, setRoles, setSyncPassword, unitLog, update, VERSION_MARK,
 } from './commands.ts';
 import type { Monitor } from './monitor.ts';
 import { connect, run, runLive } from './ssh.ts';
+import { JOIN_MS, JOIN_RESULT, readResult, startJoin } from './wifi.ts';
 
 const MAX_OUTPUT = 300_000;
 const KEEP_JOBS = 12;
@@ -279,6 +280,78 @@ export class Jobs {
         this.say(job, p.name + ' is copying.');
       }
     });
+  }
+
+  /**
+   * One Pi first, so that a mistyped password doesn't take them all off the
+   * network.  If that one can join, the rest go at the same time.
+   */
+  joinWifi(piIds: string[], wifi: Wifi): Started {
+    const pis = updateOrder(this.monitor.state().pis.filter(p => piIds.includes(p.id) && p.link === 'online'));
+    if (pis.length === 0) return { ok: false, error: 'Choose at least one Pi that\'s online.' };
+    let script: string;
+    try {
+      script = startJoin(wifi);
+    } catch (e) {
+      return { ok: false, error: (e as Error).message };
+    }
+    // One that also has a cable can always say how it went
+    const wired = (p: PiView) => p.snapshot!.lan.length > 0;
+    const left = [...pis.filter(wired), ...pis.filter(p => !wired(p))];
+    return this.begin((pis.length === 1 ? pis[0]!.name + ': join ' : 'Join ') + wifi.ssid, pis.map(p => p.id), false, async job => {
+      const failed: string[] = [];
+      const one = async (p: PiView): Promise<'joined' | 'refused' | 'failed'> => {
+        const result = await this.joinOne(job, p, script, wifi.ssid);
+        if (result !== 'joined') failed.push(p.name);
+        return result;
+      };
+      for (let first: PiView | undefined; (first = left.shift());) {
+        const result = await one(first);
+        if (result === 'joined') break;
+        // Otherwise it's something about that Pi, so try with another
+        if (result === 'refused' && left.length > 0) {
+          throw new Error('The others were left as they were: ' + left.map(p => p.name).join(', ') + '.');
+        }
+      }
+      await Promise.all(left.map(one));
+      if (failed.length > 0) throw new Error('Not joined: ' + failed.join(', ') + '.');
+    });
+  }
+
+  /** refused: it tried, and the network or its password is the likely reason it couldn't. */
+  private async joinOne(job: Job, p: PiView, script: string, ssid: string): Promise<'joined' | 'refused' | 'failed'> {
+    this.say(job, p.name + ': joining ' + ssid + '…');
+    this.monitor.plan(p.id, 'wifi');
+    try {
+      await this.asRoot(job, p.id, script, 'Joining');
+    } catch (e) {
+      this.monitor.plan(p.id, null);
+      this.say(job, p.name + ': ' + (e instanceof Error ? e.message : String(e)));
+      return 'failed';
+    }
+    let reached = false;
+    for (const end = Date.now() + JOIN_MS; Date.now() < end;) {
+      await new Promise(r => setTimeout(r, 2000));
+      try {
+        const { stdout } = await this.withPi(p.id, (c, password) => run(c, AS_ROOT, rootInput(password, JOIN_RESULT), 15_000));
+        reached = true;
+        const result = readResult(stdout, ssid);
+        if (!result) continue;
+        this.monitor.plan(p.id, null);
+        this.say(job, p.name + ': ' + result.text);
+        return result.ok ? 'joined' : 'refused';
+      } catch {
+        reached = false;   // on its way from one network to the other
+      }
+    }
+    if (reached) {
+      this.monitor.plan(p.id, null);
+      this.say(job, p.name + ': never said whether it joined. Check which network it\'s on.');
+      return 'failed';
+    }
+    // It would have come back by now if it couldn't join
+    this.say(job, p.name + ': has left this network, so it has probably joined. It will show here again once this laptop is on ' + ssid + ' too.');
+    return 'joined';
   }
 
   async checkUpdates(piIds: string[], branch: string): Promise<UpdateCheck[]> {

@@ -178,6 +178,50 @@ export function SyncDialog({ state, close, started }: { state: AppState; close()
   </Modal>;
 }
 
+export function WifiDialog({ state, close, started }: { state: AppState; close(): void; started(s: Started): string | void }) {
+  const [ssid, setSsid] = useState(''), [password, setPassword] = useState(''), [hidden, setHidden] = useState(false);
+  const [country, setCountry] = useState(() => new Intl.Locale(navigator.language).region ?? '');
+  const [left, setLeft] = useState<string[]>([]);   // the ones unticked, so a Pi that comes online meanwhile is ticked
+  const [error, setError] = useState('');
+  const online = state.pis.filter(p => p.link === 'online'), chosen = online.filter(p => !left.includes(p.id));
+  const list = (pis: PiView[]) => pis.map(p => p.name).join(', ');
+  const moving = chosen.filter(p => p.snapshot!.lan.length === 0);
+  const busy = chosen.filter(p => p.snapshot!.roles.some(r => r === 'server' || r === 'timer'));
+  return <Modal title="Join a Wi-Fi network" onClose={close}>
+    <form onSubmit={async e => {
+      e.preventDefault();
+      const problem = started(await window.api.joinWifi(chosen.map(p => p.id), { ssid, password, hidden, country }));
+      if (problem) setError(problem); else close();
+    }}>
+      <label><span>Network name</span>
+        <input name="ssid" autoFocus required spellCheck={false} autoComplete="off" value={ssid} onChange={e => { setSsid(e.target.value); setError(''); }} /></label>
+      <label><span>Password <small>(blank if it has none)</small></span>
+        <input name="wifi-password" spellCheck={false} autoComplete="off" value={password} onChange={e => { setPassword(e.target.value); setError(''); }} /></label>
+      <label><span>Country <small>(two letters; only used on a Pi that has none set)</small></span>
+        <input name="country" required maxLength={2} spellCheck={false} autoComplete="off" value={country} onChange={e => { setCountry(e.target.value.toUpperCase()); setError(''); }} /></label>
+      <label className="check"><input name="hidden" type="checkbox" checked={hidden} onChange={e => setHidden(e.target.checked)} />The network’s name is hidden</label>
+      <div className="choices" role="group" aria-label="Pis">
+        <label className="check"><input name="all" type="checkbox" disabled={online.length === 0} checked={online.length > 0 && chosen.length === online.length}
+          ref={el => { if (el) el.indeterminate = chosen.length > 0 && chosen.length < online.length; }}
+          onChange={() => setLeft(chosen.length === online.length ? online.map(p => p.id) : [])} /><b>All Pis</b></label>
+        {state.pis.map(p => <label key={p.id} className="check">
+          <input type="checkbox" checked={chosen.includes(p)} disabled={!online.includes(p)}
+            onChange={e => setLeft(e.target.checked ? left.filter(x => x !== p.id) : [...left, p.id])} />
+          <span>{p.name} <small>{p.link !== 'online' ? 'not online' : [
+            p.snapshot!.lan.length > 0 && 'Ethernet',
+            p.snapshot!.wifi.length > 0 ? 'Wi-Fi' + (p.snapshot!.wifiSsid && ': ' + p.snapshot!.wifiSsid) : 'not on Wi-Fi',
+          ].filter(Boolean).join(' · ')}</small></span></label>)}
+      </div>
+      <p className="note">{chosen.length > 1 && 'One goes first, and the others follow if it can join. '}A Pi that can’t join goes back to the network it was on.</p>
+      {moving.length > 0 && <div className="problem warning"><p>{list(moving)} {moving.length > 1 ? 'have' : 'has'} no Ethernet cable, so to see {moving.length > 1 ? 'them' : 'it'} here afterwards this laptop must be on the same network.</p></div>}
+      {busy.length > 0 && <div className="problem warning"><p>This can interrupt the server or race timer, so don’t do it while racing.</p></div>}
+      {error && <p className="error" role="alert">{error}</p>}
+      <footer><i /><button type="button" onClick={close}>Cancel</button><button className="primary" disabled={chosen.length === 0}>{
+        chosen.length === 1 ? 'Join on ' + chosen[0]!.name : 'Join on ' + chosen.length + ' Pis'}</button></footer>
+    </form>
+  </Modal>;
+}
+
 export function ShutDownAllDialog({ state, close, started }: { state: AppState; close(): void; started(s: Started): string | void }) {
   const [error, setError] = useState('');
   const on = state.pis.filter(p => p.link === 'online'), off = state.pis.filter(p => !on.includes(p));

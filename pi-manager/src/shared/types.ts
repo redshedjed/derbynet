@@ -78,8 +78,8 @@ export interface PiView {
   username: string;
   link: Link;
   linkDetail: string;
-  /** It was restarted or shut down from here, so being offline is expected. */
-  planned: 'restart' | 'shutdown' | null;
+  /** It was restarted, shut down or sent to another Wi-Fi network from here, so being offline is expected. */
+  planned: 'restart' | 'shutdown' | 'wifi' | null;
   lastSeen: number | null;
   maxTempC: number | null;    // highest since the app started
   cpuPct: number | null;
@@ -131,6 +131,9 @@ export type Action =
   | { kind: 'roles'; roles: string[]; syncPassword: string; reboot: boolean }       // '' keeps the password
   | { kind: 'promote'; shutDown: string | null; takeTimer: boolean; force: boolean };  // shutDown: the old server's id
 
+/** password: '' for a network without one. country: for a Pi that has none set, whose Wi-Fi stays off until it does. */
+export interface Wifi { ssid: string; password: string; hidden: boolean; country: string }
+
 export interface JobView {
   id: string;
   title: string;
@@ -161,6 +164,7 @@ export interface Api {
   /** On every Pi that's online. restart: the server's services, for it to take effect there. */
   setSyncPassword(password: string, restart: boolean): Promise<Started>;
   checkUpdates(piIds: string[], branch: string): Promise<UpdateCheck[]>;
+  joinWifi(piIds: string[], wifi: Wifi): Promise<Started>;
   shutDownAll(): Promise<Started>;
   stopJob(id: string): Promise<void>;
   dismissJob(id: string): Promise<void>;

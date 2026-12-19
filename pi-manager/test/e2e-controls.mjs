@@ -180,6 +180,68 @@ try {
   check(!/Derby\+2026/.test(JSON.stringify(jobs)), 'it isn\'t in any output');
   await until('the warning is gone', async () => !(await alarms()).includes('Standby can\'t copy'));
 
+  console.log('Joining Wi-Fi');
+  const joining = async () => { await page.getByRole('button', { name: 'Manage' }).click(); await page.getByRole('menuitem', { name: 'Join a Wi-Fi network' }).click(); };
+  // Forgetting the jobs so far, since these have the same titles
+  const join = async on => { jobs.length = 0; await dialog.getByRole('button', { name: 'Join on ' + on }).click(); };
+  const dialog = page.getByRole('dialog'), tick = name => dialog.getByLabel(name);
+  const saved = name => inPi(name, 'cat /etc/NetworkManager/system-connections/* 2>/dev/null || true');
+  const active = name => inPi(name, 'cat /fake/nm-active 2>/dev/null || true');
+  await joining();
+  check(await dialog.getByRole('button', { name: 'Join on 4 Pis' }).isVisible(), 'all are chosen to begin with');
+  await tick('All Pis').uncheck();
+  check(await dialog.getByRole('button', { name: 'Join on 0 Pis' }).isDisabled(), '... none at one click');
+  await tick('All Pis').check();
+  await tick('c-standby').uncheck();
+  check(await tick('All Pis').evaluate(e => e.indeterminate), '... or some');
+  await page.locator('input[name=ssid]').fill("Pack 7's Derby");
+  await page.locator('input[name=wifi-password]').fill('short');
+  await join('3 Pis');
+  await page.getByText('A Wi-Fi password has').waitFor();
+  check(true, 'a password that can\'t be right is refused');
+  await page.locator('input[name=wifi-password]').fill('mistyped-1');
+  await shot('23-wifi');
+  await join('3 Pis');
+  await until('it says it\'s joining', async () => (await state()).pis.some(p => p.planned === 'wifi'), 10_000);
+  const refused = await ended("Join Pack 7's Derby", 'failed', 60_000);
+  check(/the password was refused/.test(refused) && /others were left as they were: \S+, \S+\./.test(refused), 'a wrong password is tried on one Pi only');
+  const tried = refused.match(/^(\S+): joining/m)[1];
+  check(active(tried) === 'old-network' && saved(tried) === '', 'it went back, and the network is forgotten');
+  check((await state()).pis.every(p => p.planned === null), 'nothing is left marked as joining');
+  inPi('c-timer', 'touch /fake/nowifi');
+  await joining();
+  await page.locator('input[name=ssid]').fill("Pack 7's Derby");
+  await page.locator('input[name=wifi-password]').fill('Pine wood\\1');
+  await tick('c-standby').uncheck();
+  await join('3 Pis');
+  const joinedOut = await ended("Join Pack 7's Derby", 'failed', 60_000);
+  check(/It has no Wi-Fi/.test(joinedOut), 'a Pi without Wi-Fi says so');
+  check(/c-kiosk: joined Pack 7's Derby, at 10.0.0.77/.test(joinedOut) && /c-server: joined/.test(joinedOut) && /Not joined: c-timer\./.test(joinedOut), '... and the others still join');
+  check(saved('c-kiosk').includes('psk=Pine\\swood') && inPi('c-kiosk', 'stat -c %a /etc/NetworkManager/system-connections/*') === '600', 'it\'s saved, for root only');
+  check(saved('c-standby') === '', 'the one not ticked is left alone');
+  check(inPi('c-kiosk', 'grep -rl wood /run/pi-manager-wifi || true') === '' && !/Pine|mistyped/.test(JSON.stringify(jobs)), 'the password isn\'t left lying about');
+  inPi('c-timer', 'rm /fake/nowifi');
+
+  await joining();
+  await page.locator('input[name=ssid]').fill("Pack 7's Derby");
+  await page.locator('input[name=wifi-password]').fill('mistyped-2');
+  await tick('All Pis').uncheck();
+  await tick('c-kiosk').check();
+  await join('c-kiosk');
+  check((await ended("c-kiosk: join Pack 7's Derby", 'failed', 60_000)).includes('refused') && saved('c-kiosk').includes('psk=Pine\\swood'), 'a wrong new password leaves the old one saved');
+
+  await joining();
+  await page.locator('input[name=ssid]').fill("Pack 7's Derby");
+  await page.locator('input[name=wifi-password]').fill('Pine wood\\1');
+  await tick('All Pis').uncheck();
+  await tick('c-kiosk').check();
+  await join('c-kiosk');
+  await until('it has started', () => inPi('c-kiosk', 'ls /run/pi-manager-wifi').includes('new'), 10_000);
+  sim.docker('pause', 'c-kiosk');
+  check((await ended("c-kiosk: join Pack 7's Derby", 'done', 220_000)).includes('has left this network'), 'one that goes to another network is explained');
+  sim.docker('unpause', 'c-kiosk');
+  await until('it\'s back', async () => (await pi('c-kiosk')).link === 'online' && (await pi('c-kiosk')).planned === null);
+
   console.log('Restarting');
   await open('c-kiosk');
   const tabCount = await page.locator('.dock .tab').count();
@@ -225,6 +287,7 @@ try {
   check(conf === '# A comment, kept\nROLES="server"\nSYNC_PASSWORD="New.pass+1"\nSERVER_ALIAS="derby-simulated"', 'derbynet.conf is as it should be');
 
   console.log('Updating');
+  const updatingSince = Date.now();
   const before = (await pi('c-server')).snapshot.version;
   for (const p of PIS) inPi(p.name, 'cd /srv/work && echo new > website/new && git add -A && GIT_AUTHOR_DATE="2026-01-02T00:00:00Z" GIT_COMMITTER_DATE="2026-01-02T00:00:00Z" git commit -qm "New version" && git push -q origin master');
   inPi('c-kiosk', 'echo changed >> /home/pi/derbynet/website/index.php');
@@ -254,7 +317,8 @@ try {
   await page.keyboard.press('Escape');
   check(out.includes('progress 100%') && !out.includes('progress 10%'), 'progress bars come out as plain text');
   check(!/raspberry/.test(JSON.stringify(jobs)), 'no password in any output');
-  check(!(await state()).alarms.some(x => /Offline|No server/.test(x.title)), 'planned restarts raised no alarm');
+  const raised = (await state()).alarms.filter(x => x.since >= updatingSince && /Offline|No server/.test(x.title));
+  check(raised.length === 0, 'planned restarts raised no alarm ' + raised.map(x => x.title + ': ' + x.detail).join(' | '));
 
   console.log('Taking over from a running server');
   await open('c-standby');

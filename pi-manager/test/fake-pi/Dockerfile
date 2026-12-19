@@ -10,7 +10,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
  && useradd -m -s /bin/bash bob && echo 'bob:bobs-own' | chpasswd \
  && sed -i 's/^rlimit/#rlimit/' /etc/avahi/avahi-daemon.conf \
  && rm -f /etc/avahi/services/* \
- && mkdir -p /run/sshd /boot/firmware /fake/units /fake/restarts /var/lib/derbynet-pi /var/www/html/derbynet/inc /var/www/html/derbynet/local /etc/nginx/derbynet.d \
+ && mkdir -p /run/sshd /boot/firmware /fake/units /fake/restarts /var/lib/derbynet-pi /var/www/html/derbynet/inc /var/www/html/derbynet/local /etc/nginx/derbynet.d /etc/NetworkManager/system-connections \
  && touch /boot/firmware/config.txt
 RUN printf "%s\n" "'RaceCrew' => array('password' => 'murphy'," "'RaceCoordinator' => array('password' => 'changed'," "'Administrator' => array('password' => 'backstage'," > /var/www/html/derbynet/local/config-roles.inc
 # "GitHub" (/srv/origin.git), where to make new versions (/srv/work), and the
@@ -27,5 +27,5 @@ COPY installer/rpi/derbynet-pi pi-manager/test/fake-pi/stub pi-manager/test/fake
 COPY pi-manager/test/fake-pi/start /start
 RUN cd /usr/local/bin && sed -i 's/\r$//' stub web browser derbynet-pi /start \
  && chmod 755 stub web browser derbynet-pi /start \
- && for c in systemctl journalctl vcgencmd ip iw cat ; do ln -s stub $c ; done
+ && for c in systemctl journalctl vcgencmd ip iw cat nmcli ; do ln -s stub $c ; done
 CMD ["/start"]

@@ -15,6 +15,18 @@ case "$(basename "$0") $*" in
     "ip -o -4 addr show") f ip "1: lo inet 127.0.0.1/8 scope host lo" ;;
     "ip "*) exec /usr/sbin/ip "$@" ;;
     "iw "*) printf 'Connected to aa:bb\n\tSSID: Derby Net\n\tsignal: %s dBm\n' "$(f dbm -55)" ;;
+    "nmcli -t -f DEVICE,TYPE device") [ -f /fake/nowifi ] || echo wlan0:wifi ; echo eth0:ethernet ;;
+    "nmcli radio wifi") echo enabled ;;
+    "nmcli -g GENERAL.STATE "*) echo "30 (disconnected)" ;;
+    "nmcli -g GENERAL.CON-UUID "*) f nm-active old-network ;;
+    "nmcli -g IP4.ADDRESS "*) echo 10.0.0.77/24 ;;
+    "nmcli connection delete uuid "*) rm -f $(grep -l "^uuid=$4$" /etc/NetworkManager/system-connections/*) ;;
+    "nmcli --wait 30 connection up uuid "*)
+        sleep 1
+        if [ "$6" != old-network ] && ! grep -q '^psk=Pine wood\\\\1$' <(sed 's/\\s/ /g' $(grep -l "^uuid=$6$" /etc/NetworkManager/system-connections/*)) ; then
+            echo "Error: Connection activation failed: Secrets were required, but not provided" >&2 ; exit 4
+        fi
+        echo "$6" > /fake/nm-active ;;
     "cat /proc/device-tree/model") printf '%s\0' "$(f model 'Raspberry Pi 4 Model B Rev 1.5')" ;;
     "cat /proc/device-tree/serial-number") printf '%s\0' "$(f serial 0000)" ;;
     "cat "*|"cat ") exec /bin/cat "$@" ;;

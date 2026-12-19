@@ -12,7 +12,7 @@ export const LEVEL_TEXT: Record<Level, string> = {
 export const goingDown = (p: PiView) => p.planned !== null && !p.problems.some(x => x.key.endsWith(':offline'));
 
 export const statusText = (p: PiView) =>
-  !goingDown(p) ? LEVEL_TEXT[levelOf(p)] : p.planned === 'restart' ? 'Restarting' : p.link === 'online' ? 'Shutting down' : 'Shut down';
+  !goingDown(p) ? LEVEL_TEXT[levelOf(p)] : p.planned === 'restart' ? 'Restarting' : p.planned === 'wifi' ? 'Joining Wi-Fi' : p.link === 'online' ? 'Shutting down' : 'Shut down';
 
 const ROLE_NAMES: Record<string, string> = {
   server: 'Server', standby: 'Standby', timer: 'Timer', kiosk: 'Kiosk', video: 'Video hub',
