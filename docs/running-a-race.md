@@ -54,15 +54,22 @@ Standings and awards for the whole field are always calculated as well.
 - **Kiosks.** Power on the display Pis; they appear on the Kiosk Dashboard.
   Choose a scene with **Kiosk Scene** in the banner at the top of the page,
   or set each kiosk's page on the Kiosk Dashboard.
+  The **welcome** page shows the Our Pack text from the About page, a picture
+  you upload, or other text: choose in **Settings > Welcome Screen**.
 - **Cameras and photo stands.** See [Cameras and replays](cameras-and-replays.md)
   and [Photos](photos.md).
 
 ## Check-in
 
 As each car passes inspection, check it in on **Race Check-In**: find the
-racer (the columns sort, and there's a search) and flip **Checked In**. Only
-checked-in racers are scheduled.
+racer and flip **Passed?**. Only checked-in racers are scheduled.
 
+- **Finding a racer**: type in the search box (or just start typing) to show
+  only the racers that match, in any column. Each column also has its own
+  filter under its header, and clicking the header sorts by it. **Clear**
+  removes the search and all the filters.
+- **Changing a racer**: click the racer's row to change the name, car or group,
+  or to delete the racer.
 - **Barcode scanner**: scan the racer's check-in card; **Barcode Responses**
   on the page chooses what a scan does (check in, open the racer, take
   photos…).
@@ -70,7 +77,7 @@ checked-in racers are scheduled.
   photos. Log in, or scan the QR code shown under **Mobile** on the check-in
   page (no login needed; it stops working when you make a **New Code**).
 - **Bulk** check-in, renumbering and award eligibility work on whole groups.
-- **New Racer** adds a walk-up; **Delete Racer** removes one.
+- **New Racer** adds a walk-up.
 - **Photos**: take or upload racer and car photos from each racer's row. See
   [Photos](photos.md).
 

@@ -79,6 +79,7 @@ run_tests() {
     # Checks a racer in and out, which changes check-in order; the next script
     # resets the database.
     puppeteer_test flipswitch-test.js
+    puppeteer_test checkin-filter-test.js
 
     # Resets database
     `dirname $0`/test-car-numbers.sh "$BASE_URL"

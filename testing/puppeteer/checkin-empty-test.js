@@ -84,8 +84,8 @@ puppeteer.launch({devtools: debugging}).then(async browser => {
   assert.equal("Default", await page.$$eval("#main_tbody tr #div-1",
                                             part => { return $(part).text(); }));
 
-  // Rename the Default partition by clicking on "Change" button for the one racer
-  await page.evaluate(() => { $("#main_tbody input[value='Change']").filter(":visible").click(); });
+  // Rename the Default partition by clicking on the row for the one racer
+  await page.evaluate(() => { $("#main_tbody tr").filter(":visible").click(); });
 
   // Selected partition has id 1, as it's a real partition, not a manufactured
   // "Default" entry with value 0.

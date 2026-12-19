@@ -140,6 +140,8 @@ function callback_after_partition_modal(op, arg) {
     $("#edit_partition").append($("#edit_partition option[value=" + divid + "]"));
     $("#bulk_who").append($("#bulk_who option[value=" + divid + "]"));
   }
+  update_partition_filter();
+  apply_search_and_filters();
 }
 
 function show_edit_racer_form(racerid) {
@@ -163,11 +165,7 @@ function show_edit_racer_form(racerid) {
   $("#edit_partition").val(partitionid).prop('last-selected', partitionid);
   $("#edit_partition").trigger("change");
 
-  $("#eligible").prop("checked",
-                      parseInt($('#lastname-' + racerid).attr("data-exclude")) == 0);
-  $("#eligible").trigger("change", true);
-
-  $("#delete_racer_extension").removeClass('hidden');
+  $("#delete_racer_button").removeClass('hidden');
 
   show_modal("#edit_racer_modal", "#edit_firstname", function(event) {
     handle_edit_racer();
@@ -191,10 +189,7 @@ function show_new_racer_form() {
   $("#edit_partition").val(partitionid).prop('last-selected', partitionid);
   $("#edit_partition").trigger("change");
 
-  $("#eligible").prop("checked", true);
-  $("#eligible").trigger("change", true);
-
-  $("#delete_racer_extension").addClass('hidden');
+  $("#delete_racer_button").addClass('hidden');
   
   show_modal("#edit_racer_modal", "#edit_firstname", function(event) {
     handle_edit_racer();
@@ -215,8 +210,6 @@ function handle_edit_racer() {
   var new_div_id = $("#edit_partition").val();
   var new_div_name = $('[value="' + new_div_id + '"]', $("#edit_partition")).text();
 
-  var exclude = $("#eligible").is(':checked') ? 0 : 1;
-
   $.ajax(g_action_url,
          {type: 'POST',
           data: {action: racerid >= 0 ? 'racer.edit' : 'racer.add',
@@ -225,8 +218,9 @@ function handle_edit_racer() {
                  lastname: new_lastname,
                  carno: new_carno,
                  carname: new_carname,
-                 partitionid: new_div_id,
-                 exclude: exclude},
+                 // (Trophy eligibility isn't sent, so it stays as it was; it's
+                 // changed with Bulk Eligibility.)
+                 partitionid: new_div_id},
           success: function(data) {
             if (new_div_id <= 0) {
               // Default partition id, used for the first racer (only); load the real partition id
@@ -248,15 +242,13 @@ function handle_edit_racer() {
                 .attr('data-partitionid', new_div_id)
                 .attr('data-div-sortorder', data['partition-sortorder'])
                 .text(new_div_name);
-              $("#lastname-" + racerid)
-                .attr("data-exclude", exclude ? 1 : 0)
-                .text(new_lastname)
-                .parents('tr').toggleClass('exclude', exclude == 1);
+              $("#lastname-" + racerid).text(new_lastname);
               $("#firstname-" + racerid).text(new_firstname);
               $("#car-number-" + racerid).attr('data-car-number', new_carno).text(new_carno);
               $("#car-name-" + racerid).text(new_carname);
             }
 
+            update_partition_filter();
             sort_checkin_table();
           },
          });
@@ -453,10 +445,9 @@ function sort_checkin_table() {
   var tb = $("#main_tbody").get(0);
 
   for (var j = 0; j < row_array.length; ++j) {
-    row_array[j][1].classList.remove('d0', 'd1');
-    row_array[j][1].classList.add('d' + ((j + 1) & 1));
     tb.appendChild(row_array[j][1]);
   }
+  apply_search_and_filters();  // also stripes the rows
 
   // The sorted column's header shows the direction
   $("thead a[data-order]").removeClass('sorted sorted-reversed');
@@ -473,7 +464,281 @@ $(function() {
       g_order_reversed = !!saved.reversed;
     }
   } catch (e) {}
+  restore_search_and_filters();
   sort_checkin_table();
+});
+
+// Searching and filtering the table.  The search box looks in every column:
+// each word typed has to appear somewhere in the row ("smith 10").  The filter
+// under each column header looks in that column only.  A row is shown if it
+// matches all of them.  Like the sorting order, they're kept for the browser
+// session, so they survive the page reloading.
+
+// For comparing: regardless of case and accents.  Gives one character for each
+// character of s, so positions in the result are positions in s.
+function fold_text(s) {
+  return s.replace(/[^]/g, function(c) {
+    return c.normalize('NFD').charAt(0).toLowerCase().charAt(0);
+  });
+}
+
+function search_words() {
+  return fold_text($("#racer-search-text").val().normalize('NFC')).split(/\s+/)
+    .filter(function(w) { return w != ''; });
+}
+
+// The text nodes the search box looks in: every column's text, but not the
+// labels of the switches, which are the same in every row.
+function searchable_text_nodes(row) {
+  var nodes = [];
+  $(row).find('[data-div-sortorder], .sort-car-number, .sort-lastname, .sort-firstname,'
+              + ' .carname, .checkin-status')
+    .contents().each(function() {
+      if (this.nodeType === Node.TEXT_NODE) {
+        nodes.push(this);
+      }
+    });
+  return nodes;
+}
+
+// column_filters is {filter name: value}, for those that are set
+function row_matches_filters(row, column_filters) {
+  function has_photo(repo, placeholder) {
+    return $(row).find("img[data-repo='" + repo + "']").attr('src') != placeholder;
+  }
+  function contains(selector, value) {
+    return fold_text(cell_text(row, selector)).indexOf(value) >= 0;
+  }
+  return Object.keys(column_filters).every(function(name) {
+    var value = column_filters[name];
+    switch (name) {
+    case 'partition':
+      return $(row).find('[data-partitionid]').attr('data-partitionid') == value;
+    case 'car':
+      return contains('.sort-car-number', value);
+    case 'lastname':
+      return contains('.sort-lastname', value);
+    case 'firstname':
+      return contains('.sort-firstname', value);
+    case 'carname':
+      return contains('.carname', value);
+    case 'photo':
+      var head = has_photo('head', 'img/photo-headshot.png');
+      var car = has_photo('car', 'img/photo-car.png');
+      return value == 'no-head' ? !head : value == 'no-car' ? !car : head && car;
+    case 'passed':
+      return $(row).find("input[name^='passed-']").is(':checked') == (value == 'yes');
+    case 'xbs':
+      return $(row).find("input[name^='xbs-']").is(':checked') == (value == 'yes');
+    }
+    return true;
+  });
+}
+
+// Marks the searched-for words in one text node
+function highlight_words(node, words) {
+  var text = fold_text(node.data);
+  var marked = [];  // marked[i] is true if character i is part of a match
+  words.forEach(function(word) {
+    for (var at = text.indexOf(word); at >= 0; at = text.indexOf(word, at + 1)) {
+      for (var i = at; i < at + word.length; ++i) {
+        marked[i] = true;
+      }
+    }
+  });
+  // Working backward, so earlier positions in node stay good
+  for (var end = text.length; end > 0; --end) {
+    if (marked[end - 1]) {
+      var start = end - 1;
+      while (start > 0 && marked[start - 1]) {
+        --start;
+      }
+      var match = node.splitText(start);
+      match.splitText(end - start);
+      $(match).wrap('<span class="found-racer"></span>');
+      end = start + 1;
+    }
+  }
+}
+
+function remove_search_highlighting() {
+  $("span.found-racer").each(function() {
+    var p = this.parentNode;
+    $(this).contents().unwrap();
+    p.normalize();
+  });
+}
+
+function apply_search_and_filters() {
+  remove_search_highlighting();
+
+  var words = search_words();
+  var column_filters = {};
+  $(".column-filter").each(function() {
+    var value = $(this).val() || '';
+    if (this.tagName == 'INPUT') {
+      value = fold_text(value.normalize('NFC').trim());
+    }
+    $(this).toggleClass('filtering', value != '');
+    if (value != '') {
+      column_filters[$(this).attr('data-filter')] = value;
+    }
+  });
+
+  var rows = $("#main_tbody tr");
+  var shown = 0;
+  rows.each(function() {
+    var nodes = searchable_text_nodes(this);
+    var texts = nodes.map(function(node) { return fold_text(node.data); });
+    var matches = row_matches_filters(this, column_filters)
+        && words.every(function(word) {
+          return texts.some(function(text) { return text.indexOf(word) >= 0; });
+        });
+    this.classList.toggle('filtered-out', !matches);
+    if (matches) {
+      ++shown;
+      this.classList.remove('d0', 'd1');
+      this.classList.add('d' + (shown & 1));
+      if (words.length > 0) {
+        nodes.forEach(function(node) { highlight_words(node, words); });
+      }
+    }
+  });
+
+  var active = is_searching_or_filtering();
+  $("#racer-search-text").toggleClass('filtering', words.length > 0);
+  $("#clear-filters").toggleClass('inactive', !active);
+  $("#racer-count").text(active ? shown + ' of ' + rows.length + ' racers'
+                         : rows.length + (rows.length == 1 ? ' racer' : ' racers'));
+  $("#no-matching-racers").toggleClass('hidden', !active || shown > 0);
+}
+
+function is_searching_or_filtering() {
+  return $("#racer-search-text, .column-filter").filter(function() {
+    return ($(this).val() || '').trim() != '';
+  }).length > 0;
+}
+
+function on_search_or_filter_change() {
+  var saved = {search: $("#racer-search-text").val(), columns: {}};
+  $(".column-filter").each(function() {
+    saved.columns[$(this).attr('data-filter')] = $(this).val();
+  });
+  try {
+    sessionStorage.setItem('checkin-filter', JSON.stringify(saved));
+  } catch (e) {}
+  apply_search_and_filters();
+}
+
+function restore_search_and_filters() {
+  update_partition_filter();
+  var saved = null;
+  try {
+    saved = JSON.parse(sessionStorage.getItem('checkin-filter'));
+  } catch (e) {}
+  saved = saved || {};
+  var columns = saved.columns || {};
+  $("#racer-search-text").val(saved.search || '');
+  $(".column-filter").each(function() {
+    $(this).val(columns[$(this).attr('data-filter')] || '');
+    if ($(this).val() === null) {  // e.g., a den that's gone
+      $(this).val('');
+    }
+  });
+}
+
+function clear_search_and_filters() {
+  $("#racer-search-text, .column-filter").val('');
+  on_search_or_filter_change();
+}
+
+// The partition filter offers the partitions that have racers in the table
+function update_partition_filter() {
+  var select = $(".column-filter[data-filter='partition']");
+  var value = select.val();
+  var partitions = {};
+  $("#main_tbody [data-partitionid]").each(function() {
+    partitions[$(this).attr('data-partitionid')] =
+      {name: $(this).text(), sortorder: Number($(this).attr('data-div-sortorder'))};
+  });
+  select.find("option[value!='']").remove();
+  Object.keys(partitions).sort(function(a, b) {
+    return partitions[a].sortorder - partitions[b].sortorder;
+  }).forEach(function(id) {
+    $("<option/>").attr('value', id).text(partitions[id].name).appendTo(select);
+  });
+  select.val(value);
+  if (select.val() === null) {
+    select.val('');
+  }
+}
+
+// Checking a racer in, or taking a photo, can mean the row no longer matches
+// the filters.  Give it a moment before it goes, so it's clear what happened.
+var g_refilter_timeout = 0;
+$(document).on('ajaxSuccess', function() {
+  if (is_searching_or_filtering()) {
+    clearTimeout(g_refilter_timeout);
+    g_refilter_timeout = setTimeout(apply_search_and_filters, 1000);
+  }
+});
+
+function on_search_input() {
+  var raw_search = $("#racer-search-text").val();
+  // A barcode scanner types its text here, possibly after what's being searched
+  // for.  Barcodes start with PWD (case-sensitive) and end with a period.
+  var barcode = raw_search.match(/PWD[^.]*\.?$/);
+  if (barcode) {
+    if (maybe_barcode(barcode[0])) {
+      $("#racer-search-text").val(raw_search.substring(0, barcode.index));
+      on_search_or_filter_change();
+    }
+    // Otherwise there's more of the barcode to come
+    return;
+  }
+  on_search_or_filter_change();
+}
+
+// Typing anywhere on the page goes to the search box.  This is especially
+// important with barcode scanners, as a lack of focus would ignore the scanned
+// text.
+function global_keypress(event) {
+  if (g_modal_dialogs.length > 0 || event.ctrlKey || event.altKey || event.metaKey ||
+      event.which <= 32 ||  // Enter and space work the control that has focus
+      $(document.activeElement).is("input[type='text'], select")) {
+    return;
+  }
+  // The key itself arrives in the search box, once that has focus.
+  $("#racer-search-text").trigger("focus");
+}
+
+$(function() {
+  $("#racer-search-text").on('input', on_search_input)
+    .on('keydown', function(event) {
+      if (event.key == 'Escape') {
+        $(this).val('');
+        on_search_or_filter_change();
+      }
+    });
+  $(".column-filter").on('input', on_search_or_filter_change);
+  $(document).on('keypress', global_keypress);
+});
+
+// Clicking a racer's row, or pressing Enter on it, opens the form to change the
+// racer, except on the photos and switches.
+$(function() {
+  $("#main_tbody").on('click', 'tr', function(event) {
+    if ($(event.target).closest('a, input, label, .flipswitch').length > 0 ||
+        String(window.getSelection()) != '') {  // dragged to select some text
+      return;
+    }
+    show_edit_racer_form($(this).attr('data-racerid'));
+  }).on('keydown', 'tr', function(event) {
+    if (event.key == 'Enter' && event.target === this) {
+      event.preventDefault();
+      show_edit_racer_form($(this).attr('data-racerid'));
+    }
+  });
 });
 
 // g_action_on_barcode is set in checkin.php with a value persisted in the PHP
@@ -546,22 +811,16 @@ $(function() {
   $("#mobile-checkin-form").on('submit', on_mobile_checkin_submit);
 });
 
-function remove_search_highlighting() {
-  $("span.found-racer").each(function() {
-    var p = $(this).parent();
-    $(this).contents().unwrap();
-    p.get()[0].normalize();
-  });
-}
-
 // Called when a new row gets added by "New Racer", or for any barcode action.
 function scroll_and_flash_row(row) {
+  if (row.hasClass('filtered-out')) {
+    clear_search_and_filters();
+  }
   scroll_to_row(row);
 
   row.addClass('highlight');
   setTimeout(function() {
     row.removeClass('highlight');
-    $("#find-racer-text").val("");
   }, 250);
   setTimeout(function() {
     row.addClass('highlight');
@@ -630,36 +889,6 @@ function apply_barcode_action(racerid) {
   }
 }
 
-// Returns the number of found instances.  If > 0, scrolls to the first one.
-function search_for_racers(search_string) {
-  // domain is a jquery for all the td's that we're interested in searching
-  // (firstname, lastname, car number)
-  var domain = $("#main-checkin-table tbody tr")
-      .find("td.sort-firstname, td.sort-lastname, td.sort-car-number");
-  var find_count = domain.filter(function() {
-    // this = <td> element for firstname, lastname, or car number
-    return $(this).text().toLowerCase().indexOf(search_string) != -1;
-  }).length;
-
-  if (find_count != 0) {
-    domain.contents().each(function() {
-      if (this.nodeType === 3) {  // Node.TEXT_NODE Text node
-        // $.text() ignores any <span> elements within and just presents the
-        // text alone.
-        var where = $(this).text().toLowerCase().indexOf(search_string);
-        if (where != -1) {
-          var match = this.splitText(where);
-          match.splitText(search_string.length);
-          $(match).wrap('<span class="found-racer"></span>');
-        }
-      }
-    });
-    scroll_to_nth_found_racer(1);
-  }
-
-  return find_count;
-}
-
 function scroll_to_row(row) {  // row is a jquery for one tr element
   console.log('scroll_to_row', row);
   var div = $("#main-checkin-table-div");
@@ -676,10 +905,6 @@ function scroll_to_row(row) {  // row is a jquery for one tr element
   $("#main-checkin-table-div").animate({scrollTop: delta - goal + padding});
 }
 
-function scroll_to_nth_found_racer(n) {
-  scroll_to_row($("span.found-racer").eq(n - 1).closest('tr'));
-}
-
 $(function() {
   $("thead a[data-order]").on('click', handle_sorting_event);
 });
@@ -689,13 +914,10 @@ $(function() {
 // than the server (which sends rowno).
 function make_table_row(racer, xbs) {
   var tr = $('<tr/>').attr('data-racerid', racer.racerid)
+      .attr('tabindex', 0)
       .addClass('d' + (racer.rowno & 1))
       .toggleClass('den_scheduled', racer.denscheduled)
       .toggleClass('exclude', racer.exclude);
-  tr.append($('<td>')
-            .append('<input type="button" class="btn btn-secondary btn-sm" value="Change"' +
-                    ' onclick="show_edit_racer_form(' + racer.racerid + ')"/>'));
-
   tr.append($('<td>')
             .attr('id', 'div-' + racer.racerid)
             .attr('data-partitionid', racer.partitionid)
@@ -717,7 +939,6 @@ function make_table_row(racer, xbs) {
 
   tr.append($('<td class="sort-lastname"/>')
             .attr('id', 'lastname-' + racer.racerid)
-            .attr('data-exclude', racer.exclude ? 1 : 0)
             .text(racer.lastname));
   tr.append($('<td class="sort-firstname"/>')
             .attr('id', 'firstname-' + racer.racerid)

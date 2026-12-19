@@ -51,6 +51,22 @@ if (!$order)
 function column_header($text, $o) {
   return "<a data-order='".$o."' href='#'>".$text."</a>";
 }
+
+// Under each header is a filter for its column: a text box, or a list of
+// choices (value => text).  js/checkin.js shows only the rows that match them
+// all, and the search box.
+function column_filter($name, $label, $choices = false) {
+  $attrs = " class='column-filter not-mobile' data-filter='".$name."'"
+      ." aria-label='Filter by ".$label."'";
+  if ($choices === false) {
+    return "<input type='text' placeholder='Filter' autocomplete='off'".$attrs."/>";
+  }
+  $html = "<select".$attrs."><option value=''>All</option>";
+  foreach ($choices as $value => $text) {
+    $html .= "<option value='".$value."'>".$text."</option>";
+  }
+  return $html."</select>";
+}
 ?><!DOCTYPE html>
 <html>
 <head>
@@ -121,7 +137,6 @@ $(window).on('resize', set_checkin_table_height);
 <script type="text/javascript" src="js/camera-source.js"></script>
 <script type="text/javascript" src="js/photo-frame.js"></script>
 <script type="text/javascript" src="js/photo-capture-modal.js"></script>
-<script type="text/javascript" src="js/find-racer.js"></script>
 <script type="text/javascript" src="js/checkin.js"></script>
 </head>
 <body>
@@ -136,6 +151,14 @@ make_banner('Racer Check-In');
   </button>
   <input id="mobile-button" type="button" class="btn btn-secondary" value="Mobile"
       title="Check in from a phone" onclick="handle_qrcode_button_click()"/>
+  <div id="racer-search" role="search">
+    <input id="racer-search-text" type="text" class="not-mobile" autocomplete="off"
+        placeholder="Search racers" aria-label="Search racers"/>
+    <span id="racer-count" role="status"></span>
+    <input id="clear-filters" type="button" class="btn btn-secondary" value="Clear"
+        title="Clear the search and all the column filters"
+        onclick="clear_search_and_filters()"/>
+  </div>
   <span class="toolbar-spacer"></span>
   <input class="bulk_button btn btn-secondary"
         type="button" value="Bulk"
@@ -150,18 +173,29 @@ make_banner('Racer Check-In');
 <table id="main-checkin-table" class="main_table table">
 <thead>
   <tr>
-    <th/>
     <th><?php
-      echo column_header(htmlspecialchars(partition_label(), ENT_QUOTES, 'UTF-8'), 'partition');
+      $partition_label = htmlspecialchars(partition_label(), ENT_QUOTES, 'UTF-8');
+      echo column_header($partition_label, 'partition');
+      // js/checkin.js adds the choices
+      echo column_filter('partition', $partition_label, []);
     ?></th>
-    <th><?php echo column_header('Car Number', 'car'); ?></th>
-    <th>Photo</th>
-    <th><?php echo column_header('Last Name', 'name'); ?></th>
-    <th><?php echo column_header('First Name', 'first'); ?></th>
-    <th><?php echo column_header('Car Name', 'carname'); ?></th>
-    <th><?php echo column_header('Passed?', 'passed'); ?></th>
+    <th><?php echo column_header('Car Number', 'car').column_filter('car', 'car number'); ?></th>
+    <th><span>Photo</span><?php
+      echo column_filter('photo', 'photo', ['no-head' => 'No racer photo',
+                                            'no-car' => 'No car photo',
+                                            'both' => 'Has both']);
+    ?></th>
+    <th><?php echo column_header('Last Name', 'name').column_filter('lastname', 'last name'); ?></th>
+    <th><?php echo column_header('First Name', 'first').column_filter('firstname', 'first name'); ?></th>
+    <th><?php echo column_header('Car Name', 'carname').column_filter('carname', 'car name'); ?></th>
+    <th><?php
+      echo column_header('Passed?', 'passed')
+          .column_filter('passed', 'passed', ['yes' => 'Yes', 'no' => 'No']);
+    ?></th>
     <?php if ($xbs) {
-        echo '<th>'.$xbs_award_name.'</th>';
+        $xbs_label = htmlspecialchars($xbs_award_name, ENT_QUOTES, 'UTF-8');
+        echo '<th><span>'.$xbs_label.'</span>'
+            .column_filter('xbs', $xbs_label, ['yes' => 'Yes', 'no' => 'No']).'</th>';
     } ?>
   </tr>
 </thead>
@@ -170,6 +204,7 @@ make_banner('Racer Check-In');
 
 </tbody>
 </table>
+<p id="no-matching-racers" class="hidden">No racers match the search and filters.</p>
 </div>
 
 <?php
@@ -263,42 +298,31 @@ mobile_select_refresh($("#bulk_who"));
 
 <div id='edit_racer_modal' class="modal_dialog hidden block_buttons">
   <form id="editracerform">
-    <div id="left-edit">
-      <label for="edit_firstname">First name:</label>
-      <input id="edit_firstname" type="text" name="edit_firstname" value=""/>
-      <label for="edit_lastname">Last name:</label>
-      <input id="edit_lastname" type="text" name="edit_lastname" value=""/>
+    <label for="edit_firstname">First name:</label>
+    <input id="edit_firstname" type="text" name="edit_firstname" value=""/>
 
-      <label for="edit_carno">Car number:</label>
-      <input id="edit_carno" type="text" name="edit_carno" value=""/>
+    <label for="edit_lastname">Last name:</label>
+    <input id="edit_lastname" type="text" name="edit_lastname" value=""/>
 
-      <label for="edit_carname">Car name:</label>
-      <input id="edit_carname" type="text" name="edit_carname" value=""/>
-    </div>
+    <label for="edit_carno">Car number:</label>
+    <input id="edit_carno" type="text" name="edit_carno" value=""/>
 
-    <div id="right-edit">
-      <label for="edit_partition">
-        <?php echo htmlspecialchars(partition_label().':', ENT_QUOTES, 'UTF-8'); ?>
-      </label>
-      <!-- Populated by javascript -->
-      <select id="edit_partition" data-wrapper-class="partition_mselect"></select>
+    <label for="edit_carname">Car name:</label>
+    <input id="edit_carname" type="text" name="edit_carname" value=""/>
 
-      <label for="eligible">Trophy eligibility:</label>
-      <input type="checkbox" class="flipswitch" name="eligible" id="eligible"
-            data-wrapper-class="trophy-eligible-flipswitch"
-            data-off-text="Excluded"
-            data-on-text="Eligible"/>
-      <br/>
+    <label for="edit_partition">
+      <?php echo htmlspecialchars(partition_label().':', ENT_QUOTES, 'UTF-8'); ?>
+    </label>
+    <!-- Populated by javascript -->
+    <select id="edit_partition" data-wrapper-class="partition_mselect"></select>
 
-      <input type="submit"/>
+    <div class="edit-racer-buttons">
+      <input type="submit" value="Apply"/>
       <input type="button" value="Cancel"
         onclick='close_modal("#edit_racer_modal");'/>
-
-      <div id="delete_racer_extension">
-        <input type="button" value="Delete Racer"
-           class="delete_button"
-           onclick="handle_delete_racer();"/>
-      </div>
+      <input type="button" value="Delete Racer" id="delete_racer_button"
+         class="delete_button"
+         onclick="handle_delete_racer();"/>
     </div>
 
   <input id="edit_racer" type="hidden" name="racer" value=""/>
@@ -465,19 +489,6 @@ mobile_select_refresh($("#bulk_who"));
 </div>
 
 <?php require_once('inc/ajax-pending.inc'); ?>
-
-<div id="find-racer" class="hidden">
-  <div id="find-racer-form">
-    Find Racer:
-    <input type="text" id="find-racer-text" name="narrowing-text" class="not-mobile"/>
-    <span id="find-racer-message"
-        ><span id="find-racer-index" data-index="1">1</span>
-        of
-        <span id="find-racer-count">0</span>
-    </span>
-    <img onclick="cancel_find_racer()" src="img/cancel-20.png"/>
-  </div>
-</div>
 
 </body>
 </html>

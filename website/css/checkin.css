@@ -5,8 +5,41 @@ html, body { /* Don't scroll the page, just the table. */
 }
 
 /* ---------------- Toolbar ----------------
-   A .page-toolbar (components.css): Barcode and Mobile on the left; Bulk
-   and New Racer on the right. */
+   A .page-toolbar (components.css): Barcode, Mobile and the search on the
+   left; Bulk and New Racer on the right. */
+
+#racer-search {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+#racer-search-text {
+  box-sizing: border-box;
+  width: 260px;
+  min-height: var(--tap-target);
+  padding: var(--space-2) var(--space-3);
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  color: var(--color-text);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+/* Clear keeps its place when there's nothing to clear */
+#clear-filters.inactive {
+  visibility: hidden;
+}
+#racer-count {
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+/* A search or filter that's hiding rows stands out */
+#racer-search-text.filtering,
+#main-checkin-table .column-filter.filtering {
+  border-color: var(--color-brand);
+  background-color: #E8EFF8;
+}
 
 #barcode-button {
   padding: var(--space-1) var(--space-3);
@@ -39,6 +72,35 @@ html, body { /* Don't scroll the page, just the table. */
   /* Some mobile controls use small non-zero z-index */
   z-index: 4;
   white-space: nowrap;
+  vertical-align: top;
+  text-align: left;
+}
+
+/* The filter under each column's header */
+#main-checkin-table .column-filter {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 5em;
+  height: 32px;
+  margin: var(--space-1) 0 var(--space-1) 0;
+  padding: 0 var(--space-2);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-normal);
+  color: var(--color-text);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+#main-checkin-table tr.filtered-out {
+  display: none;
+}
+#no-matching-racers {
+  margin: var(--space-6) var(--space-4);
+  text-align: center;
+  color: var(--color-text-muted);
 }
 
 #main-checkin-table td {
@@ -49,7 +111,6 @@ html, body { /* Don't scroll the page, just the table. */
 #main-checkin-table td:first-child,
 #main-checkin-table th:first-child {
   padding-left: var(--space-4);
-  width: 1%;
 }
 #main-checkin-table td.sort-car-number {
   font-weight: var(--weight-semibold);
@@ -85,8 +146,16 @@ html, body { /* Don't scroll the page, just the table. */
   background-color: var(--color-row-alt);
 }
 
+/* Clicking a row opens the racer to change */
+#main-checkin-table tbody tr {
+  cursor: pointer;
+}
 #main-checkin-table tbody tr:hover td {
   background-color: #EEF3FA;
+}
+#main-checkin-table tbody tr:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: -3px;
 }
 
 /* The row flashes when a barcode scan or search finds it */
@@ -121,49 +190,24 @@ tr.exclude td.checkin-status {
 /* ---------------- Edit racer modal ---------------- */
 
 #edit_racer_modal {
-  width: 600px;
-  top: 0px;
+  width: 340px;
+  top: 20px;
 }
 
 #rank_missing img {
   float: left;
 }
 
-#edit_racer_modal #left-edit {
-  display: inline-block;
-  vertical-align: top;
-  width: 290px;
+/* Apply, Cancel and Delete Racer, evenly spaced */
+#edit_racer_modal .edit-racer-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-5);
 }
-#edit_racer_modal #right-edit {
-  display: inline-block;
-  vertical-align: top;
-  width: 290px;
-  margin-left: 15px;
-}
-
-#edit_racer_modal .partition_mselect {
-  margin-top: 11px;
-  margin-bottom: 12px;
-}
-
-#edit_racer_modal .flipswitch {
-  font-size: var(--text-xl);
-  margin-left: 37px;
-  margin-bottom: 30px;
-}
-#edit_racer_modal .block_buttons input,
-#edit_racer_modal .block_buttons select,
-#edit_racer_modal .block_buttons optgroup,
-#edit_racer_modal .block_buttons option,
-#edit_racer_modal .block_buttons label,
-#edit_racer_modal input[type="button"],
-#edit_racer_modal .block_buttons input[type="submit"],
-#edit_racer_modal .block_buttons a.button_link {
-  margin-bottom: 2px;
-  line-height: 1.0;
-}
-#delete_racer_extension {
-  padding-top: 30px;
+#edit_racer_modal .edit-racer-buttons input {
+  width: 100%;
+  margin: 0;
 }
 
 /* ---------------- Photo modal ---------------- */
@@ -253,51 +297,6 @@ tr.exclude td.checkin-status {
 
 #mcheckin-link {
   margin-top: 50px;
-}
-
-/* ---------------- Find racer ----------------
-   The search bar that appears at the bottom right when typing. */
-
-#find-racer {
-  position: fixed;
-  bottom: 0px;
-  width: 27em;
-  height: 40px;
-  right: 1em;
-  font-size: var(--text-lg);
-  color: white;
-  background-color: var(--color-brand);
-  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-  box-shadow: var(--shadow-card);
-  padding: 5px;
-}
-
-#find-racer-form {
-  margin-left: 1em;
-  margin-right: 1em;
-  margin-top: 3px;
-  outline-color: transparent;
-  outline-style: none;
-}
-
-#find-racer img {
-  float: right;
-  margin-top: 8px;
-}
-
-#find-racer-text {
-  background-color: #ffffff;
-  font-size: var(--text-lg);
-  font-family: var(--font-sans);
-}
-
-.notfound #find-racer-text {
-  background-color: var(--color-danger-bg);
-}
-
-#find-racer-message {
-  width: 10em;
-  visibility: hidden;  /* but still takes up space */
 }
 
 /* Matching text while searching */
