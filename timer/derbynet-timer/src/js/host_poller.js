@@ -44,7 +44,16 @@ class HostPoller {
   }
 
   async heartbeat() {
-    if (!this.message_in_flight && Date.now() >= this.next_message_time) {
+    if (this.message_in_flight) {
+      return;  // Its reply, or failure, schedules the next heartbeat
+    }
+    // A wake-up can come a little before next_message_time, or long before it if
+    // the clock was set back.  Nothing else would schedule another, so do it here:
+    // otherwise heartbeats stop, and no more heats arrive from the server.
+    var early = this.next_message_time - Date.now();
+    if (early > 0 && early <= HEARTBEAT_PACE) {
+      g_clock_worker.postMessage(['HEARTBEAT', early, 'HEARTBEAT']);
+    } else {
       if (!this.identified) {
         this.sendMessage({action: 'timer-message',
                           message: 'HEARTBEAT',
