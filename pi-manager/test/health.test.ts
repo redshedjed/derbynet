@@ -91,7 +91,7 @@ test('roles', () => {
   assert.deepEqual(keys(pi('a', { roles: ['timer'], derbynet: { ...derbynet, appliedRoles: 'timer', serialPorts: '' } })), ['no-timer/critical']);
   assert.deepEqual(keys(pi('a', { roles: ['kiosk'], derbynet: { ...derbynet, appliedRoles: 'kiosk', kioskRunning: false } })), ['kiosk/critical']);
   assert.deepEqual(keys(pi('a', { roles: ['kiosk'] , derbynet: { ...derbynet, appliedRoles: 'server' } })), ['pending/warning']);
-  assert.deepEqual(keys(pi('a', { derbynet: null })), ['old/warning']);
+  assert.deepEqual(keys(pi('a', { derbynet: null })), [], 'an older version is no problem');
 });
 
 test('the Pis as a group', () => {

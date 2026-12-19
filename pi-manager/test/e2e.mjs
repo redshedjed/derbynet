@@ -65,7 +65,12 @@ try {
   check(server.snapshot.roles.join() === 'server,timer' && server.snapshot.units.length >= 6, 'roles and services: ' + server.snapshot.units.map(u => u.unit).join(' '));
   check(server.problems.length === 0, 'a healthy Pi has no problems');
   check((await pi('derby-kiosk2')).ownLogin, 'one Pi has its own login');
-  check((await pi('derby-old')).problems.map(p => p.title).join() === 'Needs a DerbyNet update', 'an older Pi is still watched');
+  const old = await pi('derby-old');
+  check(old.snapshot.roles.length > 0 && old.snapshot.derbynet === null && old.problems.length === 0, 'an older Pi is still watched, without a warning');
+  await page.locator('.card', { hasText: 'derby-old' }).click();
+  await until('... and its details say they are limited', () => page.getByText('Limited detail').isVisible());
+  await shot('4b-limited');
+  await page.getByRole('button', { name: 'Close details' }).click();
   check(!/raspberry|bobs-own|hunter2/.test(JSON.stringify(await state())), 'no password reaches the window');
   check(!/"raspberry"|bobs-own/.test(readFileSync(path.join(data, 'pi-manager.json'), 'utf8')), 'no readable password in the settings file');
   await shot('4-dashboard');

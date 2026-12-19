@@ -140,10 +140,7 @@ export function piProblems(p: PiStatus, limits: Limits, active: ReadonlySet<stri
   }
 
   const d = s.derbynet;
-  if (!d) {
-    add('old', 'warning', 'Needs a DerbyNet update', 'Its version can\'t report everything, such as a standby\'s copying, so some problems won\'t show here.');
-    return out;
-  }
+  if (!d) return out;   // an older DerbyNet, which reports less; the window says so
   const has = (r: string) => s.roles.includes(r);
   if (d.unknownRoles) add('unknown-roles', 'warning', 'Unknown role', 'ROLES includes "' + d.unknownRoles + '", which isn\'t a role.');
   if (d.conflict) add('conflict', 'warning', 'Roles conflict', d.conflict);

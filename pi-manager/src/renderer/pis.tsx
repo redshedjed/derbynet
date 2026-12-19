@@ -107,6 +107,7 @@ export function Details({ pi, now, close, edit, run, ask, update, terminal }: {
       {error && <p className="error">{error}</p>}
       {s && <>
         {pi.link !== 'online' && <p className="note">What follows is its last reading, from {clock(s.at)}.</p>}
+        {s.installed && !d && <p className="note">Limited detail: this Pi’s DerbyNet can’t report everything, such as kiosk browsers, USB timers and standby copies, so problems with those won’t show here.</p>}
         <h3>Roles and services</h3>
         {s.roles.length === 0 && <p className="note">None</p>}
         {s.roles.map(r => <div key={r} className="role-block">
