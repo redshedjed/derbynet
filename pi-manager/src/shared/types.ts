@@ -38,6 +38,7 @@ export interface Snapshot {
     syncPasswordSet: boolean;
     desktop: boolean;
     kioskRunning: boolean;
+    usingServers: string | null;   // URLs its kiosk and timer use now; null if it can't say
     dataAsOf: number | null;
     syncedFrom: string;
     syncFailed: boolean;
@@ -72,6 +73,8 @@ export interface PiView {
   username: string;
   link: Link;
   linkDetail: string;
+  /** It was restarted or shut down from here, so being offline is expected. */
+  planned: 'restart' | 'shutdown' | null;
   lastSeen: number | null;
   maxTempC: number | null;    // highest since the app started
   snapshot: Snapshot | null;
@@ -113,7 +116,35 @@ export interface Found { host: string; name: string; source: 'announced' | 'ssh'
 
 export type Result = { ok: true } | { ok: false; error: string };
 
+export type Started = { ok: true; id: string } | { ok: false; error: string };
+
+export type Action =
+  | { kind: 'doctor' | 'restart-browser' | 'apply' | 'reboot' | 'shutdown' }
+  | { kind: 'logs' | 'restart-unit'; unit: string }
+  | { kind: 'roles'; roles: string[]; syncPassword: string; reboot: boolean }       // '' keeps the password
+  | { kind: 'promote'; shutDown: string | null; takeTimer: boolean; force: boolean };  // shutDown: the old server's id
+
+export interface JobView {
+  id: string;
+  title: string;
+  status: 'running' | 'done' | 'failed';
+  output: string;
+  startedAt: number;
+  canStop: boolean;
+}
+
 export interface Api {
+  start(piId: string, action: Action): Promise<Started>;
+  startUpdate(piIds: string[], branch: string, reboot: boolean): Promise<Started>;
+  stopJob(id: string): Promise<void>;
+  dismissJob(id: string): Promise<void>;
+  onJobs(cb: (jobs: JobView[]) => void): void;
+  openTerminal(piId: string, cols: number, rows: number): Promise<Started>;
+  terminalInput(id: string, data: string): void;
+  terminalResize(id: string, cols: number, rows: number): void;
+  closeTerminal(id: string): void;
+  /** data: null when it has closed. Returns a function to stop listening. */
+  onTerminal(cb: (id: string, data: string | null) => void): () => void;
   getState(): Promise<AppState>;
   onState(cb: (s: AppState) => void): void;
   test(form: PiForm, piId?: string): Promise<TestResult>;

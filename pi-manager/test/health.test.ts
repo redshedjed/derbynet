@@ -15,7 +15,7 @@ const limits = DEFAULT_SETTINGS.limits, NOW = 1_800_000_000_000;
 
 const derbynet = {
   now: NOW / 1000, unknownRoles: '', conflict: '', appliedRoles: 'server', pinnedServer: '', syncPasswordSet: true,
-  desktop: true, kioskRunning: true, dataAsOf: NOW / 1000 - 10, syncedFrom: '', syncFailed: false, videoError: '', serialPorts: 'usb-FTDI',
+  desktop: true, kioskRunning: true, usingServers: '', dataAsOf: NOW / 1000 - 10, syncedFrom: '', syncFailed: false, videoError: '', serialPorts: 'usb-FTDI',
 };
 const healthy: Snapshot = {
   at: NOW, hostname: 'a', model: 'Raspberry Pi 5', serial: '1', os: '', uptimeSec: 9999, tempC: 50, throttled: 0, load1: 0, cores: 4,
@@ -25,7 +25,7 @@ const healthy: Snapshot = {
 function pi(id: string, snap: Partial<Snapshot> = {}, rest: Partial<PiStatus> = {}): PiStatus {
   const roles = snap.roles ?? healthy.roles;
   return {
-    id, name: id, link: 'online', linkDetail: '', downSince: null, everAnswered: true, restarts: new Map(),
+    id, name: id, link: 'online', linkDetail: '', downSince: null, everAnswered: true, planned: null, restarts: new Map(),
     snapshot: { ...healthy, derbynet: { ...derbynet, appliedRoles: roles.join(' ') }, ...snap }, ...rest,
   };
 }
@@ -53,6 +53,16 @@ test('offline only after the limit, and then nothing from the old reading', () =
   const off = pi('a', { tempC: 99 }, { link: 'offline', downSince: NOW });
   assert.deepEqual(keys(off, [], NOW + 10_000), ['missed/warning']);
   assert.deepEqual(keys(off, [], NOW + 30_000), ['offline/critical']);
+});
+
+test('a planned restart or shutdown raises nothing, until it is overdue', () => {
+  const off = (kind: 'restart' | 'shutdown') => pi('a', {}, { link: 'offline', downSince: NOW, planned: { kind, until: NOW + 180_000 } });
+  assert.deepEqual(keys(off('restart'), [], NOW + 100_000), []);
+  assert.deepEqual(keys(off('restart'), [], NOW + 200_000), ['offline/critical']);
+  assert.deepEqual(keys(off('shutdown'), [], NOW + 900_000), []);
+  const other = pi('b', { roles: ['kiosk'] });
+  assert.deepEqual(groupProblems([other, off('restart')], limits, NOW + 100_000), []);
+  assert.equal(groupProblems([other, off('shutdown')], limits, NOW + 100_000)[0]!.key, 'group:no-server', 'a server that was shut down is still missed');
 });
 
 test('services', () => {

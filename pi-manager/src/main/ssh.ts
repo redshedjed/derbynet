@@ -39,6 +39,7 @@ function explain(e: Error & { code?: string }): string {
     case 'ETIMEDOUT': case 'EHOSTUNREACH': case 'ENETUNREACH': return 'No answer at that address.';
     case 'ECONNRESET': return 'The connection was cut off.';
   }
+  if (/before handshake/i.test(e.message)) return 'It answered, but not over SSH. It may still be starting up.';
   return /timed out/i.test(e.message) ? 'No answer at that address.' : e.message;
 }
 
@@ -124,6 +125,32 @@ export function run(client: Client, command: string, input = '', timeoutMs = 20_
         resolve({ code, stdout: Buffer.concat(out).toString(), stderr: Buffer.concat(errs).toString() });
       });
       stream.end(input);
+    });
+  });
+}
+
+export interface LiveOptions {
+  input?: string;
+  pty?: boolean;
+  /** send: types into it, for a command with a terminal */
+  onData(text: string, send: (s: string) => void): void;
+}
+
+/** Runs something that may take a while, passing on its output as it comes. Returns its exit code, or null if the connection was lost. */
+export function runLive(client: Client, command: string, o: LiveOptions): Promise<number | null> {
+  return new Promise((resolve, reject) => {
+    let code: number | null = null;
+    client.once('close', () => resolve(null));
+    client.exec(command, o.pty ? { pty: { term: 'dumb', cols: 120, rows: 40 } } : {}, (err, stream) => {
+      if (err) return reject(new SshError('unreachable', err.message));
+      const send = (s: string) => { stream.write(s); };
+      stream.setEncoding('utf8');
+      stream.stderr.setEncoding('utf8');
+      stream.on('data', (s: string) => o.onData(s, send));
+      stream.stderr.on('data', (s: string) => o.onData(s, send));
+      stream.on('exit', (c: number | null) => { code = c; });
+      stream.on('close', () => resolve(code));
+      if (!o.pty) stream.end(o.input ?? '');
     });
   });
 }

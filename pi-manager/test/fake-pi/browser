@@ -1,0 +1,2 @@
+#! /bin/bash
+exec -a "chromium --kiosk http://nowhere.invalid/derbynet" sleep infinity

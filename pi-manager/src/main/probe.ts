@@ -102,6 +102,7 @@ export function parseProbe(text: string, at: number): Snapshot {
       appliedRoles: str(j.appliedRoles), pinnedServer: str(j.pinnedServer),
       syncPasswordSet: j.syncPasswordSet === true, desktop: j.desktop === true,
       kioskRunning: j.kioskRunning === true,
+      usingServers: typeof j.usingServers === 'string' ? j.usingServers : null,
       dataAsOf: typeof j.dataAsOf === 'number' ? j.dataAsOf : null,
       syncedFrom: str(j.syncedFrom), syncFailed: j.syncFailed === true,
       videoError: str(j.videoError), serialPorts: str(j.serialPorts),

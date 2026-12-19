@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import type { Api, AppState } from '../shared/types.ts';
+import type { Action, Api, AppState, JobView, Started } from '../shared/types.ts';
+import { AskDialog, Menu, UpdateDialog, type Ask } from './actions.tsx';
 import { AlarmsDialog, PiDialog, SettingsDialog } from './dialogs.tsx';
+import { Dock, type TermTab } from './dock.tsx';
 import { Board, Icon } from './icons.tsx';
 import { Card, Details } from './pis.tsx';
 import { worst } from './text.ts';
@@ -29,10 +31,16 @@ function App() {
   const [state, setState] = useState<AppState | null>(null);
   const [now, setNow] = useState(Date.now());
   const [selected, setSelected] = useState<string | null>(null);
-  const [dialog, setDialog] = useState<'add' | 'edit' | 'settings' | 'alarms' | null>(null);
+  const [dialog, setDialog] = useState<'add' | 'edit' | 'settings' | 'alarms' | 'update' | Ask | null>(null);
+  const [updating, setUpdating] = useState<string | null>(null);   // the Pi to update; null for all
+  const [jobs, setJobs] = useState<JobView[]>([]);
+  const [terminals, setTerminals] = useState<TermTab[]>([]);
+  const [tab, setTab] = useState<string | null>(null);
+  const [oops, setOops] = useState('');
   useEffect(() => {
     // (It's sent at least every 2 seconds, so this keeps "seen ... ago" right too)
     api.onState(s => { setState(s); setNow(Date.now()); });
+    api.onJobs(setJobs);
     void api.getState().then(setState);
   }, []);
 
@@ -52,6 +60,17 @@ function App() {
   const critical = active.filter(a => a.severity === 'critical').length, warnings = active.length - critical;
   const banner = [...active.filter(a => a.piId === null), ...ringing.filter(a => a.piId !== null)];
   const close = () => setDialog(null);
+  /** Shows the job, or returns why there isn't one. */
+  const started = (r: Started): string | void => {
+    if (!r.ok) return r.error;
+    setTab(r.id);
+  };
+  const run = async (piId: string, action: Action) => setOops(started(await api.start(piId, action)) ?? '');
+  const openTerminal = (piId: string, name: string) => {
+    const t = { key: crypto.randomUUID(), piId, name };
+    setTerminals([...terminals, t]);
+    setTab(t.key);
+  };
 
   return <div className="app">
     <nav>
@@ -63,6 +82,7 @@ function App() {
       <button className="ghost" title={settings.sound ? 'Alarm sound is on' : 'Alarm sound is off'} aria-label={settings.sound ? 'Turn alarm sound off' : 'Turn alarm sound on'}
         onClick={() => void api.setSettings({ ...settings, sound: !settings.sound })}><Icon name={settings.sound ? 'sound' : 'mute'} /></button>
       <button className="ghost" title="Settings" aria-label="Settings" onClick={() => setDialog('settings')}><Icon name="settings" /></button>
+      {pis.length > 0 && <Menu label="Manage" items={[{ text: 'Update DerbyNet on the Pis…', run: () => { setUpdating(null); setDialog('update'); } }]} />}
       <button className="primary" onClick={() => setDialog('add')}><Icon name="plus" size={16} />Add a Pi</button>
     </nav>
     {banner.length > 0 && <div className={'banner ' + worst(banner)} role="alert">
@@ -72,16 +92,25 @@ function App() {
       </div>
       {ringing.length > 0 && <button onClick={() => void api.acknowledge(null)}>Acknowledge all</button>}
     </div>}
+    {oops && <div className="banner warning" role="alert"><div>{oops}</div><button onClick={() => setOops('')}>Close</button></div>}
     <main>
       {pis.length === 0
         ? <section className="empty"><Board size={150} /><h2>No Pis yet</h2>
           <p>{defaults.hasPassword ? 'Search the network for your Pis, or add one by its address.' : 'First save the login your Pis share. You can give any Pi its own later.'}</p>
           <button className="primary" onClick={() => setDialog(defaults.hasPassword ? 'add' : 'settings')}>{defaults.hasPassword ? 'Find a Pi' : 'Set the default login'}</button></section>
         : <div className="grid">{pis.map(p => <Card key={p.id} pi={p} now={now} open={() => setSelected(p.id)} />)}</div>}
-      {pi && <Details key={pi.id} pi={pi} now={now} close={() => setSelected(null)} edit={() => setDialog('edit')} />}
+      {pi && <Details key={pi.id} pi={pi} now={now} close={() => setSelected(null)} edit={() => setDialog('edit')}
+        run={a => void run(pi.id, a)} ask={setDialog} update={() => { setUpdating(pi.id); setDialog('update'); }} terminal={() => openTerminal(pi.id, pi.name)} />}
     </main>
+    <Dock terminals={terminals} jobs={jobs} active={tab} setActive={setTab} closeTerminal={key => {
+      setTerminals(terminals.filter(t => t.key !== key));
+      if (tab === key) setTab(null);
+    }} />
     {dialog === 'add' && <PiDialog state={state} pi={null} close={close} />}
     {dialog === 'edit' && pi && <PiDialog state={state} pi={pi} close={close} />}
+    {(dialog === 'roles' || dialog === 'promote' || dialog === 'reboot' || dialog === 'shutdown') && pi
+      && <AskDialog ask={dialog} pi={pi} state={state} close={close} started={started} />}
+    {dialog === 'update' && <UpdateDialog state={state} first={updating} close={close} started={started} />}
     {dialog === 'settings' && <SettingsDialog state={state} close={close} />}
     {dialog === 'alarms' && <AlarmsDialog state={state} close={close} />}
   </div>;

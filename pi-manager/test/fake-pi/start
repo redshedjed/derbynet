@@ -1,16 +1,48 @@
 #! /bin/bash
-# ROLES, MODEL, SERIAL, IPS ("eth0 10.0.0.1,wlan0 10.0.0.2"), TIMER=1, OLD=1
-echo "$MODEL" > /fake/model ; echo "$SERIAL" > /fake/serial
-echo "$IPS" | tr ',' '\n' | awk '{print "2: " $1 "    inet " $2 "/24 brd 10.0.0.255 scope global " $1}' > /fake/ip
-echo 0123456789abcdef0123456789abcdef01234567 > /var/www/html/derbynet/inc/generated-commit-hash.inc
-echo 4321 > /var/www/html/derbynet/inc/generated-version.inc
-printf 'ROLES="%s"\r\nSYNC_PASSWORD="hunter2"\r\n' "$ROLES" > /boot/firmware/derbynet.conf
+# ROLES, MODEL, SERIAL, IPS ("eth0 10.0.0.1,wlan0 10.0.0.2"; "auto" for its real
+# address), TIMER=1 (plugged in), OLD=1 (from before the app), NOPASS=1 (sudo
+# doesn't ask for a password).  Runs again at each "reboot".
+[ -f /fake/off ] && exec sleep infinity
+if [ ! -f /fake/booted ] ; then
+    touch /fake/booted
+    echo "$MODEL" > /fake/model ; echo "$SERIAL" > /fake/serial
+    echo "$IPS" | sed "s/auto/$(hostname -i)/" | tr ',' '\n' \
+        | awk '{print "2: " $1 "    inet " $2 "/24 brd 10.0.0.255 scope global " $1}' > /fake/ip
+    git -C /home/pi/derbynet rev-parse HEAD > /var/www/html/derbynet/inc/generated-commit-hash.inc
+    echo 4321 > /var/www/html/derbynet/inc/generated-version.inc
+    printf '# A comment, kept\r\nROLES="%s"\r\nSYNC_PASSWORD="hunter2"\r\nSERVER_ALIAS="derby-simulated"\r\n' "$ROLES" > /boot/firmware/derbynet.conf
+    [ "$NOPASS" = 1 ] && echo 'pi ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/pi
+    [ "$OLD" = 1 ] && sed -i 's/status --json/status --jsom/' /usr/local/bin/derbynet-pi
+    ssh-keygen -A
+fi
 [ "$TIMER" = 1 ] && mkdir -p /dev/serial/by-id && touch '/dev/serial/by-id/usb-FTDI_FT232R_USB_UART_A50285BI-if00-port0'
-[ "$OLD" = 1 ] && sed -i 's/status --json/status --jsom/' /usr/local/bin/derbynet-pi   # as before the app
-derbynet-pi apply
-case " $ROLES " in *" kiosk "*) (exec -a 'kiosk.sh http://derbynet.local/derbynet' sleep infinity) & ;; esac
-case " $ROLES " in *" standby "*) echo 10.0.0.10 > /var/lib/derbynet-pi/synced-from
-    (while [ ! -f /fake/nosync ] ; do date +%s > /var/lib/derbynet-pi/synced-export-time ; sleep 5 ; done) & ;; esac
-ssh-keygen -A
+rm -f /run/avahi-daemon/pid /run/dbus/pid
+mkdir -p /run/dbus && dbus-daemon --system --fork
 avahi-daemon --no-drop-root --no-chroot -D
+derbynet-pi apply
+perl /usr/local/bin/web &
+
+has() { grep -q "^ROLES=.*$1" /boot/firmware/derbynet.conf ; }
+if has standby ; then
+    (while [ ! -f /fake/nosync ] && has standby ; do date +%s > /var/lib/derbynet-pi/synced-export-time ; sleep 5 ; done) &
+fi
+# Stands in for the browser and the timer program: processes named for the
+# server they use, which change to another that's announced and answering
+(URL=http://nowhere.invalid/derbynet ; PIDS=""
+while true ; do
+    if [ -z "$PIDS" ] || ! curl -s -m 2 -o /dev/null "$URL/index.php" ; then
+        NEXT=$(derbynet-pi servers | grep -v -e answering -e announced | head -n 1)
+        if [ -z "$PIDS" ] || [ -n "$NEXT" ] ; then
+            URL=${NEXT:-$URL}
+            [ -n "$PIDS" ] && kill $PIDS
+            PIDS=""
+            has kiosk && { (exec -a "kiosk.sh $URL" sleep infinity) & PIDS="$PIDS $!" ; }
+            has timer && { (exec -a "derbynet-timer.js $URL" sleep infinity) & PIDS="$PIDS $!" ; }
+            [ -n "$PIDS" ] || PIDS=$BASHPID   # nothing to run
+            [ "$PIDS" = "$BASHPID" ] && break
+        fi
+    fi
+    sleep 2
+done) &
+has kiosk && su pi -c /usr/local/bin/browser &
 exec /usr/sbin/sshd -D -e

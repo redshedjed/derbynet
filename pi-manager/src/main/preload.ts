@@ -6,7 +6,16 @@ const ask = (name: string) => (...args: unknown[]) => ipcRenderer.invoke(name, .
 
 const api = {
   ...Object.fromEntries(['getState', 'test', 'addPi', 'editPi', 'removePi', 'trustIdentity',
-    'setDefaults', 'setSettings', 'discover', 'acknowledge'].map(n => [n, ask(n)])),
+    'setDefaults', 'setSettings', 'discover', 'acknowledge',
+    'start', 'startUpdate', 'stopJob', 'dismissJob', 'openTerminal'].map(n => [n, ask(n)])),
+  ...Object.fromEntries(['terminalInput', 'terminalResize', 'closeTerminal'].map(n =>
+    [n, (...args: unknown[]) => ipcRenderer.send(n, ...args)])),
+  onJobs(cb: (j: unknown) => void) { ipcRenderer.on('jobs', (_e, j) => cb(j)); },
+  onTerminal(cb: (id: string, data: string | null) => void) {
+    const listener = (_e: unknown, id: string, data: string | null) => cb(id, data);
+    ipcRenderer.on('terminal', listener);
+    return () => { ipcRenderer.off('terminal', listener); };
+  },
   onState(cb: (s: unknown) => void) { ipcRenderer.on('state', (_e, s) => cb(s)); },
 } as unknown as Api;
 

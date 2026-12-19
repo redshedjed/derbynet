@@ -3,8 +3,10 @@ import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import type { Alarm, Api, AppState, Result, Settings } from '../shared/types.ts';
 import { discover } from './discovery.ts';
+import { Jobs } from './jobs.ts';
 import { Monitor } from './monitor.ts';
 import { Store } from './store.ts';
+import { Terminals } from './terminals.ts';
 
 // For tests: a separate place for settings, and no window on the screen
 const testDir = process.env.PI_MANAGER_DATA;
@@ -74,7 +76,28 @@ function start(): void {
     notify(fresh, state.settings);
   });
 
-  const handlers: Omit<Api, 'onState'> = {
+  const toWindow = (channel: string, ...args: unknown[]) => {
+    if (window && !window.isDestroyed()) window.webContents.send(channel, ...args);
+  };
+  const jobs = new Jobs(monitor, list => toWindow('jobs', list));
+  const terminals = new Terminals(monitor, (id, data) => toWindow('terminal', id, data));
+  window.on('close', e => {
+    if (jobs.running() && !testDir && dialog.showMessageBoxSync(window!, {
+      type: 'warning', message: 'Something is still being done to a Pi.',
+      detail: 'Closing now could leave it half-finished.', buttons: ['Keep open', 'Close anyway'], defaultId: 0, cancelId: 0,
+    }) === 0) e.preventDefault();
+  });
+  ipcMain.on('terminalInput', (_e, id: string, data: string) => terminals.input(id, data));
+  ipcMain.on('terminalResize', (_e, id: string, cols: number, rows: number) => terminals.resize(id, cols, rows));
+  ipcMain.on('closeTerminal', (_e, id: string) => terminals.close(id));
+  app.on('before-quit', () => terminals.closeAll());
+
+  const handlers: Omit<Api, 'onState' | 'onJobs' | 'onTerminal' | 'terminalInput' | 'terminalResize' | 'closeTerminal'> = {
+    start: async (id, action) => jobs.start(id, action),
+    startUpdate: async (ids, branch, reboot) => jobs.startUpdate(ids, branch, reboot),
+    stopJob: async id => jobs.stop(id),
+    dismissJob: async id => jobs.dismiss(id),
+    openTerminal: (id, cols, rows) => terminals.start(id, cols, rows),
     getState: async () => monitor.state(),
     test: (form, id) => monitor.test(form, id),
     addPi: async (form, test) => monitor.addPi(form, test),

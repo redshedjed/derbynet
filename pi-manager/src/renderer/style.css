@@ -147,3 +147,43 @@ legend { padding: 0 4px; color: var(--dim); font-size: 13px; }
 .finder li button { width: 100%; justify-content: space-between; }
 .finder li span { color: var(--dim); font-size: 13px; }
 .finder .picked { border-color: var(--accent); }
+
+/* Menus and the things they ask */
+.menu { position: relative; }
+.menu > div { position: absolute; right: 0; top: calc(100% + 5px); z-index: 10; min-width: 225px; padding: 5px; background: var(--raised); border: 1px solid #47566a; border-radius: 9px; box-shadow: 0 10px 28px rgb(0 0 0 / .5); }
+.menu > div button { width: 100%; background: none; border-color: transparent; padding: 7px 10px; white-space: nowrap; }
+.menu > div button:hover:not(:disabled), .menu > div button:focus { background: #2c3849; outline: none; }
+.menu .risky { color: #ff8a8a; }
+.menu hr { border: 0; border-top: 1px solid var(--line); margin: 5px 0; }
+.toolbar { display: flex; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+.unit { display: flex; gap: 10px; align-items: baseline; }
+.unit > i { flex: 1; }
+button.link { background: none; border: 0; padding: 0; color: var(--accent); font-size: 13px; }
+button.link:hover:not(:disabled) { background: none; text-decoration: underline; }
+.choices { display: grid; gap: 9px; }
+
+/* Terminals and progress */
+.dock { flex: none; display: flex; flex-direction: column; min-height: 0; background: var(--panel); border-top: 1px solid var(--line); }
+.dock.open { height: 44%; }
+.dock.open.tall { height: 78%; }
+.tabs { display: flex; align-items: center; gap: 6px; padding: 6px 12px; flex: none; }
+.strip { display: flex; gap: 6px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: thin; }
+.tabs button { padding: 4px 9px; white-space: nowrap; }
+.tab { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 7px; flex: none; }
+.tab button, .tab button:hover:not(:disabled) { background: none; border-color: transparent; }
+.tab.active { background: #263040; border-color: #47566a; }
+.tab.done .icon:first-child { color: var(--ok); }
+.tab.failed .icon:first-child { color: var(--critical); }
+.tab.running button:first-child .icon { color: var(--accent); animation: spin 1.1s linear infinite; }
+.tab .ghost .icon.icon { color: inherit; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .tab .icon { animation: none !important; } }
+.job-status { --state: var(--accent); color: var(--state); font-weight: 600; padding: 0 6px; }
+.job-status.done { --state: var(--ok); }
+.job-status.failed { --state: var(--critical); }
+.dock-body { flex: 1; min-height: 0; display: none; background: #0a0d12; }
+.dock.open .dock-body { display: block; }
+.dock-body pre { height: 100%; overflow: auto; padding: 12px 16px; white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.5 "Cascadia Mono", Consolas, monospace; }
+.term { height: 100%; padding: 8px 0 4px 12px; }
+.term[hidden] { display: none; }
+.toolbar .menu > div { left: 0; right: auto; }

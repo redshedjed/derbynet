@@ -1,9 +1,10 @@
 // A Pi's card on the dashboard, and its details.
 
 import { useEffect, useState, type ReactNode } from 'react';
-import type { PiView } from '../shared/types.ts';
+import type { Action, PiView } from '../shared/types.ts';
+import { Menu, type Ask } from './actions.tsx';
 import { Board, Icon } from './icons.tsx';
-import { ago, clock, levelOf, LEVEL_TEXT, power, roleLevel, roleName, shortModel, unitState, uptime, worst, type Level } from './text.ts';
+import { ago, clock, levelOf, power, roleLevel, roleName, shortModel, statusText, unitState, uptime, worst, type Level } from './text.ts';
 
 function Stat({ label, value, level }: { label: string; value: string; level: Level }) {
   return <div className={'stat ' + level}><span>{label}</span><b>{value}</b></div>;
@@ -28,7 +29,7 @@ export function Card({ pi, now, open }: { pi: PiView; now: number; open(): void 
         <h3 title={pi.name}>{pi.name}</h3>
         <p>{s ? shortModel(s.model) : pi.host}</p>
       </div>
-      <span className={'pill ' + level}>{LEVEL_TEXT[level]}</span>
+      <span className={'pill ' + level}>{statusText(pi)}</span>
     </div>
     <dl className="net">
       <dt>LAN</dt><dd>{s?.lan.join(', ') || (s ? 'Not connected' : '–')}</dd>
@@ -46,7 +47,7 @@ export function Card({ pi, now, open }: { pi: PiView; now: number; open(): void 
     </div>
     <p className={'card-foot ' + (top?.severity ?? '')}>
       {top ? top.title + (pi.problems.length > 1 ? ', and ' + (pi.problems.length - 1) + ' more' : '')
-        : live ? 'No problems' : pi.linkDetail || 'Connecting…'}
+        : live ? 'No problems' : pi.planned ? statusText(pi) + ' from here' : pi.linkDetail || 'Connecting…'}
       {!live && pi.lastSeen !== null && ' · seen ' + ago(pi.lastSeen, now)}
     </p>
   </button>;
@@ -56,8 +57,11 @@ function Row({ name, children }: { name: string; children: ReactNode }) {
   return <><dt>{name}</dt><dd>{children}</dd></>;
 }
 
-export function Details({ pi, now, close, edit }: { pi: PiView; now: number; close(): void; edit(): void }) {
-  const s = pi.snapshot, d = s?.derbynet, level = levelOf(pi);
+export function Details({ pi, now, close, edit, run, ask, update, terminal }: {
+  pi: PiView; now: number; close(): void; edit(): void;
+  run(action: Action): void; ask(what: Ask): void; update(): void; terminal(): void;
+}) {
+  const s = pi.snapshot, d = s?.derbynet, level = levelOf(pi), live = pi.link === 'online';
   const [error, setError] = useState('');
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -74,8 +78,23 @@ export function Details({ pi, now, close, edit }: { pi: PiView; now: number; clo
       <Board size={52} /><div><h2>{pi.name}</h2><p>{s?.model || pi.host}</p></div>
       <button className="ghost" onClick={close} aria-label="Close details"><Icon name="close" /></button>
     </header>
+    <div className="toolbar">
+      <button onClick={terminal}><Icon name="terminal" size={16} />Terminal</button>
+      <Menu label="Actions" items={[
+        { text: 'Change roles…', off: !live || !s?.installed, run: () => ask('roles') },
+        ...(s?.roles.includes('standby') ? [{ text: 'Make this the server…', off: !live, run: () => ask('promote') }] : []),
+        ...(s?.roles.includes('kiosk') ? [{ text: 'Restart kiosk browser', off: !live, run: () => run({ kind: 'restart-browser' }) }] : []),
+        { text: 'Apply roles again', off: !live || !s?.installed, run: () => run({ kind: 'apply' }) },
+        { text: 'Check-up report', off: !live || !s?.installed, run: () => run({ kind: 'doctor' }) },
+        null,
+        { text: 'Update DerbyNet…', off: !live || !s?.installed, run: update },
+        null,
+        { text: 'Restart the Pi…', off: !live, run: () => ask('reboot') },
+        { text: 'Shut down…', off: !live, danger: true, run: () => ask('shutdown') },
+      ]} />
+    </div>
     <div className="details-body">
-      <p className="status-line"><span className={'pill ' + level}>{LEVEL_TEXT[level]}</span>
+      <p className="status-line"><span className={'pill ' + level}>{statusText(pi)}</span>
         {pi.lastSeen !== null ? 'Checked ' + ago(pi.lastSeen, now) : pi.linkDetail || 'No reading yet'}</p>
       {pi.problems.map(p => <div key={p.key} className={'problem ' + p.severity}>
         <b>{p.title}</b><p>{p.detail}</p>
@@ -93,7 +112,10 @@ export function Details({ pi, now, close, edit }: { pi: PiView; now: number; clo
         {s.roles.map(r => <div key={r} className="role-block">
           <RoleTag pi={pi} role={r} />
           <dl>
-            {s.units.filter(u => u.role === r).map(u => <Row key={u.unit} name={u.unit.replace(/\.service$/, '')}>{unitState(u)}</Row>)}
+            {s.units.filter(u => u.role === r).map(u => <Row key={u.unit} name={u.unit.replace(/\.service$/, '')}>
+              <span className="unit">{unitState(u)}<i />
+                <button className="link" disabled={!live} aria-label={'Log of ' + u.unit} onClick={() => run({ kind: 'logs', unit: u.unit })}>Log</button>
+                <button className="link" disabled={!live} aria-label={'Restart ' + u.unit} onClick={() => run({ kind: 'restart-unit', unit: u.unit })}>Restart</button></span></Row>)}
             {r === 'kiosk' && d && <Row name="Kiosk browser">{d.kioskRunning ? 'Running' : 'Not running'}</Row>}
             {r === 'timer' && d && <Row name="USB serial">{d.serialPorts || 'Nothing plugged in'}</Row>}
             {r === 'standby' && d && <Row name="Last copy">

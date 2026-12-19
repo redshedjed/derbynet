@@ -920,6 +920,12 @@ json_units() {
     done
 }
 
+# The servers that this Pi's kiosk browser and timer are using now
+using_servers() {
+    pgrep -af '[k]iosk\.sh http|[d]erbynet-timer\.js http' 2>/dev/null \
+        | grep -o -E 'https?://[^ ]+' | sort -u
+}
+
 # Status for programs, asked for every few seconds: so only what this Pi knows
 # about itself, with no searching of the network (cmd_status does that).
 # Passwords are never included.
@@ -941,6 +947,7 @@ cmd_status_json() {
     echo ",\"syncPasswordSet\":$(json_bool test -n "$SYNC_PASSWORD")"
     echo ",\"desktop\":$(json_bool has_desktop)"
     echo ",\"kioskRunning\":$(json_bool pgrep -f '[k]iosk\.sh http')"
+    echo ",\"usingServers\":$(json_str "$(echo $(using_servers))")"
     echo ",\"dataAsOf\":$(json_num "$(cat "$STATE/synced-export-time" 2>/dev/null)" null)"
     echo ",\"syncedFrom\":$(json_str "$(cat "$STATE/synced-from" 2>/dev/null)")"
     echo ",\"syncFailed\":$(json_bool test "$(svc_state derbynet-sync.service)" = failed)"

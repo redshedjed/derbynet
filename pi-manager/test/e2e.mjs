@@ -1,17 +1,10 @@
 // Drives the real app against simulated Pis in Docker.  Needs Docker, and a
 // build (npm run build).  Screenshots go to the directory given as an argument.
-import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync } from 'node:fs';
-import os from 'node:os';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { _electron as electron } from 'playwright-core';
-import electronPath from 'electron';
+import { check, fakePis, finish, launch, newDataDir, until } from './harness.mjs';
 
-const here = import.meta.dirname, repo = path.join(here, '..', '..');
-const shots = process.argv[2] ?? mkdtempSync(path.join(os.tmpdir(), 'pim-shots-'));
-const data = mkdtempSync(path.join(os.tmpdir(), 'pim-data-'));
-const docker = (...a) => execFileSync('docker', a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
-const IMAGE = 'pi-manager-fake-pi', NET = 'pi-manager-test';
+const data = newDataDir();
 const PIS = [
   { name: 'derby-server', port: 2201, env: { ROLES: 'server timer', TIMER: 1, MODEL: 'Raspberry Pi 5 Model B Rev 1.0', SERIAL: 'a1', IPS: 'eth0 10.0.0.10,wlan0 10.0.0.52' } },
   { name: 'derby-standby', port: 2202, env: { ROLES: 'standby', MODEL: 'Raspberry Pi 4 Model B Rev 1.5', SERIAL: 'a2', IPS: 'eth0 10.0.0.11' } },
@@ -19,45 +12,15 @@ const PIS = [
   { name: 'derby-kiosk2', port: 2204, env: { ROLES: 'kiosk video', MODEL: 'Raspberry Pi 5 Model B Rev 1.0', SERIAL: 'a4', IPS: 'wlan0 10.0.0.62' } },
   { name: 'derby-old', port: 2205, env: { ROLES: 'kiosk', OLD: 1, MODEL: 'Raspberry Pi 3 Model B Plus Rev 1.3', SERIAL: 'a5', IPS: 'wlan0 10.0.0.63' } },
 ];
-const container = p => 'pim-' + p.name;
-const inPi = (name, script) => docker('exec', 'pim-' + name, 'bash', '-c', script);
-const cleanUp = () => {
-  for (const p of PIS) try { docker('rm', '-f', container(p)); } catch {}
-  try { docker('network', 'rm', NET); } catch {}
-};
-
-let failures = 0;
-const check = (ok, what) => { console.log((ok ? '  ok: ' : '  FAILED: ') + what); if (!ok) ++failures; };
-async function until(what, test, ms = 30_000) {
-  const end = Date.now() + ms;
-  let last;
-  while (Date.now() < end) {
-    try { last = await test(); if (last) return check(true, what); } catch (e) { last = e.message; }
-    await new Promise(r => setTimeout(r, 200));
-  }
-  check(false, what + ' (' + last + ')');
-}
+const sim = fakePis('pim', '172.31.77.0/24', PIS);
+const { inPi } = sim;
 
 let app;
 try {
-  cleanUp();
-  docker('build', '-q', '-t', IMAGE, '-f', path.join(here, 'fake-pi', 'Dockerfile'), repo);
-  docker('network', 'create', '--subnet', '172.31.77.0/24', NET);
-  for (const p of PIS) {
-    docker('run', '-d', '--name', container(p), '--hostname', p.name, '--network', NET, '-p', `127.0.0.1:${p.port}:22`,
-      ...Object.entries(p.env).flatMap(([k, v]) => ['-e', k + '=' + v]), IMAGE);
-  }
-  app = await electron.launch({ executablePath: electronPath, args: [path.join(here, '..')], env: { ...process.env, PI_MANAGER_DATA: data } });
-  app.process().stderr.on('data', d => process.env.VERBOSE && process.stderr.write(d));
-  const page = await app.firstWindow();
-  page.setDefaultTimeout(15_000);
-  const errors = [];
-  page.on('pageerror', e => errors.push(e.message));
-  page.on('console', m => m.type() === 'error' && errors.push(m.text()));
-  const shot = name => page.screenshot({ path: path.join(shots, name + '.png') });
-  const state = () => page.evaluate(() => window.api.getState());
-  const pi = async name => (await state()).pis.find(p => p.name === name);
-  const alarms = async () => (await state()).alarms.filter(a => a.cleared === null).map(a => a.title);
+  sim.start();
+  let w = await launch(data);
+  app = w.app;
+  const { page, errors, shot, state, pi, alarms } = w;
 
   console.log('First run');
   await page.getByText('No Pis yet').waitFor();
@@ -123,11 +86,11 @@ try {
   await until('the heat alarm clears', async () => !(await alarms()).some(t => t.startsWith('Too hot')));
 
   console.log('Losing Pis');
-  docker('pause', container(PIS[0]));       // hung or unplugged: nothing answers, nothing closes
+  sim.docker('pause', 'derby-server');       // hung or unplugged: nothing answers, nothing closes
   await until('a Pi that goes silent raises Offline', async () => (await pi('derby-server')).problems.some(p => p.title === 'Offline'), 75_000);
   await until('... and No server', async () => (await alarms()).includes('No server'));
   await shot('6-offline');
-  docker('unpause', container(PIS[0]));
+  sim.docker('unpause', 'derby-server');
   await until('it comes back by itself', async () => (await pi('derby-server')).link === 'online');
   inPi('derby-standby', `sed -i 's/standby/server/' /boot/firmware/derbynet.conf && derbynet-pi apply`);
   await until('two servers are noticed', async () => (await alarms()).includes('Two servers'));
@@ -144,10 +107,10 @@ try {
 
   console.log('Restarting the app');
   await app.close();
-  app = await electron.launch({ executablePath: electronPath, args: [path.join(here, '..')], env: { ...process.env, PI_MANAGER_DATA: data } });
-  const again = await app.firstWindow();
+  w = await launch(data);
+  app = w.app;
   await until('the Pis and logins were saved', async () => {
-    const s = await again.evaluate(() => window.api.getState());
+    const s = await w.state();
     return s.pis.length === 5 && s.pis.every(p => p.link === 'online');
   });
   check(errors.length === 0, 'no errors in the window' + (errors.length ? ': ' + errors.join(' | ') : ''));
@@ -155,7 +118,6 @@ try {
   check(false, String(e.stack ?? e));
 } finally {
   await app?.close().catch(() => {});
-  if (!process.env.KEEP) cleanUp();
+  sim.cleanUp();
 }
-console.log(failures ? failures + ' FAILED' : 'All passed', '- screenshots in', shots);
-process.exit(failures ? 1 : 0);
+finish();

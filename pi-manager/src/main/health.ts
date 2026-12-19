@@ -9,6 +9,8 @@ export interface PiStatus {
   linkDetail: string;
   downSince: number | null;    // when it stopped answering, ms
   everAnswered: boolean;
+  /** Restarted or shut down from here; until: when a restart is overdue. */
+  planned: { kind: 'restart' | 'shutdown'; until: number } | null;
   snapshot: Snapshot | null;
   /** Restart counts seen in the last few minutes, oldest first, by unit. */
   restarts: Map<string, { at: number; count: number }[]>;
@@ -58,6 +60,9 @@ export function noteRestarts(p: PiStatus, snap: Snapshot): void {
   }
 }
 
+const expectedOffline = (p: PiStatus, now: number) =>
+  p.planned !== null && (p.planned.kind === 'shutdown' || now < p.planned.until);
+
 export function piProblems(p: PiStatus, limits: Limits, active: ReadonlySet<string>, now: number): Problem[] {
   const out: Problem[] = [];
   const add = (what: string, severity: Severity, title: string, detail: string) =>
@@ -72,6 +77,7 @@ export function piProblems(p: PiStatus, limits: Limits, active: ReadonlySet<stri
     return out;
   }
   if (p.link !== 'online') {
+    if (expectedOffline(p, now)) return out;
     const down = p.downSince === null ? 0 : (now - p.downSince) / 1000;
     if (down >= limits.offlineSec) {
       add('offline', 'critical', 'Offline', (p.everAnswered ? 'Not answering for ' + duration(down) + '.' : 'Hasn\'t answered yet.')
@@ -178,9 +184,10 @@ export function groupProblems(pis: PiStatus[], limits: Limits, now: number): Pro
 
   const online = pis.filter(p => p.link === 'online' && p.snapshot);
   const settled = (p: PiStatus) => p.link !== 'connecting'
+    && !(p.planned?.kind === 'restart' && expectedOffline(p, now))
     && (p.link !== 'offline' || (p.downSince !== null && now - p.downSince >= limits.offlineSec * 1000));
   if (online.length === 0) {
-    if (pis.length > 1 && pis.every(p => p.link === 'offline' && settled(p))) {
+    if (pis.length > 1 && pis.every(p => p.link === 'offline' && settled(p) && !expectedOffline(p, now))) {
       add('all-offline', 'critical', 'Can\'t reach any Pi', 'Check that this laptop is on the same network as the Pis, and that the router is on.');
     }
     return out;

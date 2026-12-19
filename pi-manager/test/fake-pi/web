@@ -1,0 +1,8 @@
+# Answers every request, as a DerbyNet server would
+use IO::Socket::INET;
+my $s = IO::Socket::INET->new(LocalPort => 80, Listen => 20, ReuseAddr => 1) or die $!;
+while (my $c = $s->accept) {
+    while (<$c>) { last if /^\r?$/ }
+    print $c "HTTP/1.0 200 OK\r\nContent-Length: 2\r\n\r\nok";
+    close $c;
+}

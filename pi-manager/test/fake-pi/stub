@@ -8,7 +8,10 @@ case "$(basename "$0") $*" in
     "systemctl is-active "*) s=$(f "units/$2" active) ; echo "$s" ; [ "$s" = active ] ;;
     "systemctl show -p NRestarts --value "*) f "restarts/$5" 0 ;;
     "systemctl list-unit-files "*) echo "php8.2-fpm.service enabled enabled" ;;
-    "systemctl "*) exit 0 ;;
+    "systemctl reboot") kill 1 ;;
+    "systemctl poweroff") touch /fake/off ; kill 1 ;;
+    "systemctl "*) echo "$*" >> /fake/calls ; exit 0 ;;
+    "journalctl -u "*) echo "log line for $2" ;;
     "ip -o -4 addr show") f ip "1: lo inet 127.0.0.1/8 scope host lo" ;;
     "ip "*) exec /usr/sbin/ip "$@" ;;
     "iw "*) printf 'Connected to aa:bb\n\tSSID: Derby Net\n\tsignal: %s dBm\n' "$(f dbm -55)" ;;

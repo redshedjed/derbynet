@@ -2,17 +2,19 @@
 
 import { randomUUID } from 'node:crypto';
 import type { Client } from 'ssh2';
-import type { Alarm, AppState, Link, PiForm, Result, Snapshot, TestResult } from '../shared/types.ts';
+import type { Alarm, AppState, Link, PiForm, PiView, Result, Snapshot, TestResult } from '../shared/types.ts';
 import { AlarmBook } from './alarms.ts';
 import { groupProblems, noteRestarts, piProblems, type PiStatus } from './health.ts';
 import { parseProbe, PROBE } from './probe.ts';
-import { canSudo, connect, run, SshError } from './ssh.ts';
+import { canSudo, connect, run, SshError, type Target } from './ssh.ts';
 import type { SavedPi, Store } from './store.ts';
 
 const POLL_MS = 5000;
 // After a refused login: often enough to notice it's been put right, not so
 // often that the Pi locks us out
 const LOGIN_RETRY_MS = 60_000;
+// How long a Pi may take to restart before it counts as offline
+const RESTART_MS = 180_000;
 
 const OK: Result = { ok: true };
 const no = (error: string): Result => ({ ok: false, error });
@@ -26,6 +28,8 @@ class Watched {
   maxTempC: number | null = null;
   snapshot: Snapshot | null = null;
   restarts: PiStatus['restarts'] = new Map();
+  planned: PiStatus['planned'] = null;
+  dropped = false;             // the connection was lost since a planned restart
   client: Client | null = null;
   timer: NodeJS.Timeout | undefined;
   generation = 0;              // goes up to abandon a poll that's under way
@@ -40,7 +44,7 @@ class Watched {
     return {
       id: this.saved.id, name: this.name, link: this.link, linkDetail: this.linkDetail,
       downSince: this.downSince, everAnswered: this.lastSeen !== null,
-      snapshot: this.snapshot, restarts: this.restarts,
+      snapshot: this.snapshot, restarts: this.restarts, planned: this.planned,
     };
   }
 
@@ -83,16 +87,15 @@ export class Monitor {
     let wait = POLL_MS;
     try {
       if (!p.client) {
-        const s = p.saved;
-        const conn = await connect({
-          addresses: [s.host, ...s.addresses, s.hostname ? s.hostname + '.local' : ''],
-          login: this.store.loginFor(s), hostKey: s.hostKey,
-        });
+        const conn = await connect(this.target(p.saved.id));
         if (generation !== p.generation) { conn.client.destroy(); return; }
         const client = conn.client;
         p.client = client;
         client.on('error', () => {});   // 'close' follows
-        client.on('close', () => { if (p.client === client) p.client = null; });
+        client.on('close', () => {
+          p.dropped = true;
+          if (p.client === client) p.client = null;
+        });
       }
       const snap = parseProbe((await run(p.client, 'bash -s', PROBE)).stdout, Date.now());
       if (generation !== p.generation) return;
@@ -101,6 +104,8 @@ export class Monitor {
         throw new SshError('identity', 'This SD card, or a copy of it, is now in a different Pi.');
       }
       p.snapshot = snap;
+      // Back from being restarted or off (it can still answer for a moment beforehand)
+      if (p.planned && (p.downSince !== null || p.dropped)) p.planned = null;
       p.link = 'online';
       p.linkDetail = '';
       p.downSince = null;
@@ -151,11 +156,45 @@ export class Monitor {
       pis: [...this.pis.values()].map(p => ({
         id: p.saved.id, name: p.name, host: p.saved.host,
         ownLogin: p.saved.login !== null, username: (p.saved.login ?? defaults).username,
-        link: p.link, linkDetail: p.linkDetail, lastSeen: p.lastSeen, maxTempC: p.maxTempC,
+        link: p.link, linkDetail: p.linkDetail, planned: p.planned?.kind ?? null, lastSeen: p.lastSeen, maxTempC: p.maxTempC,
         snapshot: p.snapshot,
         problems: alarms.filter(a => a.piId === p.saved.id && a.cleared === null),
       })),
     };
+  }
+
+  // ---- For the things done to Pis (jobs.ts, terminals.ts) ----
+
+  /** How to reach a Pi. */
+  target(id: string): Target {
+    const s = this.store.data.pis.find(p => p.id === id);
+    if (!s) throw new Error('That Pi is no longer in the list.');
+    return {
+      addresses: [s.host, ...s.addresses, s.hostname ? s.hostname + '.local' : ''],
+      login: this.store.loginFor(s), hostKey: s.hostKey,
+    };
+  }
+
+  view(id: string): PiView | undefined {
+    return this.state().pis.find(p => p.id === id);
+  }
+
+  /** It's about to restart or shut down, so don't raise an alarm when it goes. */
+  plan(id: string, kind: 'restart' | 'shutdown' | null): void {
+    const p = this.pis.get(id);
+    if (p) {
+      p.planned = kind && { kind, until: Date.now() + RESTART_MS };
+      p.dropped = false;
+    }
+    this.publish();
+  }
+
+  async waitFor(test: () => boolean, ms: number): Promise<boolean> {
+    for (const end = Date.now() + ms; Date.now() < end;) {
+      if (test()) return true;
+      await new Promise(r => setTimeout(r, 500));
+    }
+    return test();
   }
 
   knownAddresses(): Set<string> {

@@ -3,7 +3,7 @@ import type { Alarm, AppState, Found, Limits, PiForm, PiView, Settings, TestResu
 import { Icon } from './icons.tsx';
 import { clock } from './text.ts';
 
-function Modal({ title, onClose, children, wide }: { title: string; onClose(): void; children: ReactNode; wide?: boolean }) {
+export function Modal({ title, onClose, children, wide }: { title: string; onClose(): void; children: ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => { ref.current?.showModal(); }, []);
   return <dialog ref={ref} className={wide ? 'wide' : ''} aria-label={title} onCancel={e => { e.preventDefault(); onClose(); }}>

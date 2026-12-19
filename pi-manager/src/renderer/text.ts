@@ -8,6 +8,9 @@ export const LEVEL_TEXT: Record<Level, string> = {
   ok: 'Healthy', warning: 'Needs attention', critical: 'Problem', unknown: 'Connecting',
 };
 
+export const statusText = (p: PiView) =>
+  p.link !== 'online' && p.planned && p.problems.length === 0 ? (p.planned === 'restart' ? 'Restarting' : 'Shut down') : LEVEL_TEXT[levelOf(p)];
+
 const ROLE_NAMES: Record<string, string> = {
   server: 'Server', standby: 'Standby', timer: 'Timer', kiosk: 'Kiosk', video: 'Video hub',
 };
