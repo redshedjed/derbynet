@@ -82,6 +82,28 @@ try {
   await shot('5-trouble');
   await page.getByRole('button', { name: 'Acknowledge all' }).click();
   await until('acknowledging quiets them', async () => (await state()).alarms.every(a => a.cleared !== null || a.acknowledged));
+  console.log('One alarm per issue');
+  await page.evaluate(() => {
+    window.beeps = 0;
+    const Real = window.AudioContext;
+    window.AudioContext = class extends Real { constructor() { super(); ++window.beeps; } };
+  });
+  const beeps = () => page.evaluate(() => window.beeps);
+  const low = async () => (await pi('derby-kiosk2')).problems.some(p => p.title === 'Low voltage');
+  for (let i = 0; i < 2; ++i) {
+    inPi('derby-kiosk2', 'echo 0x50000 > /fake/throttled');
+    await until('the voltage recovers', async () => !await low());
+    inPi('derby-kiosk2', 'echo 0x50005 > /fake/throttled');
+    await until('... and drops again', low);
+  }
+  check((await state()).alarms.filter(a => a.title === 'Low voltage').length === 1, 'still one alarm in the list');
+  check((await state()).alarms.find(a => a.title === 'Low voltage').acknowledged, 'still acknowledged');
+  check(await beeps() === 0, 'no more beeps for it');
+  inPi('derby-old', 'echo 0x50005 > /fake/throttled');
+  await until('a new issue beeps', async () => await beeps() === 1);
+  await new Promise(r => setTimeout(r, 12_000));
+  check(await beeps() === 1, '... once, though nobody acknowledged it');
+  inPi('derby-old', 'echo 0x0 > /fake/throttled');
   inPi('derby-kiosk1', 'echo 50 > /fake/temp');
   await until('the heat alarm clears', async () => !(await alarms()).some(t => t.startsWith('Too hot')));
 

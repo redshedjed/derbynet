@@ -62,6 +62,8 @@ export interface Problem {
 export interface Alarm extends Problem {
   since: number;
   cleared: number | null;
+  /** When it was last notified about: once per issue, however often it comes and goes. */
+  announced: number;
   acknowledged: boolean;
 }
 

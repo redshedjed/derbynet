@@ -59,6 +59,7 @@ export async function launch(data) {
   app.process().stderr.on('data', d => process.env.VERBOSE && process.stderr.write(d));
   const page = await app.firstWindow(), errors = [];
   page.setDefaultTimeout(15_000);
+  check(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().every(w => w.webContents.isAudioMuted())), 'the app is muted');
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => m.type() === 'error' && errors.push(m.text()));
   const state = () => page.evaluate(() => window.api.getState());

@@ -125,7 +125,7 @@ export function SettingsDialog({ state, close }: { state: AppState; close(): voi
       </div>
       <p className="note">Saved on this laptop, encrypted for your Windows login. Pis with their own login don’t use it.</p>
       <h3>Alarms</h3>
-      <label className="check"><input type="checkbox" checked={s.sound} onChange={e => setS({ ...s, sound: e.target.checked })} />Sound an alarm for critical problems until acknowledged</label>
+      <label className="check"><input type="checkbox" checked={s.sound} onChange={e => setS({ ...s, sound: e.target.checked })} />Sound an alarm, once, for each new critical problem</label>
       <label className="check"><input type="checkbox" checked={s.notifications} onChange={e => setS({ ...s, notifications: e.target.checked })} />Show Windows notifications for critical problems</label>
       <div className="limits">
         {LIMITS.map(([name, fields]) => <fieldset key={name}><legend>{name}</legend>

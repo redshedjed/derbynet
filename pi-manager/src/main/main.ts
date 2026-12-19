@@ -8,7 +8,7 @@ import { Monitor } from './monitor.ts';
 import { Store } from './store.ts';
 import { Terminals } from './terminals.ts';
 
-// For tests: a separate place for settings, and no window on the screen
+// For tests: a separate place for settings, no window on the screen, and no sound
 const testDir = process.env.PI_MANAGER_DATA;
 if (testDir) {
   mkdirSync(testDir, { recursive: true });
@@ -64,6 +64,7 @@ function start(): void {
       autoplayPolicy: 'no-user-gesture-required',
     },
   });
+  if (testDir) window.webContents.setAudioMuted(true);
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   window.webContents.on('will-navigate', e => e.preventDefault());
   window.on('closed', () => { window = null; });

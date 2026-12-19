@@ -143,7 +143,8 @@ export class Monitor {
     const now = Date.now(), limits = this.store.data.settings.limits, active = this.book.activeKeys();
     const statuses = [...this.pis.values()].map(p => p.status());
     const fresh = this.book.update(
-      [...statuses.flatMap(s => piProblems(s, limits, active, now)), ...groupProblems(statuses, limits, now)], now);
+      [...statuses.flatMap(s => piProblems(s, limits, active, now)), ...groupProblems(statuses, limits, now)], now,
+      new Set(statuses.filter(s => s.link !== 'online').map(s => s.id)));
     this.changed(this.state(), fresh);
   }
 

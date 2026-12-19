@@ -204,7 +204,8 @@ export function groupProblems(pis: PiStatus[], limits: Limits, now: number): Pro
   }
   if (timers.length > 1) add('two-timers', 'critical', 'Two timer Pis', names(timers) + ' both have the timer role. The server accepts only one, so they can disrupt each other.');
 
-  const versions = new Set(online.map(p => p.snapshot!.version).filter(Boolean));
+  // setup.sh adds "-modified" if the Pi's checkout had local changes; the commit is what matters here
+  const versions = new Set(online.map(p => p.snapshot!.version.replace(/-modified$/, '')).filter(Boolean));
   if (versions.size > 1) {
     add('versions', 'warning', 'Different DerbyNet versions', online.filter(p => p.snapshot!.version)
       .map(p => p.name + ' has ' + p.snapshot!.version.slice(0, 8)).join(', ') + '.');

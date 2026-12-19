@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { AlarmBook } from '../src/main/alarms.ts';
+import { AlarmBook, RESOLVED_MS } from '../src/main/alarms.ts';
 import { searchable } from '../src/main/discovery.ts';
 import { groupProblems, noteRestarts, piProblems, type PiStatus } from '../src/main/health.ts';
 import { parseProbe } from '../src/main/probe.ts';
@@ -103,6 +103,7 @@ test('the Pis as a group', () => {
   assert.deepEqual(groupKeys(pi('a', { roles: ['standby'] }), off('b', 60_000)), ['no-server']);
   assert.deepEqual(groupKeys(off('a', 60_000), off('b', 60_000)), ['all-offline']);
   assert.deepEqual(groupKeys(pi('a'), pi('b', { roles: ['kiosk'], version: 'def' })), ['versions']);
+  assert.deepEqual(groupKeys(pi('a'), pi('b', { roles: ['kiosk'], version: 'abc-modified' })), [], 'the same commit');
 });
 
 test('alarms keep their start and acknowledgement, then go into the history', () => {
@@ -113,7 +114,33 @@ test('alarms keep their start and acknowledgement, then go into the history', ()
   assert.deepEqual(book.list().map(a => [a.since, a.acknowledged, a.detail, a.cleared]), [[1, true, 'e', null]]);
   book.update([], 3);
   assert.deepEqual(book.list().map(a => a.cleared), [3]);
-  assert.equal(book.update([p], 4)[0]!.acknowledged, false, 'it rings again if it comes back');
+  book.update([], 3 + RESOLVED_MS);
+  assert.equal(book.update([p], 4 + RESOLVED_MS)[0]!.acknowledged, false, 'it rings again if it comes back once resolved');
+});
+
+test('one announcement per issue until it is resolved', () => {
+  const book = new AlarmBook();
+  const low = { key: 'a:power', piId: 'a', severity: 'critical' as const, title: 'Low voltage', detail: '' };
+  const dipped = { ...low, key: 'a:power-past', severity: 'warning' as const };
+  const off = { ...low, key: 'a:offline' };
+  assert.equal(book.update([dipped], 0).length, 1);
+  assert.equal(book.update([low], 5000).length, 1, 'worse than it was');
+  book.acknowledge(null);
+  let t = 5000;
+  for (let i = 0; i < 100; ++i) assert.equal(book.update([i % 2 ? low : dipped], t += 5000).length, 0, 'flickering');
+  assert.equal(book.list()[0]!.acknowledged, true);
+  assert.equal(book.list().length, 2, 'the history doesn\'t fill up with it');
+
+  // Offline for a long time: its low voltage wasn't resolved, only out of sight
+  assert.equal(book.update([off], t += 5000, new Set(['a'])).length, 1);
+  assert.equal(book.update([off], t += 10 * RESOLVED_MS, new Set(['a'])).length, 0);
+  assert.equal(book.update([low], t += 5000).length, 0);
+  // A connection that comes and goes
+  assert.equal(book.update([low, off], t += 5000, new Set(['a'])).length, 0);
+
+  book.update([], t += 5000);
+  assert.equal(book.update([], t += RESOLVED_MS).length, 0);
+  assert.equal(book.update([low], t += 5000).length, 1, 'resolved, then a new one');
 });
 
 test('a reading that was cut short is refused', () => {

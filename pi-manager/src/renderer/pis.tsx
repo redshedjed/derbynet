@@ -144,7 +144,7 @@ export function Details({ pi, now, close, edit, run, ask, update, terminal }: {
         <h3>Software</h3>
         <dl>
           <Row name="DerbyNet">{!s.installed ? 'Not installed' : !s.version ? 'Installed, version unknown'
-            : s.version.slice(0, 8) + (s.revision && ' (build ' + s.revision + ')')}</Row>
+            : s.version.slice(0, 8) + (s.revision && ' (build ' + s.revision + ')') + (s.version.endsWith('-modified') ? ', with local changes' : '')}</Row>
           <Row name="System">{s.os || 'Unknown'}</Row>
         </dl>
       </>}

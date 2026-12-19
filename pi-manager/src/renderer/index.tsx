@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Action, Api, AppState, JobView, Started } from '../shared/types.ts';
 import { AskDialog, Menu, UpdateDialog, type Ask } from './actions.tsx';
@@ -46,13 +46,13 @@ function App() {
 
   const active = state?.alarms.filter(a => a.cleared === null) ?? [];
   const ringing = active.filter(a => a.severity === 'critical' && !a.acknowledged);
-  const sounding = ringing.length > 0 && state!.settings.sound;
+  // Once for each new issue
+  const latest = Math.max(0, ...ringing.map(a => a.announced)), sounded = useRef(0);
   useEffect(() => {
-    if (!sounding) return;
-    beep();
-    const t = setInterval(beep, 10_000);
-    return () => clearInterval(t);
-  }, [sounding]);
+    if (latest <= sounded.current) return;
+    sounded.current = latest;
+    if (state!.settings.sound) beep();
+  }, [latest]);
 
   if (!state) return null;
   const { pis, settings, defaults } = state;
