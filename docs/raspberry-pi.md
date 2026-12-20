@@ -119,6 +119,12 @@ understand `.local` names; use the server's IP address there
 If the server isn't a Pi set up this way (a laptop, say), set
 `DERBYNET_SERVER` in `derbynet.conf` on each of the other Pis.
 
+**Without a router.** For testing or setting up, Pis and a laptop can be joined by
+Ethernet cables and a plain network switch, or one Pi plugged straight into the
+laptop. They give themselves addresses starting with 169.254; allow a minute or so
+for a Windows laptop to do it. This needs Raspberry Pi OS 13 (Trixie) on the Pis.
+Wi-Fi still needs a router or access point.
+
 **Cameras and HTTPS.** Browsers only let a page use a camera over a secure
 connection. Kiosk Pis are set up to allow it anyway. On a laptop or phone (for
 example, taking photos at check-in), use

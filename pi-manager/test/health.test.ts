@@ -5,7 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { AlarmBook, RESOLVED_MS } from '../src/main/alarms.ts';
-import { searchable } from '../src/main/discovery.ts';
+import dns from 'dns-packet';
+import { preference, readAnswer, searchable } from '../src/main/discovery.ts';
 import { groupProblems, noteRestarts, piProblems, type PiStatus } from '../src/main/health.ts';
 import { cpuUse } from '../src/main/monitor.ts';
 import { parseProbe } from '../src/main/probe.ts';
@@ -177,6 +178,16 @@ test('the search covers ordinary networks and skips virtual ones', () => {
   const hosts = searchable({ 'Wi-Fi': [a('192.168.1.7', '192.168.1.7/24')], 'vEthernet (WSL)': [a('172.20.0.1', '172.20.0.1/24')], 'Big': [a('10.1.2.3', '10.1.2.3/8')] });
   assert.equal(hosts.length, 253);
   assert.ok(hosts.includes('192.168.1.1') && hosts.includes('192.168.1.254') && !hosts.includes('192.168.1.7'));
+});
+
+test('a Pi\'s answer gives its name and roles, and other answers are ignored', () => {
+  const service = '_derbynet-pi._tcp.local', name = 'P1161-DN-001.' + service;
+  const answer = (ttl: number, type = service) => dns.encode({ type: 'response', answers: [{ type: 'PTR', name: type, ttl, data: name }],
+    additionals: [{ type: 'TXT', name, ttl, data: ['roles=server kiosk'] }] });
+  assert.deepEqual(readAnswer(answer(10)), [{ name: 'P1161-DN-001', roles: 'server kiosk' }]);
+  assert.deepEqual(readAnswer(answer(0)), [], 'saying goodbye');
+  assert.deepEqual(readAnswer(answer(10, '_ipp._tcp.local')), []);
+  assert.deepEqual(['fe80::1%12', '169.254.3.4', '10.0.0.5'].sort((x, y) => preference(x) - preference(y)), ['10.0.0.5', '169.254.3.4', 'fe80::1%12']);
 });
 
 test('logins: the default, an override, and nothing readable in the file', () => {

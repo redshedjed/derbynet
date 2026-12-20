@@ -339,6 +339,21 @@ if [ -n "$ROLES_ARG" ] ; then
     sudo sed -i -e 's/\r$//' -e "s/^ROLES=.*/ROLES=\"$ROLES_ARG\"/" "$BOOT_CONF"
 fi
 
+# With no router (or other DHCP server) on its Ethernet cable, a Pi gives itself a
+# 169.254... address, so Pis and a laptop joined by just a cable or a switch can
+# find each other.  It gives that up when there's a router.  Takes effect on the
+# next start; needs NetworkManager 1.52 (Debian 13), and older ones ignore it.
+if [ -d /etc/NetworkManager ] ; then
+    sudo mkdir -p /etc/NetworkManager/conf.d
+    sudo tee /etc/NetworkManager/conf.d/derbynet.conf > /dev/null <<'EOF'
+# Written by DerbyNet's installer/rpi/setup.sh
+[connection-derbynet]
+match-device=type:ethernet
+# 4 is "fallback"
+ipv4.link-local=4
+EOF
+fi
+
 ######## systemd units
 
 step "Installing services"

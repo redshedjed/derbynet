@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import type { Client } from 'ssh2';
 import type { Alarm, AppState, Link, PiForm, PiView, Result, Snapshot, TestResult } from '../shared/types.ts';
 import { AlarmBook } from './alarms.ts';
+import { listen } from './discovery.ts';
 import { groupProblems, noteRestarts, piProblems, type PiStatus } from './health.ts';
 import { parseProbe, PROBE } from './probe.ts';
 import { canSudo, connect, run, SshError, type Output, type Target } from './ssh.ts';
@@ -13,6 +14,8 @@ const POLL_MS = 5000;
 // After a refused login: often enough to notice it's been put right, not so
 // often that the Pi locks us out
 const LOGIN_RETRY_MS = 60_000;
+// How often to ask the network where Pis that don't answer have gone
+const LOOK_MS = 15_000;
 // How long a Pi may take to restart before it counts as offline
 const RESTART_MS = 180_000;
 
@@ -39,6 +42,7 @@ class Watched {
   planned: PiStatus['planned'] = null;
   dropped = false;             // the connection was lost since a planned restart
   client: Client | null = null;
+  address = '';                // the one it's answering at
   timer: NodeJS.Timeout | undefined;
   generation = 0;              // goes up to abandon a poll that's under way
 
@@ -70,6 +74,8 @@ export class Monitor {
   private book = new AlarmBook();
   private changed: (state: AppState, fresh: Alarm[]) => void;
   private tick: NodeJS.Timeout;
+  private heard = new Map<string, string[]>();   // addresses, by host name in lower case
+  private looked = 0;
 
   constructor(store: Store, changed: (state: AppState, fresh: Alarm[]) => void) {
     this.store = store;
@@ -99,6 +105,7 @@ export class Monitor {
         if (generation !== p.generation) { conn.client.destroy(); return; }
         const client = conn.client;
         p.client = client;
+        p.address = conn.address;
         client.on('error', () => {});   // 'close' follows
         client.on('close', () => {
           p.dropped = true;
@@ -127,6 +134,8 @@ export class Monitor {
       const kind = e instanceof SshError ? e.kind : 'unreachable';
       p.client?.destroy();
       p.client = null;
+      p.address = '';
+      if (kind === 'unreachable') void this.look();
       p.linkDetail = e instanceof Error ? e.message : String(e);
       p.link = kind === 'login' ? 'login-failed' : kind === 'identity' ? 'identity-changed' : 'offline';
       p.downSince ??= Date.now();
@@ -134,6 +143,13 @@ export class Monitor {
     }
     this.publish();
     p.timer = setTimeout(() => void this.poll(p, generation), wait);
+  }
+
+  /** Finds where Pis are now: plugged in without a router, say, they've new addresses. */
+  private async look(): Promise<void> {
+    if (Date.now() - this.looked < LOOK_MS) return;
+    this.looked = Date.now();
+    this.heard = new Map((await listen()).map(h => [h.name.toLowerCase(), h.addresses]));
   }
 
   /** Where to look for it next time, if its address changes. */
@@ -179,8 +195,11 @@ export class Monitor {
   target(id: string): Target {
     const s = this.store.data.pis.find(p => p.id === id);
     if (!s) throw new Error('That Pi is no longer in the list.');
+    const watched = this.pis.get(id);
+    // Only while it's not answering: its host name is what it was last known by
+    const heard = watched?.address ? [] : this.heard.get(s.hostname.toLowerCase()) ?? [];
     return {
-      addresses: [s.host, ...s.addresses, s.hostname ? s.hostname + '.local' : ''],
+      addresses: [watched?.address ?? '', ...heard, s.host, ...s.addresses, s.hostname ? s.hostname + '.local' : ''],
       login: this.store.loginFor(s), hostKey: s.hostKey,
     };
   }

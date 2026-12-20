@@ -24,6 +24,10 @@ First save the login your Pis share (Settings), then **Add a Pi** and **Search
 this network**, or type an address. A Pi can have its own login instead.
 Passwords are stored on the laptop, encrypted for your Windows login.
 
+**Without a router:** plug a Pi into the laptop, or both into a network switch. They
+give themselves addresses (169.254...) that the search finds; Windows may take a minute
+or so to do it. Pis already in the list are found again by themselves.
+
 ## Seeing the screens
 
 Each Pi with a desktop has a small picture of its screen on its card, taken every
@@ -78,6 +82,7 @@ the real `derbynet-pi`, with pretend hardware (`test/fake-pi`).
 
 - `src/main/probe.ts`: the script that takes a reading of a Pi
 - `src/main/health.ts`: what counts as a problem
+- `src/main/discovery.ts`: finds Pis on the network
 - `src/main/monitor.ts`: keeps the readings and alarms up to date
 - `src/main/commands.ts`: the scripts behind the controls; `jobs.ts` runs them
 - `src/main/wifi.ts`: joining a Wi-Fi network
