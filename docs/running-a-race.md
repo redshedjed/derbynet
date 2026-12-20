@@ -62,17 +62,19 @@ Standings and awards for the whole field are always calculated as well.
 ## Check-in
 
 As each car passes inspection, check it in on **Race Check-In**: find the
-racer and flip **Passed?**. Only checked-in racers are scheduled.
+racer and flip **Checked In?**. A pop-up then shows the number to mark on the
+bottom of the car. Only checked-in racers are scheduled.
 
 - **Finding a racer**: type in the search box (or just start typing) to show
-  only the racers that match, in any column. Each column also has its own
-  filter under its header, and clicking the header sorts by it. **Clear**
-  removes the search and all the filters.
+  only the racers that match, in any column. **Filters** narrows the list by
+  den, check-in or missing photos; the ones in use show above the table, where
+  clicking one removes it and **Clear all** removes everything. Click a column's
+  header to sort by it.
 - **Changing a racer**: click the racer's row to change the name, car or group,
   or to delete the racer.
 - **Barcode scanner**: scan the racer's check-in card; **Barcode Responses**
   on the page chooses what a scan does (check in, open the racer, take
-  photos…).
+  photos…). If it checks racers in, close the pop-up before the next scan.
 - **Mobile Check-In**: helpers with phones can check racers in and take their
   photos. Log in, or scan the QR code shown under **Mobile** on the check-in
   page (no login needed; it stops working when you make a **New Code**).

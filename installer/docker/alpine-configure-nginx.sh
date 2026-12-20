@@ -77,6 +77,11 @@ server {
   }
 
 
+    # Check for a newer script or stylesheet before using a saved copy
+    location ~ /(js|css)/[^/]+\.(js|css)\$ {
+        add_header Cache-Control no-cache;
+    }
+
 	location / {
 		# First attempt to serve request as file, then
 		# as directory, then fall back to displaying a 404.

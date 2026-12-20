@@ -1,4 +1,6 @@
 <?php
+require_once('inc/asset-versions.inc');
+
 // Pages listed here are laid out for phones, so they get a viewport tag.
 // Every other page keeps the browser's default on a phone: the desktop layout,
 // zoomed out, which shows everything, just small.  Without this list, those

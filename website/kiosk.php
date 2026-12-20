@@ -1,6 +1,7 @@
 <?php @session_start();
 
 require_once('inc/data.inc');
+require_once('inc/asset-versions.inc');
 require_once('inc/kiosks.inc');
 require_once('inc/permissions.inc');
 require_once('inc/servername.inc');

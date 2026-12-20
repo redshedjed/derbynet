@@ -11,6 +11,11 @@
     deny all;
   }
 
+  # Check for a newer script or stylesheet before using a saved copy
+  location ~ /(js|css)/[^/]+\.(js|css)$ {
+      add_header Cache-Control no-cache;
+  }
+
   location ~ derbynet/.*\.php(/.*)?$ {
     client_max_body_size 16M;
     include snippets/fastcgi-php.conf;

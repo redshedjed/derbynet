@@ -282,6 +282,12 @@ location ^~ /derbynet/local/ { deny all; }
 location ~ \.inc$ { deny all; }
 location ~ /\. { deny all; }
 EOF
+# Browsers (kiosks included) check for a newer script or stylesheet before using
+# their own copy, so they don't mix old ones with new pages after an update
+sudo tee /etc/nginx/derbynet.d/static.conf > /dev/null <<'EOF'
+# Written by DerbyNet's installer/rpi/setup.sh
+location ~ ^/derbynet/(js|css)/ { add_header Cache-Control no-cache; }
+EOF
 sudo rm -f /etc/nginx/sites-enabled/default
 sudo ln -sf /etc/nginx/sites-available/derbynet /etc/nginx/sites-enabled/derbynet
 sudo nginx -t

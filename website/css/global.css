@@ -1,7 +1,9 @@
 /* Site-wide look and feel.  Colors, sizes and spacing come from tokens.css. */
 
-@import url("tokens.css");
-@import url("components.css");
+/* (inc/asset-versions.inc can't reach these: after changing either file, change
+   its number, for browsers holding an old copy) */
+@import url("tokens.css?v=2");
+@import url("components.css?v=2");
 
 body {
   font-size: 1em;

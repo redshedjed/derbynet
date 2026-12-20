@@ -1,44 +1,213 @@
-html, body { /* Don't scroll the page, just the table. */
-  margin: 0;
-  height: 100%;
-  overflow: hidden;
-}
+/* The page is a .fill-page (components.css): the racer table scrolls, not the
+   page. */
 
 /* ---------------- Toolbar ----------------
-   A .page-toolbar (components.css): Barcode, Mobile and the search on the
-   left; Bulk and New Racer on the right. */
+   Barcode and Mobile on the left, the search in the middle of the page, and
+   Bulk and New Racer on the right. */
+
+#top-buttons {
+  display: grid;
+  grid-template-columns: 1fr minmax(0, 600px) 1fr;
+  padding-bottom: var(--space-2);
+}
+.toolbar-group {
+  display: flex;
+  gap: var(--space-3);
+}
+.toolbar-group-right {
+  justify-content: flex-end;
+}
 
 #racer-search {
   display: flex;
-  align-items: center;
   gap: var(--space-2);
 }
 #racer-search-text {
+  flex: 1 1 auto;
+  min-width: 0;
   box-sizing: border-box;
-  width: 260px;
   min-height: var(--tap-target);
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-4) var(--space-2) 44px;
   font-family: var(--font-sans);
   font-size: var(--text-base);
   color: var(--color-text);
-  background-color: var(--color-surface);
+  background: var(--color-surface) no-repeat 14px center / 20px
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%235B5D61' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='8.5' cy='8.5' r='6'/%3E%3Cpath d='M13 13l5 5'/%3E%3C/svg%3E");
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-sm);
 }
-/* Clear keeps its place when there's nothing to clear */
-#clear-filters.inactive {
-  visibility: hidden;
+#racer-search-text:focus {
+  border-color: var(--color-brand);
+  outline: 3px solid rgba(43, 108, 196, 0.3);
+}
+#filters-button {
+  flex: 0 0 auto;
+  border-radius: var(--radius-pill);
+}
+
+/* How many racers, and the filters in use */
+#filter-status {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 30px;
+  margin: 0 var(--space-4) var(--space-2) var(--space-4);
+  font-size: var(--text-sm);
 }
 #racer-count {
   color: var(--color-text-muted);
-  white-space: nowrap;
+}
+#active-filters {
+  display: contents;
+}
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 28px;
+  padding: 0 var(--space-3);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--color-brand);
+  background: #E8EFF8;
+  border: 1px solid #B9CCE4;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+.filter-chip:hover {
+  border-color: var(--color-brand);
+}
+#clear-filters {
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--color-brand);
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  cursor: pointer;
+}
+#clear-filters.hidden {
+  display: none;
 }
 
-/* A search or filter that's hiding rows stands out */
-#racer-search-text.filtering,
-#main-checkin-table .column-filter.filtering {
-  border-color: var(--color-brand);
-  background-color: #E8EFF8;
+/* ---------------- Filters panel ----------------
+   Slides in at the right, over the page */
+
+#filters-panel {
+  box-sizing: border-box;
+  width: 380px;
+  max-width: 100vw;
+  height: 100vh;
+  max-height: none;
+  margin: 0 0 0 auto;
+  padding: 0;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 0;
+  box-shadow: var(--shadow-lg);
+}
+#filters-panel[open] {
+  display: flex;
+  flex-direction: column;
+  animation: filters-slide-in 180ms ease-out;
+}
+#filters-panel::backdrop {
+  background: rgba(0, 0, 0, 0.45);
+}
+@keyframes filters-slide-in {
+  from { transform: translateX(100%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #filters-panel[open] { animation: none; }
+}
+.filters-head,
+.filters-foot {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+}
+.filters-head {
+  justify-content: space-between;
+  border-bottom: 1px solid var(--gray-200);
+}
+.filters-head h2 {
+  margin: 0;
+  font-size: var(--text-lg);
+}
+.filters-close {
+  width: 40px;
+  height: 40px;
+  font-size: 28px;
+  line-height: 1;
+  color: var(--color-text-muted);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+.filters-close:hover {
+  background: var(--gray-100);
+}
+.filters-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 0 var(--space-5);
+}
+.filters-foot {
+  border-top: 1px solid var(--gray-200);
+}
+.filters-foot .btn {
+  flex: 1 1 0;
+  padding-left: var(--space-2);
+  padding-right: var(--space-2);
+}
+#filters-panel fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-4) 0;
+  border: 0;
+  border-bottom: 1px solid var(--gray-200);
+}
+#filters-panel fieldset:last-child {
+  border-bottom: 0;
+}
+#filters-panel legend {
+  float: left;  /* so that the fieldset's padding is above it */
+  width: 100%;
+  margin-bottom: var(--space-2);
+  padding: 0;
+  font-weight: var(--weight-semibold);
+}
+.filter-choices {
+  clear: both;
+}
+.filter-choices label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 40px;
+  cursor: pointer;
+}
+.filter-choices label:hover span {
+  color: var(--color-brand);
+}
+.filter-choices input {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--color-brand);
+}
+.filter-choices small {
+  margin-left: auto;
+  color: var(--color-text-muted);
 }
 
 #barcode-button {
@@ -50,16 +219,10 @@ html, body { /* Don't scroll the page, just the table. */
 }
 
 /* ---------------- Racer table ----------------
-   A white card that scrolls under a sticky header.  checkin.php sets its
-   height to fill the window. */
+   A white card that scrolls under a sticky header */
 
 #main-checkin-table-div {
-  overflow-y: auto;
-  margin: 0 var(--space-4) var(--space-4) var(--space-4);
-  background: var(--color-surface);
-  border: 1px solid var(--gray-200);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-card);
+  overflow: auto;
 }
 
 #main-checkin-table-div thead th {
@@ -72,26 +235,6 @@ html, body { /* Don't scroll the page, just the table. */
   /* Some mobile controls use small non-zero z-index */
   z-index: 4;
   white-space: nowrap;
-  vertical-align: top;
-  text-align: left;
-}
-
-/* The filter under each column's header */
-#main-checkin-table .column-filter {
-  display: block;
-  box-sizing: border-box;
-  width: 100%;
-  min-width: 5em;
-  height: 32px;
-  margin: var(--space-1) 0 var(--space-1) 0;
-  padding: 0 var(--space-2);
-  font-family: var(--font-sans);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-normal);
-  color: var(--color-text);
-  background-color: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
 }
 
 #main-checkin-table tr.filtered-out {
@@ -103,6 +246,8 @@ html, body { /* Don't scroll the page, just the table. */
   color: var(--color-text-muted);
 }
 
+/* Headers and cells share their alignment and side padding, so they line up */
+#main-checkin-table th,
 #main-checkin-table td {
   text-align: left;
   vertical-align: middle;
@@ -163,7 +308,11 @@ html, body { /* Don't scroll the page, just the table. */
   background-color: #F5BCC2;
 }
 
-/* Passed? column: the switch, then any status ("Racing!", "Late!") */
+/* Checked In? column: the switch, then any status ("Racing!", "Late!").  The
+   switch's size follows its text size. */
+#main-checkin-table .flipswitch {
+  font-size: var(--text-xs);
+}
 td.checkin-status {
   white-space: nowrap;
 }
@@ -175,6 +324,10 @@ div.carname {
   font-style: italic;
 }
 
+/* The racer's and the car's, side by side */
+#main-checkin-table td[id^='photo-'] {
+  white-space: nowrap;
+}
 img.checkin-photo {
   max-height: 56px;
   max-width: 56px;
@@ -208,6 +361,33 @@ tr.exclude td.checkin-status {
 #edit_racer_modal .edit-racer-buttons input {
   width: 100%;
   margin: 0;
+}
+
+/* ---------------- Checked in: how to mark the car ---------------- */
+
+#checked_in_modal {
+  width: 420px;
+  text-align: center;
+}
+#checked_in_modal h2 {
+  margin: var(--space-2) 0 var(--space-4) 0;
+}
+#checked_in_modal h2 span {
+  font-size: inherit;
+}
+#checked_in_modal p {
+  margin: 0;
+  text-wrap: balance;
+  font-size: var(--text-lg);
+}
+#checked_in_modal #checked_in_number {
+  margin: var(--space-2) 0;
+  font-size: 5rem;
+  font-weight: var(--weight-bold);
+  line-height: 1.1;
+}
+#checked_in_modal input[type='submit'] {
+  margin-top: var(--space-5);
 }
 
 /* ---------------- Photo modal ---------------- */

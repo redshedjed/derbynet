@@ -49,23 +49,41 @@ $(function() {
 
 // var g_order specified in checkin.php
 
-// This executes when a checkbox for "Passed" is clicked.
-function handlechange_passed(cb, racer) {
+// This executes when a "Checked In?" switch changes.
+function handlechange_passed(cb, event) {
   // cb is the checkbox element, with name "passed-" plus the racer id, e.g., passed-1234
-  if (!cb.checked && !confirm("Are you sure you want to unregister " + racer + "?")) {
+  // 7 = length of "passed-" prefix
+  var racer = cb.name.substring(7);
+  var name = $("#firstname-" + racer).text() + ' ' + $("#lastname-" + racer).text();
+  if (!cb.checked && !confirm("Are you sure you want to unregister " + name + "?")) {
 	cb.checked = true;
 	return;
   }
-  // 7 = length of "passed-" prefix
-  var racer = cb.name.substring(7);
   var value = cb.checked ? 1 : 0;
+  // Only for the switch itself or a barcode scan.  Taking a photo also changes the
+  // switch, but through jQuery, so the event isn't a real one.
+  var show_marking = event instanceof Event;
 
   $.ajax(g_action_url,
          {type: 'POST',
           data: {action: 'racer.pass',
                  racer: racer,
                  value: value},
+          success: function(data) {
+            if (value && show_marking && data.outcome.summary == 'success') {
+              show_checked_in_modal(name, $("#car-number-" + racer).text());
+            }
+          }
          });
+}
+
+// What to do with the car, once its racer is checked in
+function show_checked_in_modal(name, car_number) {
+  $("#checked_in_name").text(name);
+  $("#checked_in_number").text(car_number);
+  show_modal("#checked_in_modal", "#checked_in_ok", function(event) {
+    close_modal("#checked_in_modal");
+  });
 }
 
 // This executes when a checkbox for "Exclusively by Scout" is clicked.
@@ -469,10 +487,10 @@ $(function() {
 });
 
 // Searching and filtering the table.  The search box looks in every column:
-// each word typed has to appear somewhere in the row ("smith 10").  The filter
-// under each column header looks in that column only.  A row is shown if it
-// matches all of them.  Like the sorting order, they're kept for the browser
-// session, so they survive the page reloading.
+// each word typed has to appear somewhere in the row ("smith 10").  The Filters
+// panel has groups of choices: a racer has to match one of the ticked choices in
+// each group that has any.  A row is shown if it matches both.  Like the sorting
+// order, they're kept for the browser session, so they survive the page reloading.
 
 // For comparing: regardless of case and accents.  Gives one character for each
 // character of s, so positions in the result are positions in s.
@@ -501,37 +519,37 @@ function searchable_text_nodes(row) {
   return nodes;
 }
 
-// column_filters is {filter name: value}, for those that are set
-function row_matches_filters(row, column_filters) {
+// The ticked choices, as {group name: [values]}, for groups with any
+function ticked_filters() {
+  var filters = {};
+  $("#filters-panel input:checked").each(function() {
+    var name = $(this).closest('[data-filter]').attr('data-filter');
+    (filters[name] = filters[name] || []).push(this.value);
+  });
+  return filters;
+}
+
+function row_matches_filter(row, name, value) {
   function has_photo(repo, placeholder) {
     return $(row).find("img[data-repo='" + repo + "']").attr('src') != placeholder;
   }
-  function contains(selector, value) {
-    return fold_text(cell_text(row, selector)).indexOf(value) >= 0;
+  switch (name) {
+  case 'partition':
+    return $(row).find('[data-partitionid]').attr('data-partitionid') == value;
+  case 'photo':
+    var head = has_photo('head', 'img/photo-headshot.png');
+    var car = has_photo('car', 'img/photo-car.png');
+    return value == 'no-head' ? !head : value == 'no-car' ? !car : head && car;
+  case 'passed':
+  case 'xbs':
+    return $(row).find("input[name^='" + name + "-']").is(':checked') == (value == 'yes');
   }
-  return Object.keys(column_filters).every(function(name) {
-    var value = column_filters[name];
-    switch (name) {
-    case 'partition':
-      return $(row).find('[data-partitionid]').attr('data-partitionid') == value;
-    case 'car':
-      return contains('.sort-car-number', value);
-    case 'lastname':
-      return contains('.sort-lastname', value);
-    case 'firstname':
-      return contains('.sort-firstname', value);
-    case 'carname':
-      return contains('.carname', value);
-    case 'photo':
-      var head = has_photo('head', 'img/photo-headshot.png');
-      var car = has_photo('car', 'img/photo-car.png');
-      return value == 'no-head' ? !head : value == 'no-car' ? !car : head && car;
-    case 'passed':
-      return $(row).find("input[name^='passed-']").is(':checked') == (value == 'yes');
-    case 'xbs':
-      return $(row).find("input[name^='xbs-']").is(':checked') == (value == 'yes');
-    }
-    return true;
+  return true;
+}
+
+function row_matches_filters(row, filters) {
+  return Object.keys(filters).every(function(name) {
+    return filters[name].some(function(value) { return row_matches_filter(row, name, value); });
   });
 }
 
@@ -573,24 +591,14 @@ function apply_search_and_filters() {
   remove_search_highlighting();
 
   var words = search_words();
-  var column_filters = {};
-  $(".column-filter").each(function() {
-    var value = $(this).val() || '';
-    if (this.tagName == 'INPUT') {
-      value = fold_text(value.normalize('NFC').trim());
-    }
-    $(this).toggleClass('filtering', value != '');
-    if (value != '') {
-      column_filters[$(this).attr('data-filter')] = value;
-    }
-  });
+  var filters = ticked_filters();
 
   var rows = $("#main_tbody tr");
   var shown = 0;
   rows.each(function() {
     var nodes = searchable_text_nodes(this);
     var texts = nodes.map(function(node) { return fold_text(node.data); });
-    var matches = row_matches_filters(this, column_filters)
+    var matches = row_matches_filters(this, filters)
         && words.every(function(word) {
           return texts.some(function(text) { return text.indexOf(word) >= 0; });
         });
@@ -606,26 +614,45 @@ function apply_search_and_filters() {
   });
 
   var active = is_searching_or_filtering();
-  $("#racer-search-text").toggleClass('filtering', words.length > 0);
-  $("#clear-filters").toggleClass('inactive', !active);
   $("#racer-count").text(active ? shown + ' of ' + rows.length + ' racers'
                          : rows.length + (rows.length == 1 ? ' racer' : ' racers'));
+  $("#clear-filters").toggleClass('hidden', !active);
   $("#no-matching-racers").toggleClass('hidden', !active || shown > 0);
+  $("#filters-show").text(shown == 1 ? 'Show 1 racer' : 'Show ' + shown + ' racers');
+  show_active_filters();
+}
+
+// A chip for each ticked choice, which removes it, and the count on the button
+function show_active_filters() {
+  var ticked = $("#filters-panel input:checked");
+  $("#filters-count").text(ticked.length).toggleClass('hidden', ticked.length == 0);
+  $("#filters-clear").prop('disabled', ticked.length == 0);
+  $("#active-filters").empty();
+  ticked.each(function() {
+    var box = this;
+    var label = $(box).siblings('span').text();
+    $("<button type='button' class='filter-chip'/>")
+      .text(label)
+      .append("<span aria-hidden='true'>\u00d7</span>")
+      .attr('aria-label', 'Remove filter: ' + label)
+      .on('click', function() {
+        box.checked = false;
+        on_search_or_filter_change();
+      })
+      .appendTo("#active-filters");
+  });
 }
 
 function is_searching_or_filtering() {
-  return $("#racer-search-text, .column-filter").filter(function() {
-    return ($(this).val() || '').trim() != '';
-  }).length > 0;
+  return $("#racer-search-text").val().trim() != '' ||
+    $("#filters-panel input:checked").length > 0;
 }
 
 function on_search_or_filter_change() {
-  var saved = {search: $("#racer-search-text").val(), columns: {}};
-  $(".column-filter").each(function() {
-    saved.columns[$(this).attr('data-filter')] = $(this).val();
-  });
   try {
-    sessionStorage.setItem('checkin-filter', JSON.stringify(saved));
+    sessionStorage.setItem('checkin-filters',
+                           JSON.stringify({search: $("#racer-search-text").val(),
+                                           filters: ticked_filters()}));
   } catch (e) {}
   apply_search_and_filters();
 }
@@ -634,43 +661,56 @@ function restore_search_and_filters() {
   update_partition_filter();
   var saved = null;
   try {
-    saved = JSON.parse(sessionStorage.getItem('checkin-filter'));
+    saved = JSON.parse(sessionStorage.getItem('checkin-filters'));
   } catch (e) {}
   saved = saved || {};
-  var columns = saved.columns || {};
+  var filters = saved.filters || {};
   $("#racer-search-text").val(saved.search || '');
-  $(".column-filter").each(function() {
-    $(this).val(columns[$(this).attr('data-filter')] || '');
-    if ($(this).val() === null) {  // e.g., a den that's gone
-      $(this).val('');
-    }
+  $("#filters-panel input").each(function() {
+    var name = $(this).closest('[data-filter]').attr('data-filter');
+    this.checked = (filters[name] || []).includes(this.value);
   });
 }
 
-function clear_search_and_filters() {
-  $("#racer-search-text, .column-filter").val('');
+function clear_filters() {
+  $("#filters-panel input").prop('checked', false);
   on_search_or_filter_change();
 }
 
-// The partition filter offers the partitions that have racers in the table
+function clear_search_and_filters() {
+  $("#racer-search-text").val('');
+  clear_filters();
+}
+
+function show_filters_panel() {
+  document.getElementById('filters-panel').showModal();
+}
+function close_filters_panel() {
+  document.getElementById('filters-panel').close();
+}
+
+// The partition filter offers the partitions that have racers in the table, with
+// how many
 function update_partition_filter() {
-  var select = $(".column-filter[data-filter='partition']");
-  var value = select.val();
+  var choices = $("#filters-panel [data-filter='partition'] .filter-choices");
+  var ticked = ticked_filters()['partition'] || [];
   var partitions = {};
   $("#main_tbody [data-partitionid]").each(function() {
-    partitions[$(this).attr('data-partitionid')] =
-      {name: $(this).text(), sortorder: Number($(this).attr('data-div-sortorder'))};
+    var id = $(this).attr('data-partitionid');
+    partitions[id] = partitions[id] ||
+      {name: $(this).text(), sortorder: Number($(this).attr('data-div-sortorder')), count: 0};
+    ++partitions[id].count;
   });
-  select.find("option[value!='']").remove();
+  choices.empty();
   Object.keys(partitions).sort(function(a, b) {
     return partitions[a].sortorder - partitions[b].sortorder;
   }).forEach(function(id) {
-    $("<option/>").attr('value', id).text(partitions[id].name).appendTo(select);
+    $("<label/>")
+      .append($("<input type='checkbox'/>").val(id).prop('checked', ticked.includes(id)))
+      .append($("<span/>").text(partitions[id].name))
+      .append($("<small/>").text(partitions[id].count))
+      .appendTo(choices);
   });
-  select.val(value);
-  if (select.val() === null) {
-    select.val('');
-  }
 }
 
 // Checking a racer in, or taking a photo, can mean the row no longer matches
@@ -703,9 +743,9 @@ function on_search_input() {
 // important with barcode scanners, as a lack of focus would ignore the scanned
 // text.
 function global_keypress(event) {
-  if (g_modal_dialogs.length > 0 || event.ctrlKey || event.altKey || event.metaKey ||
+  if (g_modal_dialogs.length > 0 || document.getElementById('filters-panel').open || event.ctrlKey || event.altKey || event.metaKey ||
       event.which <= 32 ||  // Enter and space work the control that has focus
-      $(document.activeElement).is("input[type='text'], select")) {
+      $(document.activeElement).is("input[type='search']")) {
     return;
   }
   // The key itself arrives in the search box, once that has focus.
@@ -720,7 +760,12 @@ $(function() {
         on_search_or_filter_change();
       }
     });
-  $(".column-filter").on('input', on_search_or_filter_change);
+  $("#filters-panel").on('change', 'input', on_search_or_filter_change)
+    .on('click', function(event) {
+      if (event.target === this) {  // outside the panel, on the backdrop
+        close_filters_panel();
+      }
+    });
   $(document).on('keypress', global_keypress);
 });
 
@@ -877,8 +922,9 @@ function apply_barcode_action(racerid) {
 
     setTimeout(function() {
       cb.prop('checked', true);
-      // This will update the flipswitch and post the check-in.
-      cb.change();
+      // This will update the flipswitch, post the check-in, and then show how to
+      // mark the car.  The next scan has to wait until that's closed.
+      cb[0].dispatchEvent(new Event('change', {bubbles: true}));
     }, 750);
   } else {  // racer-photo, car-photo
     var repo = g_action_on_barcode == "racer-photo" ? "head" : "car";
@@ -958,9 +1004,7 @@ function make_table_row(racer, xbs) {
                  .attr('data-on-text', 'Yes')
                  .attr('data-off-text', 'No')
                  // prop onchange doesn't seem to allow a string, but attr does
-                 .attr('onchange', 'handlechange_passed(this, ' +
-                       JSON.stringify(racer.firstname + ' ' + racer.lastname) +
-                       ')'));
+                 .attr('onchange', 'handlechange_passed(this, event)'));
   if (racer.scheduled) {
     if (racer.passed) {
       checkin.append(' Racing!');

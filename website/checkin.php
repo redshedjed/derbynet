@@ -52,20 +52,14 @@ function column_header($text, $o) {
   return "<a data-order='".$o."' href='#'>".$text."</a>";
 }
 
-// Under each header is a filter for its column: a text box, or a list of
-// choices (value => text).  js/checkin.js shows only the rows that match them
-// all, and the search box.
-function column_filter($name, $label, $choices = false) {
-  $attrs = " class='column-filter not-mobile' data-filter='".$name."'"
-      ." aria-label='Filter by ".$label."'";
-  if ($choices === false) {
-    return "<input type='text' placeholder='Filter' autocomplete='off'".$attrs."/>";
-  }
-  $html = "<select".$attrs."><option value=''>All</option>";
+// One group of choices in the Filters panel: value => text.  js/checkin.js shows
+// only the racers that match a ticked choice in every group that has any.
+function filter_group($name, $title, $choices) {
+  echo "<fieldset data-filter='".$name."'><legend>".$title."</legend><div class='filter-choices'>";
   foreach ($choices as $value => $text) {
-    $html .= "<option value='".$value."'>".$text."</option>";
+    echo "<label><input type='checkbox' value='".$value."'/><span>".$text."</span></label>";
   }
-  return $html."</select>";
+  echo "</div></fieldset>\n";
 }
 ?><!DOCTYPE html>
 <html>
@@ -118,16 +112,6 @@ var g_photo_aspects = <?php echo photo_aspects_json(); ?>;
 var g_preferred_urls = <?php echo json_encode(preferred_urls(/*use_https=*/true),
                                               JSON_HEX_TAG | JSON_HEX_AMP | JSON_PRETTY_PRINT); ?>;
 
-// The page doesn't scroll; the table does, filling what's left below the
-// banner and toolbar (less the table card's bottom margin).
-function set_checkin_table_height() {
-  var div = $("#main-checkin-table-div");
-  div.outerHeight(
-      $(window).height() - $(".banner").outerHeight(true) - $("#top-buttons").outerHeight(true)
-      - (div.outerHeight(true) - div.outerHeight()));
-}
-$(function() { set_checkin_table_height(); });
-$(window).on('resize', set_checkin_table_height);
 </script>
 <script type="text/javascript" src="js/mobile.js"></script>
 <script type="text/javascript" src="js/dashboard-ajax.js"></script>
@@ -139,63 +123,63 @@ $(window).on('resize', set_checkin_table_height);
 <script type="text/javascript" src="js/photo-capture-modal.js"></script>
 <script type="text/javascript" src="js/checkin.js"></script>
 </head>
-<body>
+<body class="fill-page">
 <?php
 make_banner('Racer Check-In');
 ?>
 
 <div id="top-buttons" class="toolbar page-toolbar">
-  <button type="button" id="barcode-button" class="btn btn-secondary"
-      title="Barcode scanning" onclick="handle_barcode_button_click()">
-    <img src="img/barcode.png" alt="Barcode"/>
-  </button>
-  <input id="mobile-button" type="button" class="btn btn-secondary" value="Mobile"
-      title="Check in from a phone" onclick="handle_qrcode_button_click()"/>
-  <div id="racer-search" role="search">
-    <input id="racer-search-text" type="text" class="not-mobile" autocomplete="off"
-        placeholder="Search racers" aria-label="Search racers"/>
-    <span id="racer-count" role="status"></span>
-    <input id="clear-filters" type="button" class="btn btn-secondary" value="Clear"
-        title="Clear the search and all the column filters"
-        onclick="clear_search_and_filters()"/>
+  <div class="toolbar-group">
+    <button type="button" id="barcode-button" class="btn btn-secondary"
+        title="Barcode scanning" onclick="handle_barcode_button_click()">
+      <img src="img/barcode.png" alt="Barcode"/>
+    </button>
+    <input id="mobile-button" type="button" class="btn btn-secondary" value="Mobile"
+        title="Check in from a phone" onclick="handle_qrcode_button_click()"/>
   </div>
-  <span class="toolbar-spacer"></span>
-  <input class="bulk_button btn btn-secondary"
+  <div id="racer-search" role="search">
+    <input id="racer-search-text" type="search" autocomplete="off"
+        placeholder="Search by name, car number or den" aria-label="Search racers"/>
+    <button type="button" id="filters-button" class="btn btn-secondary"
+        onclick="show_filters_panel()">Filters<span id="filters-count"
+        class="badge badge-brand hidden"></span></button>
+  </div>
+  <div class="toolbar-group toolbar-group-right">
+    <input class="bulk_button btn btn-secondary"
         type="button" value="Bulk"
         onclick='show_bulk_form();'/>
 <?php if (have_permission(REGISTER_NEW_RACER_PERMISSION)) { ?>
-  <input type="button" class="btn" value="New Racer"
+    <input type="button" class="btn" value="New Racer"
         onclick='show_new_racer_form();'/>
 <?php } ?>
+  </div>
 </div>
 
-<div id="main-checkin-table-div">
+<!-- How many racers are showing, and the filters in use: click one to remove it -->
+<div id="filter-status">
+  <span id="racer-count" role="status"></span>
+  <span id="active-filters"></span>
+  <button type="button" id="clear-filters" class="hidden"
+      onclick="clear_search_and_filters()">Clear all</button>
+</div>
+
+<div id="main-checkin-table-div" class="page-panel">
 <table id="main-checkin-table" class="main_table table">
 <thead>
   <tr>
     <th><?php
       $partition_label = htmlspecialchars(partition_label(), ENT_QUOTES, 'UTF-8');
       echo column_header($partition_label, 'partition');
-      // js/checkin.js adds the choices
-      echo column_filter('partition', $partition_label, []);
     ?></th>
-    <th><?php echo column_header('Car Number', 'car').column_filter('car', 'car number'); ?></th>
-    <th><span>Photo</span><?php
-      echo column_filter('photo', 'photo', ['no-head' => 'No racer photo',
-                                            'no-car' => 'No car photo',
-                                            'both' => 'Has both']);
-    ?></th>
-    <th><?php echo column_header('Last Name', 'name').column_filter('lastname', 'last name'); ?></th>
-    <th><?php echo column_header('First Name', 'first').column_filter('firstname', 'first name'); ?></th>
-    <th><?php echo column_header('Car Name', 'carname').column_filter('carname', 'car name'); ?></th>
-    <th><?php
-      echo column_header('Passed?', 'passed')
-          .column_filter('passed', 'passed', ['yes' => 'Yes', 'no' => 'No']);
-    ?></th>
+    <th><?php echo column_header('Car Number', 'car'); ?></th>
+    <th>Photo</th>
+    <th><?php echo column_header('Last Name', 'name'); ?></th>
+    <th><?php echo column_header('First Name', 'first'); ?></th>
+    <th><?php echo column_header('Car Name', 'carname'); ?></th>
+    <th><?php echo column_header('Checked In?', 'passed'); ?></th>
     <?php if ($xbs) {
         $xbs_label = htmlspecialchars($xbs_award_name, ENT_QUOTES, 'UTF-8');
-        echo '<th><span>'.$xbs_label.'</span>'
-            .column_filter('xbs', $xbs_label, ['yes' => 'Yes', 'no' => 'No']).'</th>';
+        echo '<th>'.$xbs_label.'</th>';
     } ?>
   </tr>
 </thead>
@@ -204,8 +188,39 @@ make_banner('Racer Check-In');
 
 </tbody>
 </table>
-<p id="no-matching-racers" class="hidden">No racers match the search and filters.</p>
+<div id="no-matching-racers" class="hidden">
+  <p>No racers match.</p>
+  <button type="button" class="btn btn-secondary"
+      onclick="clear_search_and_filters()">Clear search and filters</button>
 </div>
+</div>
+
+<!-- The Filters panel.  Choices apply as they're ticked. -->
+<dialog id="filters-panel" aria-labelledby="filters-title">
+  <div class="filters-head">
+    <h2 id="filters-title">Filters</h2>
+    <button type="button" class="filters-close" aria-label="Close"
+        onclick="close_filters_panel()">&#215;</button>
+  </div>
+  <div class="filters-body">
+<?php
+  filter_group('partition', $partition_label, []);  // js/checkin.js adds the choices
+  filter_group('passed', 'Check-in', ['yes' => 'Checked in', 'no' => 'Not checked in']);
+  filter_group('photo', 'Photos', ['no-head' => 'Needs racer photo',
+                                   'no-car' => 'Needs car photo',
+                                   'both' => 'Has both']);
+  if ($xbs) {
+    filter_group('xbs', $xbs_label, ['yes' => 'Yes', 'no' => 'No']);
+  }
+?>
+  </div>
+  <div class="filters-foot">
+    <button type="button" id="filters-clear" class="btn btn-secondary"
+        onclick="clear_filters()">Clear filters</button>
+    <button type="button" id="filters-show" class="btn"
+        onclick="close_filters_panel()">Show racers</button>
+  </div>
+</dialog>
 
 <?php
 
@@ -328,6 +343,17 @@ mobile_select_refresh($("#bulk_who"));
   <input id="edit_racer" type="hidden" name="racer" value=""/>
 
 </form>
+</div>
+
+<!-- After checking a racer in with the switch -->
+<div id="checked_in_modal" class="modal_dialog hidden block_buttons">
+  <form>
+    <h2>Checking in <span id="checked_in_name"></span></h2>
+    <p>Mark the bottom of the car with number</p>
+    <p id="checked_in_number"></p>
+    <p>and draw an arrow to indicate which side is the front.</p>
+    <input type="submit" id="checked_in_ok" value="OK"/>
+  </form>
 </div>
 
 <div id='photo_modal' class="modal_dialog hidden block_buttons">

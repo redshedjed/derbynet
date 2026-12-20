@@ -99,6 +99,10 @@ async function main() {
     if ((await page.$eval(box, el => el.checked)) == passedBefore) {
       fail('Check-in switch did not change state');
     }
+    if (!passedBefore) {
+      await page.click('#checked_in_ok');  // The pop-up about marking the car
+      await page.waitForSelector('#modal_background', {hidden: true});  // It fades
+    }
     check(await clickSwitch(box, 'racer.pass'), 'racer.pass', 'Check-in switch, set back');
     if ((await page.$eval(box, el => el.checked)) != passedBefore) {
       fail('Check-in switch did not return to its original state');
