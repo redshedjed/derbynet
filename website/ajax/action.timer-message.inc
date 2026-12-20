@@ -8,6 +8,7 @@ require_once('inc/replay.inc');
 require_once('inc/remote-start.inc');
 require_once('inc/events.inc');
 require_once('inc/timer-flags.inc');
+require_once('inc/timer-config.inc');
 require_once('inc/event-lane-details.inc');
 require_once('inc/timer-logging.inc');
 
@@ -94,6 +95,9 @@ if (have_permission(TIMER_MESSAGE_PERMISSION)) {
       write_raceinfo('timer-agent', $_SERVER['HTTP_USER_AGENT']);
     }
     echo "\n  <success/>\n";
+    if ($accept) {
+      send_timer_config();
+    }
     echo "    <query/>\n";
   } else if ($message == 'IDENTIFIED') {
     if (isset($_POST['lane_count']) && $_POST['lane_count'] > 0) {

@@ -34,7 +34,8 @@ Then browse to `http://localhost/`. The first visit walks you through setting
 up the database.
 
 That folder holds each event's database and photos, and DerbyNet's own
-configuration (`config-database.inc`, `config-roles.inc`).
+configuration (`config-database.inc`, `config-roles.inc`,
+`config-timer.json`).
 
 To stop it: `docker stop derbynet`. To start it again: `docker start
 derbynet`.

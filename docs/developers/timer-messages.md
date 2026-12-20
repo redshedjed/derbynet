@@ -52,7 +52,8 @@ the start gate (see [Remote start](#remote-start)).
 
 Sent once after logging in: the interface is running and looking for the
 timer. Optional `interface` and `build` parameters name the interface and its
-version, for the server to show.
+version, for the server to show. The reply carries an `<assign-flag>` for each
+timer setting saved in the server's `config-timer.json`.
 
 ### `message=IDENTIFIED`
 

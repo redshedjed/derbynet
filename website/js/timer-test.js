@@ -88,16 +88,14 @@ function open_timer_settings_modal(data) {
   }
   
   var flags = data.flags;
-  $("#timer_settings_modal_flags").empty();
-  for (var i = 0; i < flags.length; ++i) {
-    var f = flags[i];
-    $("#timer_settings_modal_flags").append(
-      $("<tr/>")
-        .append($("<td/>").text(f.name))
-        .append($("<td/>").text(f.description))
-        .append(make_flag_control(f, $("<td/>")))
-    );
-  }
+  g_setting_changes = {};
+  $("#timer_settings_modal .setting-status").text("").removeClass("applied waiting problem");
+  $("#timer_settings_hint").toggleClass('hidden', flags.length == 0);
+  $("#timer_settings_empty").toggleClass('hidden', flags.length != 0);
+  var details = data['timer-details'] || {};
+  var timer_name = details.human || details.type || '';
+  $("#timer_settings_timer").text(timer_name && flags.length ? "For your timer: " + timer_name : "");
+  render_timer_settings($("#timer_settings_modal_flags"), flags, timer_name, send_flag_change);
 
   flipswitch($("#timer_settings_modal").find("input[type='checkbox']"));
   mobile_select_refresh($("#timer_settings_modal select"));
@@ -113,85 +111,143 @@ $(document).ajaxSuccess(function(event, xhr, settings, data) {
   }
 });
 
-function on_port_change(evt) {
-  $.ajax('action.php',
-         {type: 'POST',
-          data: {action: 'timer.assign-port',
-                 port: $("#timer_settings_port select")
-                        .find('option:selected').attr('value')
-                }});
-}
-$(function() { $("#timer_settings_port select").on('change', on_port_change); });
+// Each change in the Timer Settings window is sent as soon as it's made, and a
+// note beside it says how far it's got.  The server hands the change to the
+// timer, and the timer then reports its settings back; only then does the note
+// say "Applied".
+//
+// Keys are 'flag:<name>', 'port' or 'device'; each value is
+// {status:  the element for the note,
+//  value:   the new value, as a string,
+//  revert:  function to put the control back if the change is refused,
+//  sent_at: when the server accepted the change, or 0 until then}
+var g_setting_changes = {};
+var g_settings_poll_timeout = 0;
 
-function on_device_change(evt) {
-  $.ajax('action.php',
-         {type: 'POST',
-          data: {action: 'timer.assign-device',
-                 device: $("#timer_settings_device select")
-                           .find('option:selected').attr('value')
-                }});
-}
-$(function() { $("#timer_settings_device select").on('change', on_device_change); });
+var SETTINGS_POLL_MS = 400;
+// How long to wait before mentioning that the timer hasn't responded
+var SETTINGS_SLOW_MS = 5000;
 
-function on_flag_change_bool(evt) {
-  $.ajax('action.php',
-         {type: 'POST',
-          data: {action: 'timer.assign-flag',
-                 flag: $(evt.target).attr('data-flag'),
-                 value: $(evt.target).is(':checked') ? 'true' : 'false'
-                }});
-  close_modal("#timer_settings_modal");
-}
+function send_setting_change(key, status, value, data, revert) {
+  var change = {status: status, value: value, revert: revert, sent_at: 0};
+  g_setting_changes[key] = change;
+  show_setting_status(status, "waiting", "Applying\u2026");
 
-function on_flag_input_text(evt) {
-  var target = $(evt.target);
-  target.closest('td').find('div.controls')
-    .toggleClass('hidden', target.val() == target.attr('original'));
-}
-function on_flag_check(evt) {
-  var target = $(evt.target);
-  var input = target.closest('td').find('input[type="text"]');
-  $.ajax('action.php',
-         {type: 'POST',
-          data: {action: 'timer.assign-flag',
-                 flag: input.attr('data-flag'),
-                 value: input.val()
-                }});
-  close_modal("#timer_settings_modal");
-}
-function on_flag_cross(evt) {
-  var target = $(evt.target);
-  var input = target.closest('td').find('input[type="text"]');
-  input.val(input.attr('original'));
-  on_flag_input_text({target: input});
-}
-
-function make_flag_control(f, td) {
-  var t = f.type;
-  if (t == 'bool') {
-    td.append($('<input type="checkbox" class="flipswitch"'
-                + (f.value != 'false' ? ' checked="checked"' : '')
-                + '/>')
-              .attr('data-flag', f.name)
-              .on('change', on_flag_change_bool));
-  } else if (t == 'string' || t == 'int' || t == 'long') {
-    // td.append($("<p/>").text(f.getAttribute('value')))
-    //   .append($("<input type='button' value='Edit'/>"));
-    td.append($("<input type='text'/>")
-              .attr('data-flag', f.name)
-              .attr('value', f.value)
-              .attr('original', f.value)
-              .on('input change', on_flag_input_text)
-              .css('width', '160px'));  // TODO
-    td.append($("<div class='controls hidden'></div>")
-              .append($("<img src='img/small-check.png'/>").on('click', on_flag_check))
-              .append("&nbsp;")
-              .append($("<img src='img/small-cross.png'/>").on('click', on_flag_cross)));
-  } else {
-    td.text(f.getAttribute('value'));
+  function refused(text) {
+    if (g_setting_changes[key] === change) {  // i.e., not changed again since
+      delete g_setting_changes[key];
+      change.revert();
+      show_setting_status(status, "problem", text);
+    }
   }
-  return td;
+  $.ajax('action.php',
+         {type: 'POST',
+          data: data,
+          success: function(data) {
+            if (data && data.outcome && data.outcome.summary == 'failure') {
+              refused("Not changed");
+              return;
+            }
+            change.sent_at = Date.now();
+            change.unsaved = data && data.saved === false;
+            poll_setting_changes();
+          },
+          error: function() {
+            refused("Not changed: couldn't reach the server");
+          }});
 }
+
+// While any change is waiting for the timer, keep asking how it's getting on.
+function poll_setting_changes() {
+  clearTimeout(g_settings_poll_timeout);
+  if (Object.keys(g_setting_changes).length == 0 ||
+      !g_modal_dialogs.includes("#timer_settings_modal")) {
+    return;
+  }
+  var asked_at = Date.now();
+  $.ajax('action.php',
+         {type: 'GET',
+          data: {query: 'timer.settings'},
+          success: function(data) { update_setting_changes(data, asked_at); },
+          complete: function() {
+            clearTimeout(g_settings_poll_timeout);
+            g_settings_poll_timeout = setTimeout(poll_setting_changes, SETTINGS_POLL_MS);
+          }});
+}
+
+function update_setting_changes(data, asked_at) {
+  Object.keys(g_setting_changes).forEach(function(key) {
+    var change = g_setting_changes[key];
+    if (change.sent_at == 0 || asked_at < change.sent_at) {
+      return;  // This answer may be from before the change
+    }
+    var pending;
+    var done;
+    if (key == 'port' || key == 'device') {
+      // The timer doesn't report which port or device it's using, so being
+      // handed over is as much as can be known.
+      pending = data[key + '-pending'];
+      done = !pending;
+    } else {
+      var flag = (data.flags || []).find(function(f) { return 'flag:' + f.name == key; });
+      pending = flag && flag.hasOwnProperty('pending');
+      done = flag && !pending && flag.value == change.value;
+    }
+    if (done) {
+      delete g_setting_changes[key];
+      if (change.unsaved) {
+        show_setting_status(change.status, "problem", SETTING_UNSAVED);
+      } else {
+        show_setting_status(change.status, "applied",
+                            key.startsWith('flag:') ? "\u2713 Applied" : "\u2713 Sent to timer");
+      }
+    } else if (Date.now() - change.sent_at > SETTINGS_SLOW_MS) {
+      show_setting_status(change.status, "waiting",
+                          pending
+                          ? "Saved. Waiting for the timer to connect."
+                          : "Sent, but the timer hasn't confirmed it.");
+    }
+  });
+}
+
+// For the port and device choices
+function on_timer_select_change(key, action) {
+  var select = $("#timer_settings_" + key + " select");
+  var value = select.val();
+  var previous = select.data('previous') || '';
+  var data = {action: action};
+  data[key] = value;
+  select.data('previous', value);
+  send_setting_change(key, $("#timer_settings_" + key + " .setting-status"), value, data,
+                      function() {
+                        select.val(previous).data('previous', previous);
+                        mobile_select_refresh(select);
+                      });
+}
+$(function() {
+  $("#timer_settings_port select").on('change', function() {
+    on_timer_select_change('port', 'timer.assign-port');
+  });
+  $("#timer_settings_device select").on('change', function() {
+    on_timer_select_change('device', 'timer.assign-device');
+  });
+});
+
+function send_flag_change(input, value, revert) {
+  var name = input.attr('data-flag');
+  send_setting_change('flag:' + name, setting_status_for(input), value,
+                      {action: 'timer.assign-flag',
+                       flag: name,
+                       value: value},
+                      revert);
+}
+
+// The Race Dashboard's Settings button links straight to the window.
+$(function() {
+  if (window.location.hash == '#settings') {
+    handle_timer_settings_button();
+  }
+});
 
 function handle_start_race_button() {
   $.ajax('action.php',

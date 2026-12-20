@@ -23,6 +23,13 @@ function create_timer_settings_table() {
 // Refresh the TimerSettings table with flag values reported from the timer.
 function decode_timer_flags($params) {
   global $db;
+  // All in one transaction, so a change the user makes meanwhile can't fall
+  // between the delete and the inserts, and be lost.
+  $in_transaction = false;
+  try {
+    $in_transaction = $db->beginTransaction();
+  } catch (PDOException $p) {
+  }
   try {
     execute_once('DELETE FROM TimerSettings WHERE pending IS NULL');
     foreach ($params as $p => $v) {
@@ -54,7 +61,13 @@ function decode_timer_flags($params) {
                            ':desc' => $v));
       }
     }
+    if ($in_transaction) {
+      $db->commit();
+    }
   } catch (PDOException $p) {
+    if ($in_transaction) {
+      $db->rollBack();
+    }
   }
 }
 
@@ -65,11 +78,13 @@ function decode_timer_flags($params) {
 function send_timer_assignments() {
   global $db;
   try {
-    $stmt = $db->prepare('SELECT kind, key, pending FROM TimerSettings'
+    $stmt = $db->prepare('SELECT settingid, kind, key, pending FROM TimerSettings'
                          .' WHERE pending IS NOT NULL');
     $stmt->execute(array());
+    $rows = $stmt->fetchAll();
+    $stmt->closeCursor();
     $any_assigned = false;
-    foreach ($stmt as $row) {
+    foreach ($rows as $row) {
       $any_assigned = true;
       if ($row['kind'] == 'flag') {
         echo "<assign-flag flag=\"$row[key]\" value=\"";
@@ -94,9 +109,19 @@ function send_timer_assignments() {
       }
     }
     if ($any_assigned) {
-      execute_once('UPDATE TimerSettings SET pending = NULL');
-      execute_once('DELETE FROM TimerSettings WHERE kind = :kind',
-                   array(':kind' => 'pending-device'));
+      // Clear only what was just sent: the user may have made another change
+      // since the SELECT, and that one still has to go out.
+      foreach ($rows as $row) {
+        if ($row['kind'] == 'pending-device') {
+          execute_once('DELETE FROM TimerSettings WHERE settingid = :id',
+                       array(':id' => $row['settingid']));
+        } else {
+          execute_once('UPDATE TimerSettings SET pending = NULL'
+                       .' WHERE settingid = :id AND pending = :pending',
+                       array(':id' => $row['settingid'],
+                             ':pending' => $row['pending']));
+        }
+      }
       // After sending any changes, ask the timer to send back a FLAGS message
       // to report the full set of flag values, to be recorded in
       // decode_timer_flags.

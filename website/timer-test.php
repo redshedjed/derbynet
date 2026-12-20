@@ -20,12 +20,14 @@ $timer_state_status = expand_timer_state_status(new TimerState());
 <title>Timer</title>
 <?php require('inc/stylesheet.inc'); ?>
 <link rel="stylesheet" type="text/css" href="css/mobile.css"/>
+<link rel="stylesheet" type="text/css" href="css/timer-settings.css"/>
 <link rel="stylesheet" type="text/css" href="css/timer-test.css"/>
 <script type="text/javascript" src="js/jquery.js"></script>
 <script type="text/javascript" src="js/jquery-migrate.js"></script>
 <script type="text/javascript" src="js/mobile.js"></script>
 <script type="text/javascript" src="js/ajax-setup.js"></script>
 <script type="text/javascript" src="js/modal.js"></script>
+<script type="text/javascript" src="js/timer-settings.js"></script>
 <script type="text/javascript" src="js/timer-test.js"></script>
 <script type="text/javascript">
 $(function() {
@@ -64,6 +66,9 @@ $(function() {
     <h3 class="card-title">Timer Status</h3>
     <p><b id="timer_status_text">Timer status not yet updated</b></p>
     <div id="timer-details"></div>
+    <div id="timer_settings_button_div" class="block_buttons">
+      <input type="button" value="Timer Settings" onclick="handle_timer_settings_button()"/>
+    </div>
   </div>
 </div>
 
@@ -98,10 +103,6 @@ $(function() {
     </tr>
   </table>
 
-  <div id="timer_settings_button_div" class="block_buttons">
-    <input type="button" value="Timer Settings" onclick="handle_timer_settings_button()"/>
-  </div>
-
   <div id="start_race_button_div" class="block_buttons hidden">
     <input type="button" value="Start Race" onclick="handle_start_race_button()"/>
   </div>
@@ -114,17 +115,25 @@ $(function() {
 </div><!-- timer_test_page -->
 
 <div id='timer_settings_modal' class='modal_dialog wide_modal hidden block_buttons'>
+  <h3>Timer Settings</h3>
+  <p id="timer_settings_timer"></p>
+  <p id="timer_settings_hint">Changes take effect right away, and are remembered.</p>
+  <p id="timer_settings_empty" class="hidden">No settings to show yet.
+    They appear here once a timer has connected.</p>
+
   <div id='timer_settings_port_and_device'>
     <div id='timer_settings_port'>
       <select></select>
+      <div class="setting-status" role="status"></div>
     </div>
     <div id='timer_settings_device'>
       <select></select>
+      <div class="setting-status" role="status"></div>
     </div>
   </div>
 
-  <table id="timer_settings_modal_flags"></table>
-  <input type="button" value="Cancel"
+  <div id="timer_settings_modal_flags"></div>
+  <input type="button" value="Close"
       onclick='close_modal("#timer_settings_modal");'/>
 </div>
 

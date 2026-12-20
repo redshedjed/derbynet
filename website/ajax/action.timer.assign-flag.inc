@@ -1,6 +1,12 @@
 <?php
 
 // $_POST['flag'], $_POST['value']
+//
+// The change is sent to the timer, and saved in config-timer.json for the next
+// time the timer interface starts.  'saved' in the reply is false if it couldn't
+// be saved; it's still sent.
+
+require_once('inc/timer-config.inc');
 
 if (!have_permission(CONTROL_RACE_PERMISSION)) {
   json_not_authorized();
@@ -18,6 +24,7 @@ try {
 } catch (PDOException $p) {
 }
 
+json_out('saved', save_timer_config_flag($_POST['flag'], $_POST['value']));
 json_success();
 
 ?>

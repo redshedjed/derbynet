@@ -108,6 +108,10 @@ class Flag {
     if (this.on_apply_fn) {
       this.on_apply_fn(this.value);
     }
+    // Some flags decide whether there's a remote start to offer
+    if (g_timer_proxy && g_host_poller) {
+      g_host_poller.offer_remote_start(g_timer_proxy.has_remote_start());
+    }
   }
 
 

@@ -56,13 +56,23 @@ Adding a timer means adding an entry there.
 
 - **Number of lanes, and unused lanes**: Settings > Track and Timer. Unused
   lanes are masked off on the timer for every heat.
-- **The timer's own options**: the **Timer Testing** page (the **Test** button
-  in the Race Dashboard's timer panel). For example:
-  - *FastTrack automatic gate release*: turn this on if a MicroWizard light
+- **The timer's own options**: the **Settings** button in the Race Dashboard's
+  timer panel, or **Timer Settings** on the Timer Testing page. The settings
+  that matter to your timer come first; troubleshooting ones, and any your timer
+  doesn't use, are folded away below. Changes take effect right away. For
+  example:
+  - *Automatic gate release is installed*: turn this on if a MicroWizard light
     tree and automatic gate release is fitted. Without it, DerbyNet's handling
     of the laser reset opens the gate as soon as a heat is staged.
-  - *Ignore place*, *minimum gate time* (ignore gate flickers shorter than
-    this), *reset after start*, and others; each is described on the page.
+  - *Ignore brief gate movements*: raise this if heats start by themselves while
+    cars are being staged.
+
+  Changes are kept in `config-timer.json`, in the server's configuration
+  directory beside `config-roles.inc` (see
+  [Roles and passwords](roles-and-passwords.md)), and sent to the timer interface
+  each time it starts. They stay the same from one event to the next, and a
+  standby copies them. To go back to the defaults, delete the file and restart the
+  timer interface.
 
 ## Starting a heat from the Race Dashboard
 

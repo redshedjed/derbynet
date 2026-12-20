@@ -1,6 +1,5 @@
 /* Timer Testing (timer-test.php).  Two columns: on the left the timer's
-   status, Simulate Racing, and the lanes (with Timer Settings, Start Race
-   and Fake Timer); on the right the timer log, which js/timer-test.js sizes
+   status and Timer Settings, Simulate Racing, and the lanes (with Start Race and Fake Timer); on the right the timer log, which js/timer-test.js sizes
    to reach the bottom of the window. */
 
 .timer_test_page {
@@ -164,7 +163,25 @@ table#lanes td.time {
 
 #timer_settings_modal {
   top: 10px;
-  width: 800px;
+  width: 720px;
+  max-width: 94vw;
+  box-sizing: border-box;
+}
+#timer_settings_modal h3 {
+  margin: 0 0 var(--space-1) 0;
+  text-align: center;
+}
+#timer_settings_timer,
+#timer_settings_hint,
+#timer_settings_empty {
+  margin: 0 0 var(--space-3) 0;
+  text-align: center;
+  color: var(--color-text-muted);
+}
+#timer_settings_timer {
+  margin-bottom: var(--space-1);
+  font-weight: var(--weight-semibold);
+  color: var(--color-text);
 }
 #timer_settings_port,
 #timer_settings_device {
