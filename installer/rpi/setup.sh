@@ -197,8 +197,18 @@ sed -e 's/@PHP_START@/<?php/' -e 's/@PHP_END@/?>/' \
     "$REPO/templates/timer.html" > "$REPO/website/timer.php"
 
 
-sudo mkdir -p "$WWW/local" /var/lib/derbynet/imagery /var/lib/derbynet/slides
-sudo rsync -a --delete --exclude=/local/ "$REPO/website/" "$WWW/"
+USER_IMAGES=/var/lib/derbynet/user_images
+sudo mkdir -p "$WWW/local" /var/lib/derbynet/imagery /var/lib/derbynet/slides "$USER_IMAGES"
+# Den emblems are kept with the data, where the website can save uploads, updates
+# leave them alone, and a standby copies them.  First any already in either place:
+for d in "$WWW/user_images" "$REPO/website/user_images" ; do
+    if [ -d "$d" ] && [ ! -L "$d" ] ; then
+        sudo rsync -a --ignore-existing "$d/" "$USER_IMAGES/"
+    fi
+done
+[ -L "$WWW/user_images" ] || sudo rm -rf "$WWW/user_images"
+sudo rsync -a --delete --exclude=/local/ --exclude=/user_images "$REPO/website/" "$WWW/"
+sudo ln -sfn "$USER_IMAGES" "$WWW/user_images"
 sudo cp "$REPO/installer/nginx-configs/index.html" /var/www/html/index.html
 # On a live server, SQLite creates and deletes -journal files in the data
 # directory while this runs, so a file can vanish mid-walk; don't let that abort

@@ -166,7 +166,7 @@ server refuses another, such as the timer page opened on a laptop. See
 
 ## 7. A standby, and what to do if the server fails
 
-A standby keeps a copy of the server's database and photos, at most about 40
+A standby keeps a copy of the server's database, photos and emblems, at most about 40
 seconds old. To set one up, give it the `standby` role, and set the same
 `SYNC_PASSWORD` in `derbynet.conf` on **both** the server and the standby.
 Without it, the standby can't copy anything.

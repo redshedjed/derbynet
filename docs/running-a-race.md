@@ -142,5 +142,6 @@ Each event's data is in its own folder: on a Raspberry Pi server,
 - `logs/`: timer logs, when they're turned on
 - `imagery/`, `slides/`: your own images for kiosks and the slideshow
 
-The `imagery` and `slides` folders directly in `/var/lib/derbynet` apply to
+The `imagery`, `slides` and `user_images` (den emblems) folders directly in
+`/var/lib/derbynet` apply to
 every event. A standby copies all of this.
