@@ -102,6 +102,10 @@ for d in "$HOME/derbynet" "$HOME"/*/ "$HOME"/*/*/ ; do
 done
 `;
 
+// Only one git fetch at a time: the update window's check may still be running
+// when the update starts, and git gives up at once if another has the repository.
+const FETCH_LOCK = '"$(git rev-parse --git-dir)/pi-manager.lock"';
+
 function checkBranch(branch: string): void {
   if (branch !== '' && !BRANCH.test(branch)) throw new Error('That isn\'t a branch name: ' + branch);
 }
@@ -115,7 +119,7 @@ cd "$REPO" || exit 1
 BRANCH=${quote(branch)}
 [ -n "$BRANCH" ] || BRANCH=$(git branch --show-current)
 [ -n "$BRANCH" ] || { echo "It isn't on a branch" >&2 ; exit 1 ; }
-timeout 40 git fetch -q origin 2>/dev/null || { echo "Can't reach GitHub" >&2 ; exit 1 ; }
+timeout 40 flock ${FETCH_LOCK} git fetch -q origin 2>/dev/null || { echo "Can't reach GitHub" >&2 ; exit 1 ; }
 git rev-parse -q --verify "origin/$BRANCH" >/dev/null || { echo "GitHub has no branch $BRANCH" >&2 ; exit 1 ; }
 echo "$BRANCH $(git rev-list --count "HEAD..origin/$BRANCH") $(git diff --name-only HEAD "origin/$BRANCH" -- . ':!pi-manager' ':!testing' ':!docs' ':!.github' | wc -l) $(git rev-parse HEAD)"`;
 }
@@ -155,7 +159,18 @@ if ! git diff --quiet HEAD -- ${TEMPLATE} ; then
 fi
 CHANGES=$(git status --porcelain --untracked-files=no)
 [ -z "$CHANGES" ] || { echo "Files here have been changed by hand, so it was left alone:" ; echo "$CHANGES" ; exit 1 ; }
-git fetch origin || { echo "Couldn't reach GitHub. Does this Pi have internet access?" ; exit 1 ; }
+# Something else may be using git too, such as someone logged in: give it a little while
+for TRY in 1 2 3 4 5 6 ; do
+    OUT=$(LC_ALL=C flock -w 60 ${FETCH_LOCK} git fetch origin 2>&1) && break
+    case "$OUT" in
+        ""|*".lock': File exists"*) WHY="Something else on this Pi is using git in $REPO. Try again in a minute. If it keeps happening, restart this Pi, then delete the .lock file named above." ;;
+        *) WHY="Couldn't fetch from GitHub. Does this Pi have internet access?" ; TRY=6 ;;
+    esac
+    [ "$TRY" = 6 ] && { echo "$OUT" ; echo "$WHY" ; exit 1 ; }
+    [ "$TRY" = 1 ] && echo "Waiting for another git command on this Pi to finish..."
+    sleep 3
+done
+[ -z "$OUT" ] || echo "$OUT"
 BRANCH=${quote(branch)}
 if [ -n "$BRANCH" ] ; then git checkout "$BRANCH" || exit 1 ; fi
 git merge --ff-only "@{upstream}" || { echo "Couldn't update branch $(git branch --show-current)." ; exit 1 ; }
