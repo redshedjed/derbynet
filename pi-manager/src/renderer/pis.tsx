@@ -19,15 +19,15 @@ function RoleTag({ pi, role }: { pi: PiView; role: string }) {
 
 const POWER = { low: 'Low', dipped: 'Dipped', ok: 'OK' };
 
-export function Card({ pi, now, shot, open, view }: { pi: PiView; now: number; shot: Shot | undefined; open(): void; view(): void }) {
+export function Card({ pi, selected, now, shot, open, view }: { pi: PiView; selected: boolean; now: number; shot: Shot | undefined; open(): void; view(): void }) {
   const level = levelOf(pi), s = pi.snapshot, live = pi.link === 'online';
   const about = (re: RegExp): Level => live ? worst(pi.problems.filter(p => re.test(p.key))) : 'unknown';
   const top = pi.problems[0], volts = power(s?.throttled ?? null);
-  return <article className={'card ' + level + (live ? '' : ' stale')}>
+  return <article className={'card ' + level + (live ? '' : ' stale') + (selected ? ' selected' : '')}>
     <div className="card-top">
       <Board />
       <div className="card-title">
-        <h3 title={pi.name}><button className="card-open" onClick={open}>{pi.name}</button></h3>
+        <h3 title={pi.name}><button className="card-open" aria-current={selected || undefined} onClick={open}>{pi.name}</button></h3>
         <p>{s ? shortModel(s.model) : pi.host}</p>
       </div>
       <span className={'pill ' + level}>{statusText(pi)}</span>
@@ -55,6 +55,34 @@ export function Card({ pi, now, shot, open, view }: { pi: PiView; now: number; s
   </article>;
 }
 
+/** Its name, and a way to change it. */
+function Name({ pi }: { pi: PiView }) {
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState('');
+  const [error, setError] = useState('');
+  const rename = async (label: string) => {
+    const r = await window.api.renamePi(pi.id, label);
+    if (r.ok) setEditing(false);
+    setError(r.ok ? '' : r.error);
+  };
+  if (editing) {
+    return <form className="rename" onSubmit={e => { e.preventDefault(); void rename(text); }}>
+      <input aria-label="Name" autoFocus value={text} maxLength={60} placeholder={pi.snapshot?.hostname || pi.host}
+        onFocus={e => e.target.select()} onChange={e => setText(e.target.value)}
+        onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); setEditing(false); } }} />
+      <button className="primary">Save</button>
+      <button type="button" className="ghost" onClick={() => setEditing(false)}>Cancel</button>
+      {error && <p className="error">{error}</p>}
+    </form>;
+  }
+  const hostname = pi.snapshot?.hostname || pi.host;
+  return <div className="name">
+    <h2 title={pi.name}>{pi.name}</h2>
+    <button className="ghost" title="Rename" aria-label={'Rename ' + pi.name} onClick={() => { setText(pi.name); setEditing(true); }}><Icon name="pencil" size={16} /></button>
+    {pi.renamed && <button className="ghost" title={'Go back to its host name, ' + hostname} aria-label="Use its host name" onClick={() => void rename('')}><Icon name="eraser" size={16} /></button>}
+  </div>;
+}
+
 function Row({ name, children }: { name: string; children: ReactNode }) {
   return <><dt>{name}</dt><dd>{children}</dd></>;
 }
@@ -67,7 +95,7 @@ export function Details({ pi, now, shot, view, close, edit, run, ask, update, te
   const [error, setError] = useState('');
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !document.querySelector('dialog[open]')) close();
+      if (e.key === 'Escape' && !document.querySelector('dialog[open]') && !(e.target instanceof HTMLInputElement)) close();
     };
     addEventListener('keydown', key);
     return () => removeEventListener('keydown', key);
@@ -77,7 +105,7 @@ export function Details({ pi, now, shot, view, close, edit, run, ask, update, te
 
   return <aside className={'details ' + level} aria-label={pi.name}>
     <header>
-      <Board size={52} /><div><h2>{pi.name}</h2><p>{s?.model || pi.host}</p></div>
+      <Board size={52} /><div><Name key={pi.id} pi={pi} /><p>{s?.model || pi.host}</p></div>
       <button className="ghost" onClick={close} aria-label="Close details"><Icon name="close" /></button>
     </header>
     <div className="toolbar">

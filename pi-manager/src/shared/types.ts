@@ -73,6 +73,8 @@ export interface Alarm extends Problem {
 export interface PiView {
   id: string;
   name: string;
+  /** Given a name here, rather than going by its host name */
+  renamed: boolean;
   host: string;
   ownLogin: boolean;
   username: string;
@@ -191,6 +193,8 @@ export interface Api {
   test(form: PiForm, piId?: string): Promise<TestResult>;
   addPi(form: PiForm, test: TestResult): Promise<Result>;
   editPi(id: string, form: PiForm): Promise<Result>;
+  /** '' goes back to its host name */
+  renamePi(id: string, label: string): Promise<Result>;
   removePi(id: string): Promise<Result>;
   trustIdentity(id: string): Promise<Result>;
   setDefaults(login: Login): Promise<Result>;

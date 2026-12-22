@@ -5,7 +5,7 @@ import type { Api } from '../shared/types.ts';
 const ask = (name: string) => (...args: unknown[]) => ipcRenderer.invoke(name, ...args);
 
 const api = {
-  ...Object.fromEntries(['getState', 'test', 'addPi', 'editPi', 'removePi', 'trustIdentity',
+  ...Object.fromEntries(['getState', 'test', 'addPi', 'editPi', 'renamePi', 'removePi', 'trustIdentity',
     'setDefaults', 'setSettings', 'discover', 'acknowledge',
     'start', 'startUpdate', 'setSyncPassword', 'joinWifi', 'stopJob', 'dismissJob', 'openTerminal',
     'checkUpdates', 'shutDownAll', 'getScreens', 'still', 'openScreen'].map(n => [n, ask(n)])),

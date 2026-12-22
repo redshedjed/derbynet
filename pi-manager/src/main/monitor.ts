@@ -180,7 +180,7 @@ export class Monitor {
       settings, alarms,
       defaults: { username: defaults.username, hasPassword: defaults.secret !== '' },
       pis: [...this.pis.values()].map(p => ({
-        id: p.saved.id, name: p.name, host: p.saved.host,
+        id: p.saved.id, name: p.name, renamed: p.saved.label !== '', host: p.saved.host,
         ownLogin: p.saved.login !== null, username: (p.saved.login ?? defaults).username,
         link: p.link, linkDetail: p.linkDetail, planned: p.planned?.kind ?? null, lastSeen: p.lastSeen, maxTempC: p.maxTempC, cpuPct: p.cpuPct,
         snapshot: p.snapshot,
@@ -293,6 +293,15 @@ export class Monitor {
     saved.login = form.login ? this.store.seal(form.login, saved.login) : null;
     this.store.save();
     this.watch(saved);
+    this.publish();
+    return OK;
+  }
+
+  renamePi(id: string, label: string): Result {
+    const saved = this.store.data.pis.find(p => p.id === id);
+    if (!saved) return no('That Pi is no longer in the list.');
+    saved.label = label.trim().slice(0, 60);
+    this.store.save();
     this.publish();
     return OK;
   }

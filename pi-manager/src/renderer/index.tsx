@@ -118,7 +118,7 @@ function App() {
         ? <section className="empty"><Board size={150} /><h2>No Pis yet</h2>
           <p>{defaults.hasPassword ? 'Search the network for your Pis, or add one by its address.' : 'First save the login your Pis share. You can give any Pi its own later.'}</p>
           <button className="primary" onClick={() => setDialog(defaults.hasPassword ? 'add' : 'settings')}>{defaults.hasPassword ? 'Find a Pi' : 'Set the default login'}</button></section>
-        : <div className="grid">{pis.map(p => <Card key={p.id} pi={p} now={now} shot={shotOf(p.id)} open={() => setSelected(p.id)} view={() => setViewing(p.id)} />)}</div>}
+        : <div className="grid">{pis.map(p => <Card key={p.id} pi={p} selected={p.id === selected} now={now} shot={shotOf(p.id)} open={() => setSelected(p.id)} view={() => setViewing(p.id)} />)}</div>}
       {pi && <Details key={pi.id} pi={pi} now={now} shot={shotOf(pi.id)} view={() => setViewing(pi.id)} close={() => setSelected(null)} edit={() => setDialog('edit')}
         run={a => void run(pi.id, a)} ask={setDialog} update={() => { setUpdating(pi.id); setDialog('update'); }} terminal={() => openTerminal(pi.id, pi.name)}
         editConfig={() => openTerminal(pi.id, pi.name, true)} setSync={setSync} />}
