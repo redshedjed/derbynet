@@ -203,10 +203,33 @@ function updateImage(img, breaker_time) {
   img.attr('src', src.substr(0, src.lastIndexOf('/') + 1) + breaker_time);
 }
 
+// The box drawn, made wider or taller about its middle to the shape set for
+// these photos in Settings, so every cropped photo comes out that shape.  It's
+// moved back inside the picture if it runs off an edge; only if the picture
+// itself is too narrow (or short) is any of the box left out.
+function crop_to_shape(c, ratio, width, height) {
+  if (!(ratio > 0)) return c;
+  var w = c.x2 - c.x, h = c.y2 - c.y;
+  if (w <= 0 || h <= 0) return c;
+  if (w / h < ratio) {
+    w = h * ratio;
+    if (w > width) { w = width; h = w / ratio; }
+  } else {
+    h = w / ratio;
+    if (h > height) { h = height; w = h * ratio; }
+  }
+  var cx = (c.x + c.x2) / 2, cy = (c.y + c.y2) / 2;
+  var x = Math.min(Math.max(cx - w / 2, 0), width - w);
+  var y = Math.min(Math.max(cy - h / 2, 0), height - h);
+  return {x: x, y: y, x2: x + w, y2: y + h};
+}
+
 function cropPhoto() {
   // g_crop may be null if no cropping has happened
   if (g_crop) {
     var photo_data = $("#work_image").data('photo');
+    var ratio = typeof g_photo_aspects != 'undefined' ? g_photo_aspects[photo_data.repo] : 0;
+    g_crop = crop_to_shape(g_crop, ratio, $('#work_image img').width(), $('#work_image img').height());
     $.ajax(g_action_url,
            {type: 'POST',
             data: {action: 'photo.crop',
@@ -263,6 +286,25 @@ function on_delete_photo_button() {
   });
 }
 
+
+// Delete Photos: the ones not assigned to a racer, or all of them
+function show_delete_photos_modal() {
+  $("#delete_photos_modal input[name='which']").prop('checked', false);
+  $("#delete_photos_modal input[name='which']:enabled").first().prop('checked', true);
+  show_modal("#delete_photos_modal", function(event) {
+    var which = $("#delete_photos_modal input[name='which']:checked").val();
+    if (!which) return;
+    close_modal("#delete_photos_modal");
+    $.ajax(g_action_url,
+           {type: 'POST',
+            data: {action: 'photo.delete-many',
+                   repo: g_photo_repo_name,
+                   which: which},
+            success: function(data) {
+              location.replace(location.href);
+            }});
+  });
+}
 
 // For #upload-target div:
 Dropzone.options.uploadTarget = {

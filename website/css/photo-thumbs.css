@@ -276,3 +276,7 @@ img.ui-draggable-dragging {
     font-size: var(--text-base);
   }
 }
+
+/* Delete Photos: one choice to a line */
+#delete_photos_modal .delete-choice { display: flex; gap: 8px; align-items: baseline; margin: 6px 0; text-align: left; }
+#delete_photos_modal .delete-choice input { flex: none; }

@@ -9,6 +9,7 @@ require_once('inc/partitions.inc');
 require_permission(ASSIGN_RACER_IMAGE_PERMISSION);
 
 require_once('inc/photo-config.inc');
+require_once('inc/photo-delete.inc');
 
 // Racer photos (head) or car photos (car); a database before schema 2 has
 // racer photos only
@@ -78,6 +79,13 @@ function scan_directory($directory, $pattern) {
 $allfiles = scan_directory($photo_repository->directory(),
 						   "/(jpg|jpeg|png|gif|bmp|svg)\$/i");
 
+// For Delete Photos: how many there are, and how many aren't any racer's
+$assigned_photos = assigned_photos($photo_repository);
+$num_unassigned = 0;
+foreach ($allfiles as $f) {
+  if (!isset($assigned_photos[$f])) ++$num_unassigned;
+}
+
 // Returns a javascript expression, suitable for onclick, to perform cropping of a particular photo.
 function photo_crop_expression($basename) {
   global $photo_repository;
@@ -112,6 +120,8 @@ function photo_crop_expression($basename) {
 <script type="text/javascript" src="js/dropzone.min.js"></script>
 <script type="text/javascript">
 var g_photo_repo_name = '<?php echo $photo_repository->name(); ?>';
+// The shape photos are kept in (Settings), which cropping holds to
+var g_photo_aspects = <?php echo photo_aspects_json(); ?>;
 <?php if (isset($_GET['racerid']) && is_numeric($_GET['racerid'])) { ?>
   $(function() { scroll_to_racerid(<?php echo $_GET['racerid']; ?>); });
 <?php } ?>
@@ -145,6 +155,10 @@ var g_photo_repo_name = '<?php echo $photo_repository->name(); ?>';
     // A camera and barcode scanner at a table, taking photos one racer after another
     echo "<a class='btn btn-secondary' id='photo-stand-button' href='photo-stand.php'"
         ." title='Take photos with a camera and a barcode scanner'>Photo Stand</a>\n";
+    if (!empty($allfiles) && is_writable($photo_repository->directory())) {
+      echo "<a class='btn btn-secondary' id='delete-photos-button' href='#'"
+          ." onclick='show_delete_photos_modal(); return false;'>Delete Photos&hellip;</a>\n";
+    }
 ?>
 
 <span class="toolbar-spacer"></span>
@@ -298,6 +312,26 @@ if (empty($allfiles)) {
     <p>&nbsp;</p>
     <input type="button" value="Cancel"
       onclick='close_secondary_modal("#delete_confirmation_modal");'/>
+  </form>
+</div>
+
+<div id="delete_photos_modal" class="modal_dialog block_buttons hidden">
+  <form>
+    <h2>Delete <?php echo $photo_repository->name() == 'car' ? 'car' : 'racer'; ?> photos</h2>
+    <div class="delete-choice">
+      <input id="delete-photos-unassigned" name="which" type="radio" value="unassigned"
+          <?php if ($num_unassigned == 0) echo 'disabled'; ?>/>
+      <label for="delete-photos-unassigned">The <?php echo $num_unassigned; ?>
+          not assigned to a racer</label>
+    </div>
+    <div class="delete-choice">
+      <input id="delete-photos-all" name="which" type="radio" value="all"/>
+      <label for="delete-photos-all">All <?php echo count($allfiles); ?>,
+          taking them off the racers too</label>
+    </div>
+    <p>This can't be undone.</p>
+    <input type="submit" value="Delete" class="delete_button"/>
+    <input type="button" value="Cancel" onclick='close_modal("#delete_photos_modal");'/>
   </form>
 </div>
 
