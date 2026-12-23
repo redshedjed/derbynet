@@ -153,7 +153,7 @@ export function piProblems(p: PiStatus, limits: Limits, active: ReadonlySet<stri
     else if (!d.kioskRunning && s.uptimeSec > 120) add('kiosk', 'critical', 'Kiosk screen not running', 'Its browser isn\'t running. It may not have found the server, or the desktop isn\'t logged in.');
   }
   if (has('timer') && !d.serialPorts) {
-    add('no-timer', 'critical', 'Race timer not plugged in', 'No USB serial adapter found. Check the timer\'s cable.');
+    add('no-timer', 'warning', 'Race timer not plugged in', 'No USB serial adapter found. Check the timer\'s cable.');
   }
   if (has('standby')) {
     if (!d.syncPasswordSet) {

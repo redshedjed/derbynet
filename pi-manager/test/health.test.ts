@@ -112,7 +112,7 @@ test('roles', () => {
   assert.deepEqual(standby({ dataAsOf: derbynet.now - 90, syncFailed: true }), ['sync/critical']);
   assert.deepEqual(standby({ dataAsOf: derbynet.now - 200 }), ['sync/critical']);
   assert.deepEqual(standby({ syncPasswordSet: false }), ['sync-password/critical']);
-  assert.deepEqual(keys(pi('a', { roles: ['timer'], derbynet: { ...derbynet, appliedRoles: 'timer', serialPorts: '' } })), ['no-timer/critical']);
+  assert.deepEqual(keys(pi('a', { roles: ['timer'], derbynet: { ...derbynet, appliedRoles: 'timer', serialPorts: '' } })), ['no-timer/warning']);
   assert.deepEqual(keys(pi('a', { roles: ['kiosk'], derbynet: { ...derbynet, appliedRoles: 'kiosk', kioskRunning: false } })), ['kiosk/critical']);
   assert.deepEqual(keys(pi('a', { roles: ['kiosk'] , derbynet: { ...derbynet, appliedRoles: 'server' } })), ['pending/warning']);
   assert.deepEqual(keys(pi('a', { derbynet: null })), [], 'an older version is no problem');

@@ -89,7 +89,9 @@ export function Dock({ terminals, jobs, active, setActive, closeTerminal }: {
   terminals: TermTab[]; jobs: JobView[]; active: string | null; setActive(key: string | null): void; closeTerminal(key: string): void;
 }) {
   const [tall, setTall] = useState(false);
-  const strip = useRef<HTMLDivElement>(null), last = useRef<string | null>(null);
+  // Its height once dragged, kept for next time; until then, as the style sheet says
+  const [height, setHeight] = useState<number | null>(() => Number(localStorage.getItem('dock-height')) || null);
+  const strip = useRef<HTMLDivElement>(null), last = useRef<string | null>(null), self = useRef<HTMLElement>(null);
   if (active !== null) last.current = active;
   // With many tabs, keep the one that's open in sight
   useEffect(() => { strip.current?.querySelector('.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, [active, terminals.length, jobs.length]);
@@ -102,7 +104,28 @@ export function Dock({ terminals, jobs, active, setActive, closeTerminal }: {
       <button aria-pressed={key === active} onClick={() => setActive(key === active ? null : key)}><Icon name={icon} size={15} />{name}</button>
       {close && <button className="ghost" aria-label={'Close ' + name} onClick={close}><Icon name="close" size={13} /></button>}
     </span>;
-  return <section className={'dock' + (open ? ' open' : '') + (tall ? ' tall' : '')} aria-label="Terminals and progress">
+  /** Between a strip of terminal and all the room below the top bar. */
+  const resize = (h: number) => {
+    const top = document.querySelector('nav')?.getBoundingClientRect().bottom ?? 0;
+    const room = innerHeight - top;
+    setTall(false);
+    setHeight(Math.round(Math.max(Math.min(120, room), Math.min(h, room))));
+  };
+  const keep = () => { if (self.current) localStorage.setItem('dock-height', String(self.current.offsetHeight)); };
+  return <section ref={self} className={'dock' + (open ? ' open' : '') + (tall ? ' tall' : '')} aria-label="Terminals and progress"
+    style={open && !tall && height !== null ? { height } : undefined}>
+    {open && <div className="splitter" role="separator" aria-orientation="horizontal" aria-label="Resize the panel" tabIndex={0}
+      title="Drag to resize"
+      onPointerDown={e => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); }}
+      onPointerMove={e => { if (e.currentTarget.hasPointerCapture(e.pointerId)) resize(innerHeight - e.clientY); }}
+      onPointerUp={keep}
+      onKeyDown={e => {
+        const by = e.key === 'ArrowUp' ? 30 : e.key === 'ArrowDown' ? -30 : 0;
+        if (!by || !self.current) return;
+        e.preventDefault();
+        resize(self.current.offsetHeight + by);
+        setTimeout(keep);
+      }} />}
     <div className="tabs">
       <div className="strip" ref={strip}>
       {terminals.map(t => tab(t.key, 'terminal', t.name, '', () => closeTerminal(t.key)))}

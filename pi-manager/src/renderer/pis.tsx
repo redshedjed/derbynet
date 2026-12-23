@@ -19,7 +19,7 @@ function RoleTag({ pi, role }: { pi: PiView; role: string }) {
 
 const POWER = { low: 'Low', dipped: 'Dipped', ok: 'OK' };
 
-export function Card({ pi, selected, now, shot, open, view }: { pi: PiView; selected: boolean; now: number; shot: Shot | undefined; open(): void; view(): void }) {
+export function Card({ pi, selected, now, shot, open }: { pi: PiView; selected: boolean; now: number; shot: Shot | undefined; open(): void }) {
   const level = levelOf(pi), s = pi.snapshot, live = pi.link === 'online';
   const about = (re: RegExp): Level => live ? worst(pi.problems.filter(p => re.test(p.key))) : 'unknown';
   const top = pi.problems[0], volts = power(s?.throttled ?? null);
@@ -37,7 +37,7 @@ export function Card({ pi, selected, now, shot, open, view }: { pi: PiView; sele
       <dt>LAN</dt><dd>{s?.lan.join(', ') || (s ? 'Not connected' : '–')}</dd>
       <dt>Wi-Fi</dt><dd>{s?.wifi.join(', ') || (s ? 'Not connected' : '–')}
         {s && s.wifi.length > 0 && s.wifiDbm !== null && <i> {s.wifiDbm} dBm</i>}</dd>
-    </dl><Thumbnail pi={pi} shot={shot} now={now} open={view} /></div>
+    </dl><Thumbnail pi={pi} shot={shot} now={now} /></div>
     <div className="roles">
       {s?.roles.map(r => <RoleTag key={r} pi={pi} role={r} />)}
       {s && s.roles.length === 0 && <span className="role unknown">No roles</span>}

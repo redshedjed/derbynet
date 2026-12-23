@@ -64,7 +64,6 @@ function App() {
   const { pis, settings, defaults } = state;
   const pi = pis.find(p => p.id === selected) ?? null;
   const critical = active.filter(a => a.severity === 'critical').length, warnings = active.length - critical;
-  const banner = [...active.filter(a => a.piId === null), ...ringing.filter(a => a.piId !== null)];
   const close = () => setDialog(null);
   /** Shows the job, or returns why there isn't one. */
   const started = (r: Started): string | void => {
@@ -104,13 +103,7 @@ function App() {
       ]} />}
       <button className="primary" onClick={() => setDialog('add')}><Icon name="plus" size={16} />Add a Pi</button>
     </nav>
-    {banner.length > 0 && <div className={'banner ' + worst(banner)} role="alert">
-      <div>
-        {banner.slice(0, 3).map(a => <p key={a.key}><b>{a.piId === null ? a.title : pis.find(p => p.id === a.piId)?.name + ': ' + a.title}.</b> {a.detail}{a.key.endsWith(':sync-password') && <> <button className="link" onClick={setSync}>Set the sync password</button></>}</p>)}
-        {banner.length > 3 && <p>And {banner.length - 3} more.</p>}
-      </div>
-      {ringing.length > 0 && <button onClick={() => void api.acknowledge(null)}>Acknowledge all</button>}
-    </div>}
+    {/* (Alarms are on the button above and on the cards, so the cards don't move when one comes or goes) */}
     {stuck.map(j => <div key={j.id} className="banner warning" role="alert"><div><b>{j.title} failed.</b> {j.output.trim().split('\n').at(-1)}</div><button onClick={() => void api.dismissJob(j.id)}>Close</button></div>)}
     {oops && <div className="banner warning" role="alert"><div>{oops}</div><button onClick={() => setOops('')}>Close</button></div>}
     <main>
@@ -118,7 +111,7 @@ function App() {
         ? <section className="empty"><Board size={150} /><h2>No Pis yet</h2>
           <p>{defaults.hasPassword ? 'Search the network for your Pis, or add one by its address.' : 'First save the login your Pis share. You can give any Pi its own later.'}</p>
           <button className="primary" onClick={() => setDialog(defaults.hasPassword ? 'add' : 'settings')}>{defaults.hasPassword ? 'Find a Pi' : 'Set the default login'}</button></section>
-        : <div className="grid">{pis.map(p => <Card key={p.id} pi={p} selected={p.id === selected} now={now} shot={shotOf(p.id)} open={() => setSelected(p.id)} view={() => setViewing(p.id)} />)}</div>}
+        : <div className="grid">{pis.map(p => <Card key={p.id} pi={p} selected={p.id === selected} now={now} shot={shotOf(p.id)} open={() => setSelected(p.id)} />)}</div>}
       {pi && <Details key={pi.id} pi={pi} now={now} shot={shotOf(pi.id)} view={() => setViewing(pi.id)} close={() => setSelected(null)} edit={() => setDialog('edit')}
         run={a => void run(pi.id, a)} ask={setDialog} update={() => { setUpdating(pi.id); setDialog('update'); }} terminal={() => openTerminal(pi.id, pi.name)}
         editConfig={() => openTerminal(pi.id, pi.name, true)} setSync={setSync} />}

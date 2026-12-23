@@ -113,7 +113,11 @@ try {
   await page.keyboard.press('Escape');
   await page.locator('.card', { hasText: 'derby-server' }).click();
   await shot('5-trouble');
-  await page.getByRole('button', { name: 'Acknowledge all' }).click();
+  check(await page.locator('.banner').count() === 0, 'no banner over the cards: the alarms are on the button');
+  check((await pi('derby-server')).problems.find(p => p.title === 'Race timer not plugged in')?.severity === 'warning', 'no timer is a warning');
+  await page.locator('nav .alarm').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Acknowledge all' }).click();
+  await page.keyboard.press('Escape');
   await until('acknowledging quiets them', async () => (await state()).alarms.every(a => a.cleared !== null || a.acknowledged));
   console.log('One alarm per issue');
   await page.evaluate(() => {

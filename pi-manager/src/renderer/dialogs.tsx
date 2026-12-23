@@ -155,6 +155,7 @@ export function AlarmsDialog({ state, close, setSync }: { state: AppState; close
   </div>;
   return <Modal title="Alarms" onClose={close} wide>
     <div className="scroll">
+      {active.some(a => !a.acknowledged) && <button className="ack-all" onClick={() => void window.api.acknowledge(null)}>Acknowledge all</button>}
       <h3>Now</h3>{active.length ? active.map(row) : <p className="note">No problems.</p>}
       <h3>Cleared since the app started</h3>{past.length ? past.map(row) : <p className="note">None.</p>}
     </div>

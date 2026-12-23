@@ -8,10 +8,12 @@ import { Icon } from './icons.tsx';
 const STILL_EVERY_MS = 3000;
 const OLD_MS = 90_000;
 
-export function Thumbnail({ pi, shot, now, open }: { pi: PiView; shot: Shot | undefined; now: number; open(): void }) {
+/** With open, a button for the live view (in the details); without, just a picture (on a card, which opens the details). */
+export function Thumbnail({ pi, shot, now, open }: { pi: PiView; shot: Shot | undefined; now: number; open?(): void }) {
   if (!shot) return null;
-  const live = pi.link === 'online';
-  return <button className={'thumb' + (live && now - shot.at < OLD_MS ? '' : ' old')} disabled={!live} onClick={open}
+  const live = pi.link === 'online', cls = 'thumb' + (live && now - shot.at < OLD_MS ? '' : ' old');
+  if (!open) return <div className={cls}><img src={shot.image} alt={'The screen of ' + pi.name} /></div>;
+  return <button className={cls} disabled={!live} onClick={open}
     title="View the screen" aria-label={'View the screen of ' + pi.name}><img src={shot.image} alt="" /></button>;
 }
 

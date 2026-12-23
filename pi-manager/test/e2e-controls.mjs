@@ -72,32 +72,69 @@ try {
   await page.getByRole('button', { name: 'Show the panel' }).click();
   check(await rows.isVisible() && (await rows.innerText()).includes('pi@c-kiosk'), 'shown again, still logged in');
   await page.getByRole('button', { name: 'Make the panel bigger' }).click();
-  const onTop = await page.evaluate(() => {
-    const d = document.querySelector('.dock').getBoundingClientRect(), under = [];
+  const covered = await page.evaluate(() => {
+    const d = document.querySelector('.dock').getBoundingClientRect(), nav = document.querySelector('nav').getBoundingClientRect(), under = [];
     for (let x = d.left + 5; x < d.right; x += 20) for (let y = d.top + 3; y < d.bottom; y += 10) {
       if (!document.elementFromPoint(x, y)?.closest('.dock')) under.push([x, y]);
     }
-    return under.length;
+    return { under: under.length, gap: Math.round(d.top - nav.bottom), bottom: Math.round(innerHeight - d.bottom) };
   });
-  check(onTop === 0, 'nothing shows over the big panel');
+  check(covered.under === 0, 'nothing shows over the big panel');
+  check(Math.abs(covered.gap) <= 1 && covered.bottom === 0, 'the big panel fills the window below the top bar ' + JSON.stringify(covered));
+  check(!await page.locator('.grid').isVisible() && !await details.isVisible(), '... so no cards or details show');
   await shot('14-big-panel');
+  await page.getByRole('button', { name: 'Make the panel smaller' }).click();
+  check(await details.isVisible(), 'smaller again, the details are back');
+
+  const splitter = page.getByRole('separator', { name: 'Resize the panel' });
+  const drag = async y => {
+    const s = await splitter.boundingBox();
+    await page.mouse.move(s.x + 200, s.y + s.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(s.x + 220, y, { steps: 6 });
+    await page.mouse.up();
+  };
+  const win = await page.evaluate(() => innerHeight);
+  await drag(win - 200);
+  let h = (await dock.boundingBox()).height;
+  check(Math.abs(h - 200) <= 3, 'dragging the line sets the panel\'s height: ' + Math.round(h));
+  await until('the terminal fits the new size', async () => (await rows.boundingBox()).height <= h);
+  await drag(-50);
+  const navBottom = await page.evaluate(() => document.querySelector('nav').getBoundingClientRect().bottom);
+  h = (await dock.boundingBox()).height;
+  check(Math.abs(h - (win - navBottom)) <= 2, 'it can\'t be dragged over the top bar: ' + Math.round(h));
+  await drag(win - 10);
+  check((await dock.boundingBox()).height >= 119, 'nor smaller than a strip');
+  await splitter.focus();
+  const was = (await dock.boundingBox()).height;
+  await page.keyboard.press('ArrowUp');
+  check(Math.abs((await dock.boundingBox()).height - was - 30) <= 1, 'the arrow keys move the line too');
+  await drag(220);
+  const kept = await page.evaluate(() => Number(localStorage.getItem('dock-height')));
+  check(Math.abs(kept - (await dock.boundingBox()).height) <= 1, 'the height is kept for next time: ' + kept);
+
   await details.getByRole('button', { name: 'Actions' }).click();
-  const menu = await page.getByRole('menu').boundingBox(), win = await page.evaluate(() => innerHeight);
+  const menu = await page.getByRole('menu').boundingBox();
   check(menu.width < 300, 'the menu is narrow: ' + Math.round(menu.width));
   check(await page.evaluate(() => document.querySelector('nav').getBoundingClientRect().top) === 0, 'the top of the window is in place');
   check(menu.y >= 0 && menu.y + menu.height <= win && menu.x + menu.width < await page.evaluate(() => innerWidth) - 5, 'the menu still fits in the window');
   check(await page.getByRole('menuitem').evaluateAll(all => all.every(m => { const r = m.getBoundingClientRect(); return m.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); })), '... in front of the panel');
   await shot('15-menu');
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Make the panel smaller' }).click();
+  await page.evaluate(() => localStorage.removeItem('dock-height'));
   await page.getByRole('button', { name: 'Close c-kiosk' }).click();
 
   console.log('Its screen');
   const pic = page.locator('.card', { hasText: 'c-kiosk' }).locator('.thumb');
   await until('a small picture is on its card', () => pic.isVisible(), 60_000);
-  await pic.click();
+  await details.getByRole('button', { name: 'Close details' }).click();
+  const at = await pic.boundingBox();   // (It passes clicks to the card, so click where it is)
+  await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+  await details.getByRole('heading', { name: 'c-kiosk' }).waitFor();
   const screen = page.locator('dialog.screen');
-  await until('clicking it opens the live view', async () => (await screen.getByRole('status').innerText()) === 'Live');
+  check(!await screen.isVisible(), 'clicking the card\'s picture opens the details, not the live view');
+  await details.locator('.thumb').click();
+  await until('the bigger picture in the details opens the live view', async () => (await screen.getByRole('status').innerText()) === 'Live');
   const listening = () => inPi('c-kiosk', "ss -ltnH | awk '{print $4}' | grep -v -e ':22$' -e '^127\\.' -e ':80$' || true");
   check(listening() === '', 'nothing more is listening on the network ' + listening());
   await page.keyboard.press('Shift+KeyT');
@@ -155,14 +192,11 @@ try {
   inPi('c-server', 'derbynet-pi apply ; : > /fake/calls');
   await until('the standby is warned about', async () => (await alarms()).includes('Standby can\'t copy'));
   await shot('17-sync-warning');
-  await page.locator('.banner').getByRole('button', { name: 'Set the sync password' }).click();
-  await page.getByRole('heading', { name: 'Set the sync password' }).waitFor();
-  check(true, 'the banner links to it');
-  await page.keyboard.press('Escape');
+  check(await page.locator('.banner').count() === 0, 'no banner for it: it\'s on the alarm button');
   await page.locator('.alarm').click();
   await page.getByRole('dialog').getByRole('button', { name: 'Set the sync password' }).click();
   await page.getByRole('heading', { name: 'Set the sync password' }).waitFor();
-  check(true, '... so does the alarm list');
+  check(true, 'the alarm list links to it');
   await page.keyboard.press('Escape');
   await open('c-standby');
   await details.locator('.problem').getByRole('button', { name: 'Set the sync password' }).click();
