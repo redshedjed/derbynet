@@ -87,11 +87,21 @@ function h($s) {
   display: flex;
   gap: var(--space-1);
 }
-.location .save {
-  visibility: hidden;
+.location .status {
+  align-self: center;
+  font-size: var(--text-sm);
+  color: var(--color-success);
+  opacity: 0;
+  transition: opacity .3s;
 }
-.location.changed .save {
-  visibility: visible;
+.location .status.shown {
+  opacity: 1;
+}
+.location.invalid .status {
+  color: var(--color-danger);
+}
+.location.invalid input[name=name] {
+  border-color: var(--color-danger);
 }
 #add-location {
   display: flex;
@@ -109,31 +119,69 @@ function h($s) {
 }
 </style>
 <script type="text/javascript">
-// Each change is sent, then the page reloads to show the result
+// Changes are sent one after another, in order.  A name is saved when its box
+// is left (or Enter is pressed), and Show replays when it's ticked, without
+// reloading the page, so nothing else typed is lost.  Moving, deleting and
+// adding reload the page, once whatever was being typed is saved.
+var g_sending = Promise.resolve();
+
 function kiosk_location(data) {
   data.action = 'kiosk.location';
-  $.ajax('action.php', {type: 'POST', data: data,
-    success: function(json) {
-      if (json.outcome.summary == 'success') {
-        location.reload();
-      } else {
-        $("#message").text(json.outcome.description);
-      }
-    }});
+  var sent = g_sending.then(function() {
+    return new Promise(function(resolve) {
+      $.ajax('action.php', {type: 'POST', data: data,
+        success: function(json) {
+          var ok = json.outcome.summary == 'success';
+          $("#message").text(ok ? '' : json.outcome.description);
+          resolve(ok);
+        },
+        error: function() {
+          $("#message").text("Couldn't reach the server; the change wasn't saved.");
+          resolve(false);
+        }});
+    });
+  });
+  g_sending = sent;
+  return sent;
 }
-function location_row(button) {
-  return $(button).closest('.location');
+function reload_after(data) {
+  kiosk_location(data).then(function(ok) { if (ok) location.reload(); });
 }
-function on_save(button) {
-  var row = location_row(button);
-  kiosk_location({op: 'edit', name: row.attr('data-name'),
-                  new_name: row.find('input[name=name]').val()});
+function location_row(el) {
+  return $(el).closest('.location');
+}
+function show_status(row, text) {
+  var status = row.find('.status');
+  status.text(text).addClass('shown');
+  clearTimeout(status.data('timer'));
+  if (text == 'Saved') {
+    status.data('timer', setTimeout(function() { status.removeClass('shown'); }, 2000));
+  }
+}
+function save_name(input) {
+  var row = location_row(input), name = row.attr('data-name'), new_name = $(input).val().trim();
+  if (new_name == name) {
+    row.removeClass('changed');
+    return;
+  }
+  row.attr('data-name', new_name);   // (so a move or a later change uses the new name)
+  show_status(row, 'Saving…');
+  kiosk_location({op: 'edit', name: name, new_name: new_name}).then(function(ok) {
+    if (ok) {
+      row.removeClass('changed invalid');
+      show_status(row, 'Saved');
+    } else {
+      row.attr('data-name', name);   // still called this; the box keeps what was typed
+      row.addClass('invalid');
+      show_status(row, 'Not saved');
+    }
+  });
 }
 function on_delete(button) {
   var row = location_row(button);
   if (confirm('Delete the location "' + row.attr('data-name') + '"?  It will be taken out'
               + ' of every scene, and a display named for it will have no name.')) {
-    kiosk_location({op: 'delete', name: row.attr('data-name')});
+    reload_after({op: 'delete', name: row.attr('data-name')});
   }
 }
 function on_move(button, delta) {
@@ -142,23 +190,31 @@ function on_move(button, delta) {
   var j = i + delta;
   if (0 > j || j >= names.length) return;  // (no less-than: the page must parse as XML)
   names.splice(j, 0, names.splice(i, 1)[0]);
-  kiosk_location({op: 'order', names: names.join(',')});
+  reload_after({op: 'order', names: names.join(',')});
 }
 // Replays over this location's display: saved at once; the display picks it
 // up within a few seconds.
 function on_replays(checkbox) {
-  kiosk_location({op: 'replays', name: location_row(checkbox).attr('data-name'),
-                  on: checkbox.checked ? 1 : 0});
+  var row = location_row(checkbox);
+  kiosk_location({op: 'replays', name: row.attr('data-name'),
+                  on: checkbox.checked ? 1 : 0}).then(function(ok) {
+    if (ok) {
+      show_status(row, 'Saved');
+    } else {
+      checkbox.checked = !checkbox.checked;
+    }
+  });
 }
 function on_add() {
-  kiosk_location({op: 'add', name: $("#new-name").val()});
+  reload_after({op: 'add', name: $("#new-name").val()});
   return false;
 }
 $(function() {
-  // Save appears once a location's name is changed
-  $(".location input[name=name]").on('input', function() {
-    $(this).closest('.location').addClass('changed');
-  });
+  $(".location input[name=name]")
+    .on('input', function() { location_row(this).addClass('changed'); })
+    // (change: when the box is left, or Enter is pressed, having been changed)
+    .on('change', function() { save_name(this); })
+    .on('keydown', function(e) { if (e.key == 'Enter') $(this).trigger('blur'); });
 });
 </script>
 </head>
@@ -190,6 +246,7 @@ $(function() {
           if (!empty($loc['replays'])) echo ' checked="checked"'; ?>/>
         Show replays
       </label>
+      <span class="status" role="status" aria-live="polite"></span>
     </div>
     <div class="shown-on">
 <?php if (count($here) > 0) { ?>
@@ -199,7 +256,6 @@ $(function() {
 <?php } ?>
     </div>
     <div class="buttons">
-      <input type="button" class="btn btn-sm save" value="Save" onclick="on_save(this);"/>
       <input type="button" class="btn btn-secondary btn-sm" value="&#x25B2;" title="Move up"
              onclick="on_move(this, -1);"<?php if ($i == 0) echo ' disabled="disabled"'; ?>/>
       <input type="button" class="btn btn-secondary btn-sm" value="&#x25BC;" title="Move down"
