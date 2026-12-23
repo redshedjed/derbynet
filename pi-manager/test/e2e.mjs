@@ -85,21 +85,10 @@ try {
   });
   await shot('4c-details');
   check(await card('derby-kiosk1').locator('[aria-current]').count() === 1 && await page.locator('.card.selected').count() === 1, 'the open one is highlighted, and only it');
-  const details = page.locator('.details');
-  check(await details.getByRole('button', { name: 'Use its host name' }).count() === 0, 'nothing to undo before it\'s renamed');
-  await details.getByRole('button', { name: 'Rename derby-kiosk1' }).click();
-  await details.getByRole('textbox', { name: 'Name' }).fill('Lobby TV');
-  await page.keyboard.press('Enter');
-  await details.getByRole('heading', { name: 'Lobby TV' }).waitFor();
-  check((await state()).pis.some(p => p.name === 'Lobby TV' && p.renamed) && await card('Lobby TV').count() === 1, 'renamed, on its card too');
-  await shot('4e-renamed');
-  await details.getByRole('button', { name: 'Rename Lobby TV' }).click();
-  await details.getByRole('textbox', { name: 'Name' }).fill('Not this');
+  await page.locator('.details header').getByRole('button', { name: 'Edit' }).click();
+  await page.getByRole('dialog').getByText('Display name').waitFor();
+  check(true, 'Edit is beside the name');
   await page.keyboard.press('Escape');
-  check(await details.getByRole('heading', { name: 'Lobby TV' }).isVisible(), 'Escape leaves the name as it was, and the details open');
-  await details.getByRole('button', { name: 'Use its host name' }).click();
-  await details.getByRole('heading', { name: 'derby-kiosk1' }).waitFor();
-  check(!(await pi('derby-kiosk1')).renamed, 'the eraser goes back to its host name');
   await page.getByRole('button', { name: 'Close details' }).click();
   check(await page.locator('.card.selected').count() === 0, 'closed, nothing is highlighted');
   const preRace = async () => { await page.getByRole('button', { name: 'Manage' }).click(); await page.getByRole('menuitem', { name: 'Pre-race check' }).click(); };
@@ -156,6 +145,21 @@ try {
   await until('a Pi that goes silent raises Offline', async () => (await pi('derby-server')).problems.some(p => p.title === 'Offline'), 75_000);
   await until('... and No server', async () => (await alarms()).includes('No server'));
   await shot('6-offline');
+  // Clicked where a person would, not where the test tool thinks the button is
+  const clickOn = async (where, what) => {
+    const box = await where.boundingBox();
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await page.locator('.details').getByRole('heading', { name: what }).waitFor({ timeout: 3000 });
+    await page.getByRole('button', { name: 'Close details' }).click();
+  };
+  await clickOn(card('derby-server').locator('.net dd').first(), 'derby-server');
+  await clickOn(card('derby-server').locator('.stats'), 'derby-server');
+  check(true, 'an offline card opens from its faded parts');
+  sim.docker('pause', 'derby-old');
+  await until('an offline kiosk', async () => (await pi('derby-old')).link !== 'online', 75_000);
+  await clickOn(card('derby-old').locator('.thumb'), 'derby-old');
+  check(true, '... and from its old screen picture');
+  sim.docker('unpause', 'derby-old');
   sim.docker('unpause', 'derby-server');
   await until('it comes back by itself', async () => (await pi('derby-server')).link === 'online');
   inPi('derby-standby', `sed -i 's/standby/server/' /boot/firmware/derbynet.conf && derbynet-pi apply`);

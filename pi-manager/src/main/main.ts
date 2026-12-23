@@ -119,7 +119,6 @@ function start(): void {
     test: (form, id) => monitor.test(form, id),
     addPi: async (form, test) => monitor.addPi(form, test),
     editPi: async (id, form) => monitor.editPi(id, form),
-    renamePi: async (id, label) => monitor.renamePi(id, label),
     removePi: async id => monitor.removePi(id),
     trustIdentity: id => monitor.trustIdentity(id),
     setDefaults: async login => monitor.setDefaults(login),

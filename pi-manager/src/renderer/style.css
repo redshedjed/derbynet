@@ -60,7 +60,7 @@ main { flex: 1; min-height: 0; display: flex; overflow: clip; }
 .warning { --state: var(--warning); }
 .critical { --state: var(--critical); }
 
-.card { position: relative; border: 1px solid var(--line); display: flex; flex-direction: column; align-items: stretch; gap: 13px; text-align: left; padding: 16px; background: var(--panel); border-radius: 12px; min-width: 0; }
+.card { position: relative; isolation: isolate; border: 1px solid var(--line); display: flex; flex-direction: column; align-items: stretch; gap: 13px; text-align: left; padding: 16px; background: var(--panel); border-radius: 12px; min-width: 0; }
 .card:hover { background: #1a212c; }
 .card.warning { border-color: #77602c; }
 .card.critical { border-color: var(--critical); }
@@ -74,7 +74,7 @@ main { flex: 1; min-height: 0; display: flex; overflow: clip; }
 .card-title p { color: var(--dim); font-size: 13px; }
 /* The whole card opens its details, but for the picture */
 .card-open, .card-open:hover:not(:disabled) { display: block; width: 100%; padding: 0; border: 0; background: none; font-weight: inherit; text-align: left; overflow: hidden; text-overflow: ellipsis; }
-.card-open::after { content: ""; position: absolute; inset: 0; border-radius: 12px; }
+.card-open::after { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: 12px; }
 .card-open:focus-visible { outline: none; }
 .card-open:focus-visible::after { outline: 2px solid var(--accent); outline-offset: 1px; }
 .card-mid { display: flex; gap: 12px; align-items: flex-start; }
@@ -83,7 +83,9 @@ main { flex: 1; min-height: 0; display: flex; overflow: clip; }
 .thumb:hover:not(:disabled) { border-color: var(--accent); }
 .thumb img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .thumb.old { opacity: .45; }
-.card .thumb { position: relative; z-index: 1; flex: none; width: 122px; height: 70px; }
+/* A picture that can't be opened leaves the click to the card */
+.card .thumb:disabled { z-index: auto; pointer-events: none; }
+.card .thumb { position: relative; z-index: 2; flex: none; width: 122px; height: 70px; }
 .details .thumb { display: block; width: 100%; aspect-ratio: 16 / 9; margin: 4px 0 8px; }
 .card-foot { color: var(--dim); font-size: 13px; border-top: 1px solid var(--line); padding-top: 10px; margin-top: auto; }
 .card-foot.warning { color: var(--warning); }
@@ -129,13 +131,6 @@ dd i { color: var(--dim); font-style: normal; }
 .details { width: 410px; flex: none; background: var(--panel); border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
 .details > header { display: flex; gap: 12px; align-items: center; padding: 14px 16px; border-bottom: 1px solid var(--line); }
 .details > header div { flex: 1; min-width: 0; }
-.details .name { display: flex; align-items: center; gap: 2px; min-width: 0; }
-.details .name h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-right: 4px; }
-.details .name button { padding: 4px 6px; }
-.rename { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.rename input { flex: 1 1 150px; width: auto; padding: 4px 8px; }
-.rename button { padding: 4px 10px; }
-.rename .error { flex-basis: 100%; font-size: 13px; }
 .details > header p { color: var(--dim); font-size: 13px; }
 .details-body { flex: 1; overflow-y: auto; padding: 14px 16px 24px; }
 .details > footer { display: flex; justify-content: space-between; align-items: center; padding: 10px 16px; border-top: 1px solid var(--line); color: var(--dim); }
