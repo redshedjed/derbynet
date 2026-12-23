@@ -57,12 +57,38 @@ if (isset($_POST['overdue'])) {
 
 $message = $_POST['message'];
 
+// A Pi's timer program connects as soon as it starts, whether or not a timer is
+// plugged into it.  Until it finds one, the timer page, opened by a person
+// meaning to use it, takes over.  A Pi that has found its timer keeps it.
+function takes_over_from($incumbent, $newcomer, $state) {
+  $pi = 'DerbyNet-headless-timer/';
+  return strpos($incumbent, $pi) === 0 && strpos($newcomer, $pi) !== 0
+      && $state == TIMER_SEARCHING;
+}
+
 $racing_state = get_racing_state();  // True if we're racing, false if not
 $timer_state = new TimerState();     // An object carrying our idea of the timer's current state
 
 start_response();
 
-if (have_permission(TIMER_MESSAGE_PERMISSION)) {
+// Another interface is the one connected, so this one is told to stop.  It's
+// told nothing else, and changes nothing: the one connected may be mid-heat.
+$connected_ua = read_raceinfo('timer-agent');
+$displaced = false;
+if ($connected_ua && $connected_ua != $_SERVER['HTTP_USER_AGENT']) {
+  if ($message == 'HELLO') {
+    $last_contact = $timer_state->last_contact();
+    $displaced = $last_contact >= 0 && $last_contact + 1 >= time()
+        && !takes_over_from($connected_ua, $_SERVER['HTTP_USER_AGENT'], $timer_state->state());
+  } else {
+    $displaced = true;
+  }
+}
+
+if (have_permission(TIMER_MESSAGE_PERMISSION) && $displaced) {
+  echo "<competing>".htmlspecialchars($connected_ua, ENT_QUOTES, 'UTF-8')."</competing>\n";
+  echo "\n  <success/>\n";
+} else if (have_permission(TIMER_MESSAGE_PERMISSION)) {
   set_has_remote_start($remote_start == 'YES');
 
   if ($message == 'HELLO') {
@@ -80,24 +106,11 @@ if (have_permission(TIMER_MESSAGE_PERMISSION)) {
                      ? $_POST['interface'].'-'.$_POST['build']
                      : $_POST['interface']);
     }
-    $last_contact = $timer_state->last_contact();
-    $accept = true;
-    if ($last_contact >= 0 && $last_contact + 1 >= time()) {
-      $ua = read_raceinfo('timer-agent');
-      if ($ua && $ua != $_SERVER['HTTP_USER_AGENT']) {
-        $accept = false;
-        echo "<competing>".htmlspecialchars($ua, ENT_QUOTES, 'UTF-8')."</competing>\n";
-      }
-    }
     // Record the user-agent string of the interface that most recently established contact.
     // Previously-established interfaces will get <competing/> messages.
-    if ($accept) {
-      write_raceinfo('timer-agent', $_SERVER['HTTP_USER_AGENT']);
-    }
+    write_raceinfo('timer-agent', $_SERVER['HTTP_USER_AGENT']);
     echo "\n  <success/>\n";
-    if ($accept) {
-      send_timer_config();
-    }
+    send_timer_config();
     echo "    <query/>\n";
   } else if ($message == 'IDENTIFIED') {
     if (isset($_POST['lane_count']) && $_POST['lane_count'] > 0) {
@@ -191,10 +204,6 @@ if (have_permission(TIMER_MESSAGE_PERMISSION)) {
     } else if ($timer_state->unhealthy()) {
       // A good heartbeat converts unhealthy back to connected
       $timer_state->to_state(TIMER_CONNECTED);
-    }
-    $ua = read_raceinfo('timer-agent');
-    if ($ua && $ua != $_SERVER['HTTP_USER_AGENT']) {
-      echo "<competing>".htmlspecialchars($ua, ENT_QUOTES, 'UTF-8')."</competing>\n";
     }
   } else if ($message == 'MALFUNCTION') {
     $error_string = isset($_POST['error']) ? $_POST['error'] : "Malfunction";

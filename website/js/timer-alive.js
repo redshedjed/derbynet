@@ -23,7 +23,14 @@ function open_timer_window() {
     focus.postMessage({focus: true});
     focus.close();
   } else {
-    window.open('timer.php', 'timer3',
+    // Over plain http the page can't reach the timer's USB port (browsers allow
+    // it only on a secure connection), so use https, which DerbyNet's Pi and
+    // Docker installs serve.  localhost counts as secure already.
+    var url = 'timer.php';
+    if (location.protocol == 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) {
+      url = 'https://' + location.hostname + location.pathname.replace(/[^\/]*$/, '') + url;
+    }
+    window.open(url, 'timer3',
                 'menubar=off,toolbar=off,height=800,width=400,location=off');
   }
   return false;

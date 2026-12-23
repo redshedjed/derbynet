@@ -167,7 +167,8 @@ timer's own options (FastTrack automatic gate release and the like) are on the
 panel. To use only one serial port, set `TIMER_PORT` in `derbynet.conf`.
 
 Only one timer connection at a time: while the Pi's timer is connected, the
-server refuses another, such as the timer page opened on a laptop. See
+server refuses another, such as the timer page opened on a laptop. A Pi with
+the `timer` role but no timer plugged in gives way to the timer page. See
 [The timer](timer.md) for the supported timers and troubleshooting.
 
 ## 7. A standby, and what to do if the server fails

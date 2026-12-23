@@ -24,7 +24,11 @@ either way:
   so for a whole race, the Pi is the better choice.
 
 Only one timer interface can be connected at a time: while one is, the server
-refuses another.
+refuses another, and the timer page says which Pi has it. The exception: a Pi
+with the `timer` role that hasn't found a timer gives way to the timer page.
+
+The **Timer** button opens the timer page at the server's `https://` address,
+so the browser may warn about the certificate the first time; accept it.
 
 ## Supported timers
 

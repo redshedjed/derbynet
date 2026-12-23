@@ -225,6 +225,12 @@ class HostPoller {
     }
     if ((nodes = response.getElementsByTagName("competing")).length > 0) {
       this.competing = true;
+      // A Pi's timer program names itself, and its Pi: "DerbyNet-headless-timer/... (host)"
+      var other = nodes[0].textContent;
+      var pi = /^DerbyNet-headless-timer\/.* \((.*)\)$/.exec(other);
+      $("#competing-who").text(pi
+        ? 'The timer is connected through ' + pi[1] + ', which has the timer role, so this window can\'t be.'
+        : 'Another timer window, in a different browser or on another computer, is connected.');
       show_modal("#competing-modal");
       if (g_prober) {
         g_prober.give_up = true;

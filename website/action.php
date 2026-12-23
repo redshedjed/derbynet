@@ -87,7 +87,7 @@ if ($is_action) {
                             'code' => 'in-progress',
                             'description' => 'No outcome defined.'));
   if (isset($db) &&
-      !($args['action'] == 'timer-message' && $args['message'] == 'HEARTBEAT') &&
+      !($args['action'] == 'timer-message' && @$args['message'] == 'HEARTBEAT') &&
       // replay.poll comes several times a second; logging it would
       // flood ActionHistory.
       array_search($args['action'], array('role.login', 'vote.cast', 'replay.poll',
