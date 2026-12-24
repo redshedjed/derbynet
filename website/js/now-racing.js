@@ -58,9 +58,7 @@ var Lineup = {
   // elements identifying the new heat's contestants.
   process_new_lineup: function(data, row_height) {
     var current = data["current-heat"];
-    if (data.hasOwnProperty('timer-trouble')) {
-      Overlay.show('#timer_overlay');
-    } else if (!current["now_racing"] && this.ok_to_change()) {
+    if (!current["now_racing"] && this.ok_to_change()) {
       Overlay.show('#paused_overlay');
     } else if (data["current-reschedule"]) {
       Overlay.show('#reschedule_overlay');
@@ -299,7 +297,7 @@ $(function() {
 
     return {query: 'poll',
             values: 'current-heat,heat-results,precision,racers,' +
-            'timer-trouble,current-reschedule',
+            'current-reschedule',
             roundid: roundid,
             heat: heat,
             'row-height': g_row_height };
