@@ -5,12 +5,13 @@
 // $_POST['rotation'] - Rotation angle, in degrees COUNTER-clockwise
 
 require_once('inc/photo-config.inc');
+require_once('inc/photo-crop.inc');
 require_once('inc/permissions.inc');
 
 if (!have_permission(ASSIGN_RACER_IMAGE_PERMISSION)) {
   json_not_authorized();
 } else {
-  $image_name = $_POST['image_name'];
+  $image_name = basename($_POST['image_name']);
   $photo_repository = photo_repository(isset($_POST['repo']) ? $_POST['repo'] : 'head');
   $rotation = $_POST['rotation'];
 
@@ -49,6 +50,9 @@ if (!have_permission(ASSIGN_RACER_IMAGE_PERMISSION)) {
   imagedestroy($rot);
 
   $original->delete_dependents($image_name);
+  // The old crop doesn't fit the turned photo: crop it to its shape again
+  forget_crop_box($photo_repository, $image_name);
+  auto_crop_photo($photo_repository, $image_name);
 }
 
 ?>

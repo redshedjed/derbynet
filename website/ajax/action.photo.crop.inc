@@ -3,59 +3,41 @@
 // $_POST['repo'] - Name of the repository ('head' or 'car')
 // $_POST['image_name'] - Base filename of the image
 // $_POST['left'], top, right, bottom, original_height, original_width - cropping parameters, all in pixels
+//
+// The box is made wider or taller to the shape set for these photos in
+// Settings; see inc/photo-crop.inc.
 
 if (!have_permission(ASSIGN_RACER_IMAGE_PERMISSION)) {
   json_not_authorized();
   return true;  // A falsy result would make action.php report "Unrecognized action"
 }
 
-require_once('inc/photo-config.inc');
+require_once('inc/photo-crop.inc');
 
 $image_name = basename($_POST['image_name']);
 
 $photo_repository = photo_repository(isset($_POST['repo']) ? $_POST['repo'] : 'head');
 
-$original = $photo_repository->lookup(RENDER_ORIGINAL);
-$cropped = $photo_repository->lookup(RENDER_CROPPED);
+$source_file_path = $photo_repository->lookup(RENDER_ORIGINAL)->file_path($image_name);
+list($source_width, $source_height) = @getimagesize($source_file_path);
 
-$source_file_path = $original->file_path($image_name);
+if (!$source_width || !$source_height ||
+    !($_POST['original_width'] > 0) || !($_POST['original_height'] > 0)) {
+  json_failure('nosuchfile', "Image $image_name not found.");
+  return true;
+}
 
-list($source_width, $source_height, $image_type) = getimagesize($source_file_path);
+$sx = $source_width / $_POST['original_width'];
+$sy = $source_height / $_POST['original_height'];
 
-$im = open_image($source_file_path, $image_type);
-
-$target_file_path = $cropped->target_file_path($image_name);
-
-$x = $_POST['left'] * $source_width / $_POST['original_width'];
-$y = $_POST['top'] * $source_height / $_POST['original_height'];
-$height = ($_POST['bottom'] - $_POST['top']) * $source_height / $_POST['original_height'];
-$width = ($_POST['right'] - $_POST['left']) * $source_width / $_POST['original_width'];
-$crop = imagecreatetruecolor($width, $height);
-imagecopy($crop, $im, 0,0, $x, $y, $width, $height);
-
-/* PHP 5.5 and up, only!
-$crop = imagecrop($im, array('x' => $_POST['left'] * $source_width / $_POST['original_width'],
-                             'y' => $_POST['top'] * $source_height / $_POST['original_height'],
-                             'height' => ($_POST['bottom'] - $_POST['top']) 
-                                 * $source_height / $_POST['original_height'],
-                             'width' => ($_POST['right'] - $_POST['left']) 
-                                 * $source_width / $_POST['original_width']));
-                                 */
-write_image($crop, $target_file_path, $image_type);
-imagedestroy($crop);
-imagedestroy($im);
-
-$cropped->delete_dependents($image_name);
-
-$sql = 'UPDATE RegistrationInfo'
-    .' SET '.$photo_repository->column_name().' = :photo'
-    .' WHERE '.$photo_repository->column_name().' = :original';
-if (take_action_silently($sql,
-                         array(':photo' => $target_file_path,
-                               ':original' => $original->file_path($image_name)))) {
+if (crop_photo($photo_repository, $image_name,
+               $_POST['left'] * $sx, $_POST['top'] * $sy,
+               ($_POST['right'] - $_POST['left']) * $sx,
+               ($_POST['bottom'] - $_POST['top']) * $sy)) {
   json_success();
+  json_out('crop', photo_crop_box($photo_repository, $image_name));
 } else {
-  json_sql_failure($sql);
+  json_failure('unreadable', "Couldn't read $image_name.");
 }
 
 json_out('cache-breaker', time());

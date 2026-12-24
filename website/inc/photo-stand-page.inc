@@ -27,7 +27,10 @@ var g_stand_kiosk = <?php echo $as_kiosk ? json_encode((object) $g_stand_kiosk) 
 <script type="text/javascript" src="js/photo-stand.js"></script>
 </head>
 <body<?php if ($as_kiosk) echo ' class="stand-kiosk"'; ?>>
-<?php if (!$as_kiosk) { make_banner('Photo Stand'); } ?>
+<?php if (!$as_kiosk) {
+  // Back to the page that opened it: the Photos page, which is the only one that links here
+  make_banner('Photo Stand', isset($_GET['back']) ? $_GET['back'] : 'photo-thumbs.php');
+} ?>
 
 <div id="stand">
   <div id="stand-camera">

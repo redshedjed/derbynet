@@ -495,8 +495,7 @@ $(function() {
     },
     on_trouble: function(message) {
       $("#no-camera-warning").empty().append(message).removeClass('hidden');
-      set_status('bad', 'No camera');
-      say('No camera found');
+      set_status('bad', 'No camera');  // shown, not spoken
     },
   });
   show_stand_settings();

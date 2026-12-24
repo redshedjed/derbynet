@@ -2,6 +2,7 @@
 // Deleting photos: one at a time (photo.delete) or many (photo.delete-many).
 
 require_once('inc/photo-config.inc');
+require_once('inc/photo-crop.inc');
 
 function delete_photo_recursively($dir, $base_name) {
   $dh = @opendir($dir);
@@ -70,6 +71,7 @@ function delete_photo($repo, $photo) {
     }
   }
   delete_photo_recursively($repo->directory(), $basename);
+  forget_crop_box($repo, $basename);
 
   $column = $repo->column_name();
   $racers_to_unassign = array();

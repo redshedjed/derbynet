@@ -20,6 +20,7 @@
 require_once('inc/barcode.inc');
 require_once('inc/events.inc');
 require_once('inc/photo-config.inc');
+require_once('inc/photo-crop.inc');
 
 function widen_and_clip(&$v, &$width, $scale, $max) {
   $original_width = $width;
@@ -126,20 +127,14 @@ if (!have_permission(PHOTO_UPLOAD_PERMISSION)) {
             // Relying on face detection returning a square, with width = height
 
             // The marked face is a little tight for cropping -- widen by 10%,
-            // then adjust to 4:3 aspect
+            // then taller, to the shape set for these photos
             widen_and_clip($x, $w, 1.10, imagesx($original));
             $h = $w;
-            widen_and_clip($y, $h, 4 / 3, imagesy($original));
+            $ratio = photo_aspect_ratio($photo_repository->name());
+            widen_and_clip($y, $h, $ratio > 0 ? 1 / $ratio : 4 / 3, imagesy($original));
 
-            if ($w != 0 && $h != 0) {
-              $cropped_path = $photo_repository->lookup(RENDER_CROPPED)->target_file_path($target_name);
-              $cropped = imagecreatetruecolor($w, $h);
-              imagecopy($cropped, $original, 0,0, $x, $y, $w, $h);
-              write_image($cropped, $cropped_path, $image_type);
-              imagedestroy($cropped);
-              // Use the cropped path now rather than the original if we record
-              // the file name in the database.
-              $path_render = $photo_repository->lookup(RENDER_CROPPED);
+            if ($w != 0 && $h != 0 &&
+                crop_photo($photo_repository, $target_name, $x, $y, $w, $h)) {
               json_out('cropped', true);
             } else {
               json_out('warning', "Autocrop gave $w width x $h height");
@@ -151,6 +146,15 @@ if (!have_permission(PHOTO_UPLOAD_PERMISSION)) {
         } catch (Exception $e) {
           json_out('warning', $e->getMessage());
         }
+      }
+
+      // Whether or not it was cropped to the face, the photo comes out the
+      // shape set for these photos (the original is kept)
+      if (!isset($_POST['barcode']) || $_POST['barcode'] != 'PWDuploadtest') {
+        auto_crop_photo($photo_repository, $target_name);
+      }
+      if (file_exists($photo_repository->lookup(RENDER_CROPPED)->file_path($target_name))) {
+        $path_render = $photo_repository->lookup(RENDER_CROPPED);
       }
 
       $racerid = false;
@@ -169,6 +173,7 @@ if (!have_permission(PHOTO_UPLOAD_PERMISSION)) {
           // For an upload test, we delete the photo after uploading, and report success.
           @unlink($photo_dir.DIRECTORY_SEPARATOR.$target_name);
           @unlink($cropped_path = $photo_repository->lookup(RENDER_CROPPED)->target_file_path($target_name));
+          forget_crop_box($photo_repository, $target_name);
         } else if ($_POST['barcode'] == 'PWDuploadonly') {
           // Upload photo without associating with a racer
         } else {

@@ -3,13 +3,15 @@
 // $_POST['racer'] - racerid of racer whose photo should be set
 // $_POST['photo'] - basename of photo file; empty if removing association
 require_once('inc/photo-config.inc');
+require_once('inc/photo-crop.inc');
 require_once('inc/events.inc');
 
 $repo = photo_repository(isset($_POST['repo']) ? $_POST['repo'] : 'head');
 
 if (have_permission(ASSIGN_RACER_IMAGE_PERMISSION)) {
   if (isset($_POST['photo']) && strlen($_POST['photo'])) {
-    $photo_path = $repo->lookup(RENDER_CROPPED)->find_or_make_image_file($_POST['photo']);
+    auto_crop_photo($repo, $_POST['photo']);  // so it's the right shape
+    $photo_path = $repo->lookup(RENDER_CROPPED)->find_or_make_image_file(basename($_POST['photo']));
     if (!$photo_path) {
       json_failure('nosuchfile', "Image ".$_POST['photo']." not found.");
     } else {

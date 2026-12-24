@@ -82,6 +82,7 @@ function make_discardable(target) {
 
 	helper: 'clone',
 	appendTo: 'body',
+	zIndex: 1000,  // over the list of racers, highlighted or not
 	opacity: 0.5,
   });
 }
@@ -104,6 +105,7 @@ function make_draggable_photo(target) {
 	// TODO: Don't know why only top has effect here.
     //	cursorAt: { top: 0, left: 20 },
 
+	zIndex: 1000,  // over the list of racers, highlighted or not
 	opacity: 0.5,
 	revert: 'invalid',
 	scope: "assign",
@@ -161,8 +163,28 @@ function updateCrop(c) {
   g_crop = c;
 }
 
+// Where the photo in the crop window is cropped now, as fractions of the
+// original {left, top, right, bottom}; null if not known, undefined while
+// asking the server.
+var g_crop_box;
+
 function setupPhotoCrop(repo_name, basename, time) {
   $("#photo_basename").text(basename);
+  g_crop_box = undefined;
+  // A photo nobody has cropped is cropped to its shape now, so its thumbnail
+  // may change too.
+  $.ajax(g_action_url,
+         {type: 'POST',
+          data: {action: 'photo.crop-box', repo: repo_name, image_name: basename},
+          success: function(data) {
+            if ($("#photo_basename").text() != basename) return;  // another photo now
+            g_crop_box = data.crop || null;
+            show_current_crop();
+            var source = ($("#work_image").data('photo') || {}).source;
+            if (data.hasOwnProperty('cache-breaker') && source) {
+              updateImage(source, data['cache-breaker']);
+            }
+          }});
   // 'work' = RENDER_WORK; based on the original photo, not cropped
   $("#work_image").html('<img src="photo.php/' + repo_name + '/file/work/' + basename + '/' + time + '"/>');
   $("#work_image img").on('load', function() { on_work_image_loaded(this); });
@@ -181,6 +203,19 @@ function on_work_image_loaded(img) {
 	onSelect: updateCrop,
 	onChange: updateCrop
   });
+  show_current_crop();
+}
+
+// A dashed line around the part of the photo that's shown now
+function show_current_crop() {
+  var holder = $("#work_image .jcrop-holder");
+  holder.find(".current-crop").remove();
+  var b = g_crop_box;
+  if (!b || holder.length == 0) return;
+  $('<div class="current-crop"></div>')
+    .css({left: (100 * b.left) + '%', top: (100 * b.top) + '%',
+          width: (100 * (b.right - b.left)) + '%', height: (100 * (b.bottom - b.top)) + '%'})
+    .appendTo(holder);
 }
 
 function showPhotoCropModal(img, repo_name, basename, time) {

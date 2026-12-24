@@ -150,10 +150,8 @@ var g_photo_aspects = <?php echo photo_aspects_json(); ?>;
 </div>
 
 <?php
-    echo "<a class='btn btn-secondary' id='refresh-button' href='#'"
-        ." onclick='window.location.reload(); return false;'>Refresh</a>\n";
     // A camera and barcode scanner at a table, taking photos one racer after another
-    echo "<a class='btn btn-secondary' id='photo-stand-button' href='photo-stand.php'"
+    echo "<a class='btn btn-secondary' id='photo-stand-button' href='photo-stand.php?back=photo-thumbs.php".($photo_repository->name() == 'car' ? '%3Frepo%3Dcar' : '')."'"
         ." title='Take photos with a camera and a barcode scanner'>Photo Stand</a>\n";
     if (!empty($allfiles) && is_writable($photo_repository->directory())) {
       echo "<a class='btn btn-secondary' id='delete-photos-button' href='#'"
@@ -287,7 +285,7 @@ if (empty($allfiles)) {
 <p id='photo_basename'></p>
 <div id="work_image"></div>
 
-<p id="crop_instructions">Indicate new crop boundary, <i>then</i> press Crop.</p>
+<p id="crop_instructions">The dashed line shows the current crop.  Draw a new box, <i>then</i> press Crop.</p>
 <input type="button" value="Crop" onclick="cropPhoto(); return false;"/>
 <input type="button" value="Rotate Right" onclick="rotatePhoto(-90); return false;"/>
 <input type="button" value="Rotate Left" onclick="rotatePhoto(90); return false;"/>

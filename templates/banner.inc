@@ -13,7 +13,8 @@ function make_banner($banner_title, $back_button = 'index.php') {
   if ($back_button && in_array($back_button, ['index.php', 'setup.php', 'checkin.php',
                                               'kiosk-dashboard.php', 'coordinator.php',
                                               'kiosk-editor.php', 'scenes.php',
-                                              'racing-groups.php'])) {
+                                              'racing-groups.php', 'photo-thumbs.php',
+                                              'photo-thumbs.php?repo=car'])) {
     echo "<a class=\"back_button\" href=\"".$back_button."\">";
     echo "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\""
         ." stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\">"
