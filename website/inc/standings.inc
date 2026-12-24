@@ -135,6 +135,9 @@ function sql_scoring_expression($finishtime, $finishplace) {
 
 
 
+// Its fields are set as it goes, not declared; PHP 8.2+ warns about that,
+// and the warning, printed into a page, broke the Standings kiosk
+#[\AllowDynamicProperties]
 class StandingsOracle {
   function __construct() {
     $this->use_points = read_raceinfo_boolean('use-points');
@@ -463,7 +466,7 @@ class StandingsOracle {
       ++$ncolumns;
     }
 
-    $ncolumns += 5;
+    $ncolumns += 4;
     echo "<th class='col-inround'>In Round</th>";
 
     echo "<th>Heats</th>";
@@ -474,7 +477,6 @@ class StandingsOracle {
       echo "<th>Average</th>";
     }
     echo "<th>Best</th>";
-    echo "<th>Worst</th>";
     echo "</tr>\n";
     return $ncolumns;
   }
@@ -592,11 +594,9 @@ class StandingsOracle {
       if ($this->use_points) {
         echo "<td>".$row['avg']."</td>";
         echo "<td>".ordinal($row['best'])."</td>";
-        echo "<td>".ordinal($row['worst'])."</td>";
       } else {
         echo "<td>".sprintf($time_format, $row['avg'])."</td>";
         echo "<td>".sprintf($time_format, $row['best'])."</td>";
-        echo "<td>".sprintf($time_format, $row['worst'])."</td>";
       }
       echo "</tr>\n";
     }

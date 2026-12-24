@@ -90,16 +90,22 @@ class ResultAnimator {
 
 var g_result_animator = new ResultAnimator();
 
+// The space kept around each photo (and css/now-racing-columnar.css takes it
+// off the photos' heights): 1% of the screen's height
+var k_photo_inset = Math.max(4, Math.round(0.01 * $(window).height()));
+
 function vcenter_image(event) {
   var target = $(event.target);
   // "parent" is either div.car (which has a div.number to account for), or div.racer (which has div.name).
   // This doesn't account for div.carname or div.note, because we want the images to line up across racers,
   // and not bounce up and down depending on what attributes the racer has.
-  var parent_height = target.parent().height() - target.parent().find('div.name').height()
-      - target.parent().find('div.number').height();
+  // (.height() of a missing div is undefined, so each counts as 0 when absent)
+  var parent_height = target.parent().height() - (target.parent().find('div.name').height() || 0)
+      - (target.parent().find('div.number').height() || 0);
 
-  target.css('margin-top', (parent_height - target.height()) / 2);
-  target.css('margin-left', (target.parent().width() - target.width()) / 2);
+  // (outer sizes: the photos have a frame)
+  target.css('margin-top', Math.max(k_photo_inset, (parent_height - target.outerHeight()) / 2));
+  target.css('margin-left', (target.parent().width() - target.outerWidth()) / 2);
 }
 
 function update_best_times(best_times) {
@@ -173,9 +179,9 @@ function process_polling_result(data) {
 
         let div_car = racer_entry.find("div.car");
         if (data.racers[i].photo2) {
-          div_car.prepend($("<img/>")
+          div_car.prepend($("<img class='kiosk-photo'/>")
                           .attr('src', data.racers[i].photo2)
-                          .css({'max-width': g_column_width_exact})
+                          .css({'max-width': g_column_width_exact - 2 * k_photo_inset})
                           .on('load', vcenter_image));
         }
         div_car.find("div.number").text(data.racers[i].carnumber);
@@ -185,9 +191,9 @@ function process_polling_result(data) {
 
         let div_racer = racer_entry.find("div.racer");
         if (data.racers[i].photo) {
-          div_racer.prepend($("<img/>")
+          div_racer.prepend($("<img class='kiosk-photo'/>")
                             .attr('src', data.racers[i].photo)
-                            .css({'max-width': g_column_width_exact})
+                            .css({'max-width': g_column_width_exact - 2 * k_photo_inset})
                             .on('load', vcenter_image));
         }
         div_racer.find("div.name").text(data.racers[i].name);

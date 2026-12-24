@@ -105,7 +105,7 @@ function active_lan_addresses() {
 
 function preferred_urls($use_https = false) {
   $urls = preferred_urls_from_file();
-  $scheme = $use_https ? 'https' : $_SERVER['REQUEST_SCHEME'];
+  $scheme = $use_https ? 'https' : ($_SERVER['REQUEST_SCHEME'] ?? 'http');
   if ($urls === false) {
     $addrs = active_lan_addresses();
     $urls = array();

@@ -15,9 +15,13 @@ function maybe_reveal_one_row(rows, goal) {
 
 function reveal_one_row(next) {
   var td = next.find('td');
-  var padding = td.css('padding');
-  td.css({padding: '0px'})
-    .animate({padding: '13px'}, {duration: 400})
+  // Opens to the rows' padding from kiosks/standings.kiosk (0.7% of the
+  // screen's height), then hands back to the stylesheet
+  var padding = Math.round(0.007 * $(window).height());
+  td.css({'padding-top': '0px', 'padding-bottom': '0px'})
+    .animate({'padding-top': padding, 'padding-bottom': padding},
+             {duration: 400,
+              complete: function() { $(this).css({'padding-top': '', 'padding-bottom': ''}); }})
     .wrapInner('<div style="display: none;" />')
     .parent()
     .find('td > div')

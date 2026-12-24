@@ -24,3 +24,13 @@
   margin: 0px;
   font-weight: bold;
 }
+
+/* Racer and car photos on the Now Racing screens: a thin frame like on
+   Race Check-In, and kept a little apart from what's around them (the
+   scripts set the space) */
+img.kiosk-photo {
+  box-sizing: border-box;
+  border: max(2px, 0.25vh) solid var(--color-border, #d9d6cf);
+  border-radius: max(3px, 0.5vh);
+  background: var(--color-surface, white);
+}

@@ -1,20 +1,27 @@
+// The space kept around the photos: 3% of the screen height
+var k_slide_pad = Math.max(12, Math.round(0.03 * $(window).height()));
+
 // We don't know the actual rendered size of the main photo until after it's
 // loaded, so that's when we can calculate how much margin to apply to the main
 // photo so it's vertically centered.  (If the image is taller than its
 // container, margin can be zero and the image will be scaled down to fit.)
 function mainphoto_onload(img) {
-  var height = img.height;
-  if (img.width > $("#photo-background").width()) {
-    // img.height and width give the "true" image size, but the photo will
-    // actually render at a scaled size
-    height = height * $("#photo-background").width() / img.width;
-  }
-  if (height < $("#photo-background").height()) {
-    var top_margin = ($("#photo-background").height() - height) / 2;
-    $(img).css('margin-top', top_margin);
-  }
-  $(img).css({'max-height': $("#photo-background").height(),
-             'max-width': $("#photo-background").width()});
+  var bg = $("#photo-background");
+  // Room for the photo: the screen less the padding on each side, and less a
+  // strip at the bottom for the racer's name when there is one
+  var has_subtitle = $(img).siblings("p.subtitle").length > 0;
+  var avail_w = bg.width() - 2 * k_slide_pad;
+  var avail_h = bg.height() - 2 * k_slide_pad
+      - (has_subtitle ? 0.14 * $(window).height() : 0);
+  var nat_w = img.naturalWidth || img.width;
+  var nat_h = img.naturalHeight || img.height;
+  // The shown size: as large as fits (small photos are enlarged, too)
+  var scale = Math.min(avail_w / nat_w, avail_h / nat_h);
+  var height = Math.round(nat_h * scale);
+  $(img).css({'height': height,
+              'width': 'auto',
+              'max-width': avail_w,
+              'margin-top': k_slide_pad + Math.max(0, (avail_h - height) / 2)});
 }
 
 
@@ -52,7 +59,7 @@ function mainphoto_onload(img) {
     $("#photo-background div.next").removeClass("next").addClass("current");
 
     var next = $("<div class='next'></div>").appendTo("#photo-background")
-        .append($("<img class='mainphoto'/>")
+        .append($("<img class='mainphoto kiosk-photo'/>")
                 .attr('src', response['photo'])
                 .on('load', function() { mainphoto_onload(this); }));
 
@@ -69,7 +76,7 @@ function mainphoto_onload(img) {
     }
 
     if (response.hasOwnProperty('inset')) {
-      next.append('<img class="inset_photo" src="' + response['inset'] + '"/>');
+      next.append($('<img class="inset_photo kiosk-photo"/>').attr('src', response['inset']));
     }
 
     if (response.hasOwnProperty('title') && kiosk_parameters.title) {
@@ -77,7 +84,13 @@ function mainphoto_onload(img) {
     }
   }
 
-  function slide_poll() {
+  // The title slide (a generic picture, unless the slides folder has its own)
+  // is skipped: the show starts on the first photo and goes round and round.
+  // It's shown only when there's nothing else to show.
+  var shown_since_title = false;
+
+  // on_shown, if given, is called once the next slide is in place
+  function slide_poll(on_shown) {
     next_query.query = 'slide.next';
     if (kiosk_parameters.subdir) {
       next_query.subdir = kiosk_parameters.subdir;
@@ -91,13 +104,23 @@ function mainphoto_onload(img) {
             data: next_query,
             success: function(data) {
               console.log('slideshow next', data);
-              if (data.hasOwnProperty('photo')) {
-                refresh_page(data.photo);
-              } else {
-                refresh_page({'photo': 'slide.php/title',
-                              'title': true,
-                              'next': {'mode': 'slide',
-                                       'file': ''}});
+              var photo = data.hasOwnProperty('photo') ? data.photo
+                  : {'photo': 'slide.php/title',
+                     'title': true,
+                     'next': {'mode': 'slide', 'file': ''}};
+              if (photo.title && shown_since_title) {
+                // Back to the start: skip the title, go on to the first photo
+                shown_since_title = false;
+                next_query = photo.next;
+                slide_poll(on_shown);
+                return;
+              }
+              if (!photo.title) {
+                shown_since_title = true;
+              }
+              refresh_page(photo);
+              if (on_shown) {
+                on_shown();
               }
             }
            }
@@ -108,16 +131,9 @@ function mainphoto_onload(img) {
     $("#photo-background").height($("#photo-background").height() -
                                   $("#photo-background").position().top);
 
-    refresh_page({'photo': 'slide.php/title',
-                  'title': true,
-                  'next': {'mode': 'slide',
-                           'file': ''}});
-    // We immediately refresh the page again, so any title text placed into
-    // 'next' by the first refresh will now become current.
-    refresh_page({'photo': 'slide.php/title',
-                  'title': true,
-                  'next': {'mode': 'slide',
-                           'file': ''}});
+    // Straight to the first photo: fetch it, then the one after (which loads,
+    // hidden, while the first shows)
+    slide_poll(function() { slide_poll(); });
 
     setInterval(slide_poll, 10000);
   });

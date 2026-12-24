@@ -1,9 +1,22 @@
+/* The slideshow kiosk (slideshow.php, js/slideshow.js).  A dark background,
+   so the photos stand out and the screen isn't a bright white across the
+   room; the photos have the kiosk frame (css/kiosks.css img.kiosk-photo). */
+
+body {
+  background: radial-gradient(ellipse at center, #22324f 0%, #0d1626 100%) fixed;
+  color: #ffffff;
+}
 
 /* .photo-background covers the entire viewport */
 div.photo-background {
     position: fixed;
     height: 100%;
     width: 100%;
+}
+
+img.mainphoto,
+img.inset_photo {
+  box-shadow: 0 0.6vh 2.5vh rgba(0, 0, 0, 0.55);
 }
 
 img.mainphoto {
@@ -19,23 +32,29 @@ img.mainphoto {
     /* Alternatively: top: 50%; margin-top: -50%; */
 }
 
+/* The scout's photo, over the car photo, set in from the corner */
 img.inset_photo {
     position: absolute;
-    left: 0px;
-    top: 0px;
+    left: max(12px, 3vh);
+    top: max(12px, 3vh);
     z-index: 1;
-    max-height: 50%;
-    max-width: 25%;
+    max-height: 34%;
+    max-width: 16%;
 }
 
+/* The racer's number and name, in the strip under the photo */
 p.subtitle {
     z-index: 2;
-    font-size: xx-large;
+    font-size: var(--kiosk-text-lg);
+    line-height: 1.2;
     text-align: center;
     width: 100%;
     position: absolute;
-    bottom: 10px;
+    bottom: max(12px, 2.5vh);
     left: 0px;
+    margin: 0;
+    color: #ffffff;
+    text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
 }
 
 p.maintitle {
@@ -48,7 +67,8 @@ p.maintitle {
   width: 100%;
   bottom: 50px;
   margin: 0px;
-  background-color: rgba(255, 255, 255, 0.6);
+  color: #ffffff;
+  background-color: rgba(13, 22, 38, 0.7);
 }
 
 .carno { font-weight: bold; }

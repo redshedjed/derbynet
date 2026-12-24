@@ -18,6 +18,7 @@ $linger_ms = read_raceinfo('now-racing-linger-ms', 10000);
 <meta http-equiv="Content-Type" content="text/html; charset=UTF-8"/>
 <title>Derby Racing Main Board</title>
 <?php require('inc/stylesheet.inc'); ?>
+<link rel="stylesheet" type="text/css" href="css/kiosks.css"/>
 <link rel="stylesheet" type="text/css" href="css/lane-colors.css"/>
 <link rel="stylesheet" type="text/css" href="css/now-racing-columnar.css"/>
 <script type="text/javascript">

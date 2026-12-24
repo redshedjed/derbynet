@@ -6,15 +6,26 @@ require_once('inc/asset-versions.inc');
 //
 // Layout and colors are in css/global.css.  Scripts and kiosk stylesheets rely
 // on the class names banner and banner_title.
+//
+// A banner with nothing in it (no title, no Back, no scene -- e.g. on some
+// kiosk screens) isn't drawn at all, and --banner-height becomes 0 so the
+// page below takes the room.
 function make_banner($banner_title, $back_button = 'index.php') {
+  // The pages Back may go to (a ?back= parameter is checked against these)
+  $show_back = $back_button && in_array($back_button, ['index.php', 'setup.php', 'checkin.php',
+                                                      'kiosk-dashboard.php', 'coordinator.php',
+                                                      'kiosk-editor.php', 'scenes.php',
+                                                      'racing-groups.php', 'photo-thumbs.php',
+                                                      'photo-thumbs.php?repo=car']);
+  $tools = banner_scene_control();
+  if (trim($banner_title) === '' && !$show_back && $tools === '') {
+    echo "<style>:root { --banner-height: 0px; }</style>\n";
+    return;
+  }
+
   echo "<div class=\"banner\">\n";
 
-  // The pages Back may go to (a ?back= parameter is checked against these)
-  if ($back_button && in_array($back_button, ['index.php', 'setup.php', 'checkin.php',
-                                              'kiosk-dashboard.php', 'coordinator.php',
-                                              'kiosk-editor.php', 'scenes.php',
-                                              'racing-groups.php', 'photo-thumbs.php',
-                                              'photo-thumbs.php?repo=car'])) {
+  if ($show_back) {
     echo "<a class=\"back_button\" href=\"".$back_button."\">";
     echo "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\""
         ." stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\">"
@@ -27,7 +38,7 @@ function make_banner($banner_title, $back_button = 'index.php') {
 
   // The right-hand column: the current scene, for people logged in (empty
   // otherwise, so the title stays centered between it and the back button)
-  echo "<div class=\"banner_tools\">".banner_scene_control()."</div>\n";
+  echo "<div class=\"banner_tools\">".$tools."</div>\n";
 
   echo "</div>\n";
 }

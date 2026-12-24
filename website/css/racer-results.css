@@ -210,6 +210,38 @@ body.as-kiosk th.nrows1, body.as-kiosk th.nrows2,
 body.as-kiosk th.nrows3, body.as-kiosk th.nrows4 {
   font-size: var(--kiosk-text-base);
 }
+/* Room at both sides of the screen, and each racer as one line, left to
+   right: framed photos (css/kiosks.css img.kiosk-photo), then the name,
+   in a column that leaves the lanes most of the width */
+body.as-kiosk .scroll-bounding-rect {
+  padding: 0 4vw;
+}
+body.as-kiosk h2.now_running {
+  margin-left: 4vw;
+  margin-right: 4vw;
+}
+body.as-kiosk th.nrows1, body.as-kiosk th.nrows2,
+body.as-kiosk th.nrows3, body.as-kiosk th.nrows4 {
+  width: 40%;
+  padding: 0.6vh 1.5vw;
+  vertical-align: middle;
+  text-align: left;
+}
+body.as-kiosk img.racer-photo {
+  float: none;
+  display: inline-block;
+  height: 6.5vh;
+  margin: 0 0.8vw 0 0 !important;
+  vertical-align: middle;
+}
+body.as-kiosk .racer_label,
+body.as-kiosk th.nrows1 .racer_label, body.as-kiosk th.nrows2 .racer_label,
+body.as-kiosk th.nrows3 .racer_label, body.as-kiosk th.nrows4 .racer_label {
+  float: none;
+  display: inline-block;
+  margin-top: 0 !important;
+  vertical-align: middle;
+}
 
 /* ---------------- On a regular monitor ----------------
    (body.as-desk; the kiosk keeps the TV sizes above.)  The table sits in
@@ -249,7 +281,7 @@ body.as-desk img.racer-photo {
   float: none;
   display: inline-block;
   height: 40px;
-  margin: 0 var(--space-1) 0 0 !important;
+  margin: 0 var(--space-2) 0 0 !important;
   vertical-align: middle;
 }
 body.as-desk .racer_label,

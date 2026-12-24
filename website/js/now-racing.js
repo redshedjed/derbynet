@@ -144,11 +144,7 @@ var Lineup = {
           $('[data-lane="' + lane + '"] .name').html('<div></div>');
           $('[data-lane="' + lane + '"] .name div').text(r.name);
           if (r.hasOwnProperty('photo') && r.photo != '') {
-            $('[data-lane="' + lane + '"] .photo').html(
-              $('<img/>')
-                .attr('src', r.photo)
-                .css('max-height', row_height)
-            );
+            $('[data-lane="' + lane + '"] .photo').html(photo_img(r.photo, row_height));
           }
 
           if (r.hasOwnProperty('carname') && r.carname != '') {
@@ -170,9 +166,7 @@ var Lineup = {
             if ($('[data-lane="' + lane + '"] .photo img').length == 0) {
               // A window resize, below, may have removed the <img/> element on an interim basis
               $('[data-lane="' + lane + '"] .photo').html(
-                $('<img/>')
-                  .attr('src', r.photo)
-                  .css('max-height', row_height)
+                photo_img(r.photo, row_height)
               );
             }
             if (r.photo != $('[data-lane="' + lane + '"] .photo img').attr('src')) {
@@ -273,6 +267,20 @@ var FlyerAnimation = {
     }
   }
 };
+
+// A racer's photo, framed and set in a little from the edges of its cell
+// (css/kiosks.css, .kiosk-photo), to fit a row row_height high
+function photo_img(src, row_height) {
+  var inset = kiosk_photo_inset();
+  return $('<img class="kiosk-photo"/>')
+    .attr('src', src)
+    .css({'max-height': Math.max(row_height - 2 * inset, 10), 'margin': inset});
+}
+
+// The space around a photo: 1% of the screen's height
+function kiosk_photo_inset() {
+  return Math.max(4, Math.round(0.01 * $(window).height()));
+}
 
 var g_row_height;
 $(function() {

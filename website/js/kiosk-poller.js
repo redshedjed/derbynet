@@ -19,6 +19,84 @@ var KioskPoller = (function(KioskPoller) {
     return true;
   };
 
+  // ---------------- Wi-Fi QR codes in the corner ----------------
+  // A kiosk with "Show Wi-Fi QR codes" ticked (js/kiosk-parameters.js) shows
+  // the Join Wi-Fi kiosk's two codes, small, at the bottom right: join the
+  // visitor Wi-Fi, then open DerbyNet.  The codes come with the page
+  // (inc/kiosk-poller.inc) only when the option is on, so turning it on
+  // reloads the page.
+  var k_wifi_qr_style =
+      "#kiosk-wifi-qr { position: fixed; right: 1.5vw; bottom: 1.5vh; z-index: 9000;"
+      + " display: flex; gap: 1vw; pointer-events: none; }"
+      + "#kiosk-wifi-qr .wq-tile { display: flex; flex-direction: column; align-items: center;"
+      + " padding: 1vh 0.8vw; background: #ffffff; color: #1d2433;"
+      + " border: max(2px, 0.25vh) solid #d9d6cf; border-radius: max(4px, 0.8vh);"
+      + " box-shadow: 0 0.5vh 2vh rgba(0, 0, 0, 0.35);"
+      + " font-family: inherit; text-align: center; max-width: 18vh; }"
+      + "#kiosk-wifi-qr .wq-qr img, #kiosk-wifi-qr .wq-qr canvas { display: block; }"
+      + "#kiosk-wifi-qr .wq-title { margin: 0.6vh 0 0 0; font-size: max(12px, 1.8vh);"
+      + " font-weight: 700; line-height: 1.15; }"
+      + "#kiosk-wifi-qr .wq-detail { margin: 0.3vh 0 0 0; font-size: max(10px, 1.4vh);"
+      + " line-height: 1.2; overflow-wrap: anywhere; }";
+
+  function wifi_qr_tile(title, detail, text, size) {
+    var tile = $("<div class='wq-tile'/>");
+    var qr = $("<div class='wq-qr'/>").appendTo(tile);
+    $("<p class='wq-title'/>").text(title).appendTo(tile);
+    if (detail) {
+      $("<p class='wq-detail'/>").text(detail).appendTo(tile);
+    }
+    new QRCode(qr[0], {text: text, width: size, height: size});
+    return tile;
+  }
+
+  function draw_wifi_qr() {
+    var codes = g_kiosk_wifi_codes;
+    if ($("#kiosk-wifi-qr").length > 0) {
+      return;
+    }
+    if ($("#kiosk-wifi-qr-style").length == 0) {
+      $("<style id='kiosk-wifi-qr-style'/>").text(k_wifi_qr_style).appendTo("head");
+    }
+    var size = Math.max(90, Math.round(0.14 * $(window).height()));
+    var box = $("<div id='kiosk-wifi-qr'/>");
+    if (codes.qr) {
+      box.append(wifi_qr_tile('Join the Wi-Fi',
+                              codes.name + (codes.password ? ' \u00b7 ' + codes.password : ''),
+                              codes.qr, size));
+    }
+    box.append(wifi_qr_tile('Open DerbyNet', '', codes.site, size));
+    box.appendTo("body");
+  }
+
+  // options: the kiosk's parameters.  from_poll: the options just came from
+  // the server (so a reload can fetch the codes)
+  KioskPoller.show_wifi_qr = function(options, from_poll) {
+    var on = !!(options && options.wifi_qr);
+    if (!on) {
+      $("#kiosk-wifi-qr").remove();
+      return;
+    }
+    if (typeof g_kiosk_wifi_codes == 'undefined' || !g_kiosk_wifi_codes) {
+      if (from_poll && KioskPoller.can_reload()) {
+        location.reload();
+      }
+      return;
+    }
+    if (typeof QRCode == 'undefined') {
+      $.ajax({url: 'js/qrcode.min.js', dataType: 'script', cache: true,
+              success: draw_wifi_qr});
+    } else {
+      draw_wifi_qr();
+    }
+  };
+
+  $(function() {
+    if (typeof g_kiosk_options != 'undefined') {
+      KioskPoller.show_wifi_qr(g_kiosk_options, false);
+    }
+  });
+
   // ---------------- This kiosk's cameras ----------------
   // Reported with each poll, so that when the kiosk is signed in on the Kiosk
   // Dashboard its cameras can be made track cameras (Start, Finish...).
@@ -112,6 +190,7 @@ var KioskPoller = (function(KioskPoller) {
                     || replay_layer_out_of_date(setting);
                 if (needs_reload && !KioskPoller.can_reload()) {
                   console.log("A reload is due, but this page has work to finish first");
+                  KioskPoller.show_wifi_qr(JSON.parse(setting.parameters), true);
                   KioskPoller.param_callback(JSON.parse(setting.parameters));
                   return;
                 }
@@ -131,6 +210,7 @@ var KioskPoller = (function(KioskPoller) {
                   window.top.location.reload();
                   return;
                 }
+                KioskPoller.show_wifi_qr(JSON.parse(setting.parameters), true);
                 KioskPoller.param_callback(JSON.parse(setting.parameters));
               }
              });

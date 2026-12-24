@@ -43,9 +43,62 @@ tr {
   width: 4vh;
 }
 
-/* The heat racing now: a gold frame and tint */
+/* Lane numbers across the top (js/ondeck.js), which stay put while the
+   schedule scrolls.  Each has a stripe in its lane color, if one is set. */
+tr.lane_header th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: var(--space-2) var(--space-1);
+  background-color: var(--scouting-blue-dark, #002855);
+  color: #ffffff;
+  text-align: center;
+  box-shadow: inset 0 calc(-1 * max(5px, 0.8vh)) 0 var(--lane-stripe, transparent);
+}
+tr.lane_header th.lane_number {
+  font-size: var(--kiosk-text-xl);
+  font-weight: var(--weight-bold);
+  line-height: 1.1;
+  border-left: 2px solid rgba(255, 255, 255, 0.35);
+}
+tr.lane_header th.lane_label {
+  font-size: var(--kiosk-text-sm);
+  font-weight: var(--weight-semibold);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+/* Each heat's label column says where the heat is: Now Staging (racing now,
+   on the track), On Deck (next), or Finished */
+th span.stage_tag {
+  display: none;
+  margin-top: var(--space-1);
+  padding: 0.15em 0.3em;
+  border-radius: var(--radius-sm, 4px);
+  font-size: var(--kiosk-text-sm);
+  font-weight: var(--weight-bold);
+  line-height: 1.05;
+  text-transform: uppercase;
+  white-space: pre;
+  text-align: center;
+}
+tr.curheat th span.stage_tag,
+tr.nextheat th span.stage_tag,
+tr.finished:not(.curheat):not(.nextheat) th span.stage_tag {
+  display: block;
+}
+tr.curheat th span.stage_tag::before { content: "Now\A Staging"; }
+tr.nextheat th span.stage_tag::before { content: "On\A Deck"; }
+tr.finished:not(.curheat):not(.nextheat) th span.stage_tag::before { content: "Finished"; }
+tr.finished:not(.curheat):not(.nextheat) th span.stage_tag {
+  font-size: var(--kiosk-text-xs);
+  font-weight: var(--weight-semibold);
+  opacity: 0.85;
+}
+
+/* Now Staging: a thick gold frame and tint */
 .curheat {
-  border: 4px solid var(--stage-after);
+  border: max(6px, 0.9vh) solid var(--stage-after);
 }
 .curheat td {
   background-color: #FFF4CC;
@@ -53,9 +106,24 @@ tr {
 .curgroup .curheat th {
   background-color: var(--stage-after);
 }
-/* The next heat */
+/* On Deck: a green frame and tint */
 .nextheat {
-  border: 2px dashed var(--stage-after);
+  border: max(5px, 0.7vh) solid #2E7D32;
+}
+.nextheat td {
+  background-color: #E8F5E9;
+}
+.curgroup .nextheat th {
+  background-color: #2E7D32;
+}
+/* Finished heats stay, with their times, under a gray label */
+.curgroup tr.finished:not(.curheat):not(.nextheat) th {
+  background-color: var(--gray-500);
+}
+
+/* A line between lanes, so each column is easy to follow */
+td.chart, td.bye {
+  border-left: 2px solid var(--gray-200);
 }
 
 /* td.in_prev tries to mark cars that also appear in previous heat; it's not

@@ -179,16 +179,11 @@ function show_selected_page_for_kiosk(kdiv, full_page_name, parameters) {
   deco_div.empty();
 
   if (full_page_name) {
-    if (g_kiosk_page_handlers.hasOwnProperty(full_page_name)) {
-      var handler = g_kiosk_page_handlers[full_page_name];
-      if (handler.hasOwnProperty('decorate')) {
-        handler.decorate(deco_div, parameters,
-                         function(new_params) {
-                           set_scene_kiosk_params(kdiv, full_page_name, new_params);
-                           show_selected_page_for_kiosk(kdiv, full_page_name, new_params);
-                         });
-      }
-    }
+    decorate_kiosk_page(full_page_name, deco_div, parameters,
+                        function(new_params) {
+                          set_scene_kiosk_params(kdiv, full_page_name, new_params);
+                          show_selected_page_for_kiosk(kdiv, full_page_name, new_params);
+                        });
     update_kiosk_iframe(kdiv, full_page_name, JSON.stringify(parameters));
   } else {
     update_kiosk_iframe(kdiv, '', '');

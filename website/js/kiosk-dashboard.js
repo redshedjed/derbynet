@@ -200,18 +200,12 @@ function generate_kiosk_control(index, kiosk, pages) {
   sel.appendTo(kiosk_select);
   mobile_select(sel);
 
-  var kiosk_config_handler = g_kiosk_page_handlers[kiosk.page.replace("\\", "/")];
-  if (kiosk_config_handler) {
-    if ('decorate' in kiosk_config_handler) {
-      kiosk_config_handler.decorate(kiosk_select, kiosk.parameters,
-                                    function(params) {
-                                      post_new_params(kiosk, params);
-                                    },
-                                    // (So a camera page can offer this
-                                    // kiosk's own cameras)
-                                    kiosk);
-    }
-  }
+  decorate_kiosk_page(kiosk.page, kiosk_select, kiosk.parameters,
+                      function(params) {
+                        post_new_params(kiosk, params);
+                      },
+                      // (So a camera page can offer this kiosk's own cameras)
+                      kiosk);
 
   kiosk_camera_rows(kiosk_select, kiosk);
 

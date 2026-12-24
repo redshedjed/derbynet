@@ -63,7 +63,9 @@ div.car img {
   margin-left: auto;
   margin-right: auto;
   object-fit: scale-down;
-  max-height: 29vh; /* From div.car, above. */
+  /* div.car, above, less the car number (5vh) and the space kept around the
+     photo (1vh each side; js/now-racing-columnar.js) */
+  max-height: 22vh;
 }
 /* This is the field for the car number (only) */
 div.car div.number {
@@ -111,7 +113,7 @@ div.racer img {
   margin-left: auto;
   margin-right: auto;
   object-fit: scale-down;
-  max-height: 30vh;  /* From div.racer, above */
+  max-height: 28vh;  /* From div.racer, above, less 1vh each side to keep clear */
 }
 div.racer div.note {
   display: none;  /* becomes display: block if there's text. */

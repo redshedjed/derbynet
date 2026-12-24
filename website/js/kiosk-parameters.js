@@ -25,6 +25,52 @@
 
 var g_kiosk_page_handlers = {};
 
+// Adds the controls for a kiosk showing page: the page's own (its handler's
+// decorate, if it has one), then "Show Wi-Fi QR codes", which every page has
+// but Join Wi-Fi (which is those codes) and the photo stand (a station).
+// Used by the Kiosk Dashboard and the Scene Editor.  kiosk is passed on to
+// the page's handler (the Kiosk Dashboard's kiosk; none in the Scene Editor).
+var k_pages_without_wifi_qr = ['kiosks/join-wifi.kiosk', 'kiosks/photo-stand.kiosk'];
+function decorate_kiosk_page(page, kiosk_div, parameters, callback, kiosk) {
+  page = (page || '').replace(/\\/g, '/');
+  parameters = parameters || {};
+  var wifi_qr = !!parameters.wifi_qr;
+  // A page's own controls often send just their own settings: keep the
+  // Wi-Fi choice with them
+  var with_wifi_qr = function(new_params) {
+    var p = Object.assign({}, new_params);
+    if (wifi_qr) {
+      p.wifi_qr = true;
+    } else {
+      delete p.wifi_qr;
+    }
+    return p;
+  };
+  var handler = g_kiosk_page_handlers[page];
+  if (handler && handler.decorate) {
+    handler.decorate(kiosk_div, parameters,
+                     function(new_params) { callback(with_wifi_qr(new_params)); },
+                     kiosk);
+  }
+  if (page && k_pages_without_wifi_qr.indexOf(page) < 0) {
+    $("<div class='kiosk-param-row kiosk-wifi-qr-row'/>")
+      .append($("<label/>")
+              .append($("<input type='checkbox'/>")
+                      .prop('checked', wifi_qr)
+                      .on('change', function() {
+                        var p = Object.assign({}, parameters);
+                        if (this.checked) {
+                          p.wifi_qr = true;
+                        } else {
+                          delete p.wifi_qr;
+                        }
+                        callback(p);
+                      }))
+              .append(document.createTextNode(' Show Wi-Fi QR codes')))
+      .appendTo(kiosk_div);
+  }
+}
+
 
 // If there are any classids specified in the parameter, attach a <p> element to
 // kiosk_div to describe the current setting.

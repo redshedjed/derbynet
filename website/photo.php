@@ -47,6 +47,17 @@ function parse_photo_url($url_path_info) {
   }
 }
 
+// The cropped photo, or a size made from it, for a photo nobody has cropped
+// (from before uploads were cropped to shape): crop it to its shape first,
+// once, so it's the right shape everywhere -- kiosks included.
+function crop_before_render($repo, $render, $basename) {
+  if ($render && $basename != '' && substr($basename, -4) != '.svg' &&
+      ($render->label() == RENDER_CROPPED || $render->antecedent() == RENDER_CROPPED)) {
+    require_once('inc/photo-crop.inc');
+    auto_crop_photo($repo, $basename);
+  }
+}
+
 $parsed = parse_photo_url($path_info = path_info());
 if (!$parsed) {  // Malformed URL
   http_response_code(404);
@@ -86,9 +97,11 @@ if ($parsed['url_type'] == 'info') {
       // Return a 1x1 transparent image if this racer doesn't have an image.
       $file_path = 'img/1x1.png';
     } else if (isset($render)) {
+      crop_before_render($repo, $render, basename($file_path));
       $file_path = $render->find_or_make_image_file(basename($file_path));
     }
   } else {
+    crop_before_render($repo, $render, basename($parsed['basename']));
     $file_path = $render->find_or_make_image_file($parsed['basename']);
   }
 }

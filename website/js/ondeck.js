@@ -14,6 +14,11 @@ function handle_photo_click(img) {
   show_modal("#photo_view_modal", function() {});
 }
 
+// The lane header's stripe for each lane color (css/lane-colors.css)
+var k_lane_stripe = {blue: '#0000cc', green: '#00c000', orange: '#ff8c00',
+                     pink: '#fbc6cf', purple: '#800080', red: '#f00000',
+                     yellow: '#f8f800'};
+
 // These globals are computed by repopulate_schedule when the cell sizes are
 // calculated.
 var g_img_max_width_px;
@@ -24,12 +29,14 @@ function repopulate_schedule(json) {
   var interleaved = json['current-heat']['use_master_sched'];
 
   var th0_width_vw, th_width_vw;
+  // The heat label column is wide enough for its "Now Staging" / "On Deck"
+  // tag (css/ondeck.css)
   if (interleaved) {
     th0_width_vw = 5;
-    th_width_vw = 10;
+    th_width_vw = 12;
   } else {
     th0_width_vw = 0;
-    th_width_vw = 4;
+    th_width_vw = 11;
   }
   var td_width_vw = (100 - (th0_width_vw + th_width_vw) - 5 /* border */) / (nlanes || 1);
   // Widths are percentages of the table, which fills a kiosk's screen but is
@@ -59,11 +66,15 @@ function repopulate_schedule(json) {
   }
 
   $("table#schedule tr").remove();
+  $("table#schedule thead").remove();
+  // The sizing row and the lane numbers go in a thead, so the lane numbers
+  // can stay at the top of the screen
+  var thead = $("<thead/>").prependTo("table#schedule");
 
   {
     // The first row sets the column widths, at least on some browsers, so we
     // need an invisible sizing row before the divider
-    var sizer = $("<tr style='height: 0; border: none;'/>").appendTo('table#schedule');
+    var sizer = $("<tr style='height: 0; border: none;'/>").appendTo(thead);
     if (interleaved) {
       sizer.append($('<th/>').css({'width': th0_width_vw + '%', 'height': 0}));
     }
@@ -73,6 +84,22 @@ function repopulate_schedule(json) {
                                    'height': 0,
                                    'padding': 0,
                                    'border': 'none'}));
+    }
+  }
+
+  {
+    // Lane numbers across the top, which stay put while the schedule scrolls,
+    // each with a stripe in its lane's color
+    var header = $("<tr class='lane_header'/>").appendTo(thead);
+    if (interleaved) {
+      header.append($('<th/>'));
+    }
+    header.append($('<th class="lane_label"/>').text('Lane'));
+    for (var ln = 1; ln <= nlanes; ++ln) {
+      var stripe = k_lane_stripe[g_lane_colors[ln - 1]];
+      header.append($('<th class="lane_number"/>')
+                    .text(ln)
+                    .css(stripe ? {'--lane-stripe': stripe} : {}));
     }
   }
 
@@ -122,6 +149,8 @@ function repopulate_schedule(json) {
         .append($("<span class='heat_word'/>")
                 .text(row_label.substring(0, row_label.length - String(cell['heat']).length)))
         .append(document.createTextNode(cell['heat']))
+        // Its text (Now Staging, On Deck, Finished) comes from the row's class
+        .append($("<span class='stage_tag'/>"))
         .css({'width': th_width_vw + '%'})
         .appendTo(row);
       roundid = cell['roundid'];
@@ -137,6 +166,9 @@ function repopulate_schedule(json) {
       td.addClass('in_prev');
     }
     racerids[cell['lane']] = cell['racerid'];
+    if (cell['result']) {
+      row.addClass('finished');
+    }
     td.append($('<div/>').addClass('car').text(cell['carnumber']))
       .append($('<div/>').addClass('racer').text(cell['name']))
       .append($('<div/>').addClass('time').text(cell['result'].substring(1))
@@ -162,6 +194,8 @@ function repopulate_schedule(json) {
                     max_height = Math.max(max_height, $(this).height());
                   });
                   row_photo_divs.css({height: max_height});
+                  // The row just got taller: keep On Deck on the screen
+                  rescroll_soon();
                 })
                 .css({'max-width': g_img_max_width_px + 'px',
                       'max-height' : g_img_max_height_px + 'px'}));
@@ -251,13 +285,9 @@ function animate_next_heat() {
                {'duration': duration,
                 'complete': function() {
                   $(".curheat .ondeck_photo").css('display', 'none');
-                  $(".curheat").removeClass('curheat');
+                  $(".curheat").addClass('finished').removeClass('curheat');
                 }});
-    curheat.animate({'border-width': 1},
-                    {'duration': duration});
-    nextheat.css({'border': '0px black solid'})
-      .animate({'border-width': '10px'},
-               {'duration': duration});
+    // (The rows' outlines follow their classes, css/ondeck.css)
 
     var photo_height_px = 0;
     curheat.find('img').each(function() {
@@ -288,7 +318,7 @@ function animate_next_heat() {
   function phase2() {
     // Switch nextheat to current heat, and fly a "Now Staging" message over the
     // row.  Meanwhile, open the populated ondeck_photo divs to their final height
-    curheat.removeClass('curheat');
+    curheat.addClass('finished').removeClass('curheat');
     if (nextheat.length == 0) {
       nextheat = curheat.next();
     }
@@ -398,20 +428,46 @@ function update_schedule(json, current_heat, next_heat) {
   }
 }
 
+// Scrolls so the crew sees the last few finished heats (with their times),
+// then Now Staging and On Deck, just under the lane numbers.  Fewer finished
+// heats show if they'd push On Deck off the screen.
+// Photos arriving change the rows' heights; scroll again once they settle
+var g_rescroll_timer = null;
+function rescroll_soon() {
+  clearTimeout(g_rescroll_timer);
+  g_rescroll_timer = setTimeout(scroll_to_current_heat, 300);
+}
+
 function scroll_to_current_heat() {
   var curheat = $(".curheat");
   var nextheat = $(".nextheat");
   if (nextheat.length == 0) {
     nextheat = curheat;
   }
-  if (curheat.length != 0) {
-    $("html, body").animate(
-      {'scrollTop':  window.scrollY
-       + (curheat[0].getBoundingClientRect().top
-          + nextheat[0].getBoundingClientRect().bottom) / 2
-       - $(window).height()/2 },
-      {'duration': 1000});
+  if (curheat.length == 0) {
+    return;
   }
+  var header_height = $("tr.lane_header").outerHeight() || 0;
+  var room = $(window).height() - header_height;
+  var bottom = nextheat[0].getBoundingClientRect().bottom;
+  var before = curheat.prevAll("tr.heat_row");
+  var first = curheat;
+  for (var k = Math.min(3, before.length); k > 0; --k) {
+    var candidate = before.eq(k - 1);
+    if (bottom - candidate[0].getBoundingClientRect().top <= room) {
+      first = candidate;
+      break;
+    }
+  }
+  // A round title just above the first row shows too
+  var prev = first.prev();
+  if (prev.find("th.divider").length > 0) {
+    first = prev;
+  }
+  $("html, body").animate(
+    {'scrollTop': Math.max(0, window.scrollY + first[0].getBoundingClientRect().top
+                              - header_height)},
+    {'duration': 1000});
 }
 
 var g_resized = true;

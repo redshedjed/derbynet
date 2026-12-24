@@ -24,6 +24,19 @@ body { overflow: hidden; }
 .main_table td {
   font-size: var(--kiosk-text-base);
 }
+/* Packed: short rows, so more racers fit, and room at both sides of the
+   screen (js/standings-kiosk.js centers the table) */
+table.main_table {
+  width: 92vw;
+  margin-top: 0.8vh;
+}
+.main_table th {
+  padding: 0.5vh 1vw;
+}
+.main_table td {
+  padding: 0.7vh 1vw;
+  line-height: 1.15;
+}
 /* This draws a divider line above the very first visible row, useful for scrolling */
 .main_table tr.first_visible {
   border-top: 3px solid black;

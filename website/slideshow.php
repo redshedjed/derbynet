@@ -30,10 +30,7 @@ require_once('inc/photo-config.inc');
   <body>
   <?php if (!isset($as_kiosk)) make_banner('Slideshow'); ?>
   <div id="photo-background" class="photo-background">
-    <div class="next">
-      <img class='mainphoto' onload='mainphoto_onload(this)'
-           src='slide.php/title'/>
-    </div>
+    <?php /* js/slideshow.js fills this with the first photo */ ?>
   </div>
 
   <?php if (isset($as_kiosk)) require('inc/ajax-failure.inc'); ?>
