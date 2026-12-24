@@ -374,7 +374,7 @@ WantedBy=multi-user.target
 EOF
 sudo tee /etc/systemd/system/derbynet-alias.service > /dev/null <<'EOF'
 [Unit]
-Description=Publish the DerbyNet server alias (e.g. derbynet.local)
+Description=Publish the DerbyNet server alias (e.g. derbynet.local) and say hello to devices
 After=avahi-daemon.service network-online.target
 Wants=avahi-daemon.service network-online.target
 

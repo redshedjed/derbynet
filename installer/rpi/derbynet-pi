@@ -346,12 +346,9 @@ cmd_apply() {
     # Announcement and alias: only the server.
     if has_role server ; then
         set_announcement on
-        if [ -n "$SERVER_ALIAS" ] ; then
-            enable_units on derbynet-alias.service
-            systemctl restart --no-block derbynet-alias.service >/dev/null 2>&1
-        else
-            enable_units off derbynet-alias.service
-        fi
+        # (also says hello to the devices on the network, alias or not)
+        enable_units on derbynet-alias.service
+        systemctl restart --no-block derbynet-alias.service >/dev/null 2>&1
     else
         set_announcement off
         enable_units off derbynet-alias.service
@@ -599,14 +596,49 @@ cmd_frame() {
     curl --fail --silent --show-error --max-time 25 "$GO2RTC_API/api/frame.jpeg?src=$1"
 }
 
+# Server: say hello to every device on this Pi's network, the way a ping
+# from here does.  Each is asked for its hardware address, and in asking, it
+# learns ours.  Some routers don't pass a Wi-Fi device's own "who has
+# 10.10.10.149?" through to the wired side, and then a phone can't reach the
+# server until the server has spoken to it first.  Arguments: interface,
+# address/prefix.  Networks bigger than 1024 addresses get only our /24.
+ARP_HELLO='
+import ipaddress, socket, struct, sys, time
+iface, cidr = sys.argv[1], sys.argv[2]
+me = ipaddress.ip_interface(cidr)
+net = me.network
+if net.num_addresses > 1024:
+    net = ipaddress.ip_interface(str(me.ip) + "/24").network
+s = socket.socket(socket.AF_PACKET, socket.SOCK_RAW)
+s.bind((iface, 0))
+mac = s.getsockname()[4]
+if len(mac) != 6:
+    sys.exit(0)
+for host in net.hosts():
+    if host == me.ip:
+        continue
+    arp = struct.pack("!HHBBH", 1, 0x0800, 6, 4, 1) + mac + me.ip.packed + bytes(6) + host.packed
+    s.send((b"\xff" * 6 + mac + b"\x08\x06" + arp).ljust(60, b"\0"))
+    time.sleep(0.002)
+'
+
+say_hello() {
+    local where
+    where=$(ip -4 -o addr show 2>/dev/null | awk -v ip="$1" '{ split($4, a, "/") ; if (a[1] == ip) { print $2, $4 ; exit } }')
+    [ -n "$where" ] || return 0
+    timeout 20 python3 -c "$ARP_HELLO" $where 2>/dev/null || true
+}
+
 # Server (run by derbynet-alias.service): publish SERVER_ALIAS.local as an
 # extra name for this Pi's address.  If another machine already holds the
 # name, avahi-publish fails; keep retrying, so the name comes to us if the
-# other machine goes away.  Republish if our address changes.
+# other machine goes away.  Republish if our address changes.  And every 30
+# seconds, say hello to the devices on the network (say_hello, above), whether
+# or not there's an alias.
 cmd_alias() {
     load_conf
-    [ -n "$SERVER_ALIAS" ] || exit 0
-    local name="$SERVER_ALIAS.local" ip pid=
+    local name= ip pid= n
+    [ -n "$SERVER_ALIAS" ] && name="$SERVER_ALIAS.local"
     # Sleeps are backgrounded and waited for, so a TERM is handled immediately.
     nap() { sleep "$1" & wait $! ; }
     trap '[ -n "$pid" ] && kill $pid 2>/dev/null ; exit 0' TERM INT
@@ -616,18 +648,26 @@ cmd_alias() {
             nap 5
             continue
         fi
-        log "publishing $name -> $ip"
-        avahi-publish -a -R "$name" "$ip" &
-        pid=$!
+        if [ -n "$name" ] ; then
+            log "publishing $name -> $ip"
+            avahi-publish -a -R "$name" "$ip" &
+            pid=$!
+        fi
+        say_hello "$ip"
+        n=0
         while nap 10 ; do
-            kill -0 $pid 2>/dev/null || break
+            if [ -n "$pid" ] ; then
+                kill -0 $pid 2>/dev/null || break
+            fi
             if [ "$(primary_ipv4)" != "$ip" ] ; then
                 log "address changed; republishing"
-                kill $pid 2>/dev/null
+                [ -n "$pid" ] && kill $pid 2>/dev/null
                 break
             fi
+            n=$((n + 1))
+            [ $((n % 3)) -eq 0 ] && say_hello "$ip"
         done
-        wait $pid 2>/dev/null
+        [ -n "$pid" ] && wait $pid 2>/dev/null
         pid=
         nap 5
     done
