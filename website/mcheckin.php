@@ -95,12 +95,6 @@ $(function() {
       </div>
     </div>
   </div>
-
-  <!-- A racer picked from the list: no camera needed -->
-  <div id="camera-off" class="hidden">
-    <p>Tap a photo below to take or change it.</p>
-    <button type="button" class="btn btn-secondary" onclick="on_scan_from_racer_click();">Scan a Barcode</button>
-  </div>
 </div>
 
 
@@ -116,6 +110,18 @@ $(function() {
 </div>
 
 <div id="flash-overlay"></div>
+
+<!-- Just checked in: how to mark the car (as on Race Check-In) -->
+<div id="checked-in-reminder" class="hidden" role="dialog" aria-modal="true"
+     aria-labelledby="checked-in-reminder-title">
+  <div class="reminder-card">
+    <h2 id="checked-in-reminder-title">Checking in <span id="reminder-name"></span></h2>
+    <p>Mark the bottom of the car with number</p>
+    <p id="reminder-number"></p>
+    <p>and draw an arrow to indicate which side is the front.</p>
+    <button type="button" class="btn" onclick="close_checked_in_reminder();">OK</button>
+  </div>
+</div>
 
 <!-- The chosen racer: their photos and check-in, over the camera -->
 <div id="slide-in">
@@ -151,7 +157,6 @@ $(function() {
 </div>
 
 
-<img id="logo-bug" src="img/derbynet.png"/>
 
 </body>
 </html>

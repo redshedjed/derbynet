@@ -8,8 +8,12 @@ require_once('inc/events.inc');
 
 $repo = photo_repository(isset($_POST['repo']) ? $_POST['repo'] : 'head');
 
-if (have_permission(ASSIGN_RACER_IMAGE_PERMISSION)) {
-  if (isset($_POST['photo']) && strlen($_POST['photo'])) {
+$removing = !isset($_POST['photo']) || !strlen($_POST['photo']);
+// Taking a photo off a racer (Remove, on Race and Mobile Check-In) is open to
+// whoever can send photos too; the photo itself stays on the Photos page.
+if (have_permission(ASSIGN_RACER_IMAGE_PERMISSION) ||
+    ($removing && have_permission(PHOTO_UPLOAD_PERMISSION))) {
+  if (!$removing) {
     auto_crop_photo($repo, $_POST['photo']);  // so it's the right shape
     $photo_path = $repo->lookup(RENDER_CROPPED)->find_or_make_image_file(basename($_POST['photo']));
     if (!$photo_path) {

@@ -19,12 +19,6 @@
   --mc-panel-width: clamp(260px, 36vw, 380px);    /* landscape */
 }
 
-/* In landscape mode, show a logo "bug" in the lower right
-   instead of trying to squeeze in a banner along the top. */
-#logo-bug {
-  display: none;
-}
-
 #greetings-background {
   z-index: -200;
   position: absolute;
@@ -158,28 +152,6 @@ video#preview {
   font-size: var(--text-sm);
   font-weight: var(--weight-semibold);
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
-}
-
-/* A racer picked from the list: the camera's off until it's wanted */
-#camera-off {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  width: min(320px, 85%);
-  text-align: center;
-  color: white;
-}
-#camera-off.hidden {
-  display: none;
-}
-/* (and no camera to choose) */
-#camera-div.camera-off #device-picker-div > :not(#list-button) {
-  visibility: hidden;
-}
-#camera-off p {
-  margin: 0 0 var(--space-3);
-  font-size: var(--text-lg);
 }
 
 div#flash-overlay {
@@ -422,6 +394,26 @@ div#racer-list {
   background: var(--color-success-bg);
   color: var(--color-success);
 }
+/* "Not checked in (12)", "Checked in (30)" */
+#racer-list ul.mlistview > li.group-header {
+  margin: var(--space-3) 0 var(--space-2);
+  padding: 0 var(--space-1);
+  border: none;
+  background: none;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-text-muted);
+  cursor: default;
+}
+#racer-list ul.mlistview > li.group-header:first-child {
+  margin-top: 0;
+}
+#racer-list ul.mlistview > li.group-header.hidden {
+  display: none;
+}
+
 #racer-list-empty {
   text-align: center;
   color: var(--color-text-muted);
@@ -448,14 +440,6 @@ div#racer-list {
 
 .banner {
   display: none;
-}
-
-#logo-bug {
-  display: block;
-  position: fixed;
-  bottom: 1vh;
-  left: 1vw;
-  max-height: 7vh;
 }
 
 #trouble {
@@ -531,4 +515,80 @@ div#racer-list {
   margin: 0 0 calc(64px + var(--space-4)) 0;
   text-align: center;
   font-size: var(--text-sm);
+}
+
+/* A racer picked from the list: their panel is the whole screen (no camera:
+   there's no barcode to scan).  Photos side by side, check-in below. */
+body.racer-only {
+  --mc-panel-height: calc(100vh - var(--banner-height));
+  --mc-panel-width: 100vw;
+}
+body.racer-only #camera-div {
+  display: none;
+}
+body.racer-only #slide-in {
+  border-radius: 0;
+  box-shadow: none;
+}
+body.racer-only #controls-inner {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr) minmax(0, 0.45fr);
+}
+body.racer-only #head-button { grid-column: 1; grid-row: 1; }
+body.racer-only #car-button { grid-column: 2; grid-row: 1; }
+body.racer-only #checkin-button {
+  grid-column: 1 / span 2;
+  grid-row: 2;
+}
+@media screen and (orientation: landscape) {
+  body.racer-only {
+    --mc-panel-height: 100vh;
+  }
+}
+
+/* Just checked in: how to mark the car */
+#checked-in-reminder {
+  position: fixed;
+  inset: 0;
+  z-index: 500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+  background: rgba(0, 0, 0, 0.55);
+}
+#checked-in-reminder.hidden {
+  display: none;
+}
+#checked-in-reminder .reminder-card {
+  width: min(420px, 100%);
+  padding: var(--space-5) var(--space-4);
+  box-sizing: border-box;
+  border-radius: var(--radius-lg, 12px);
+  background: var(--color-surface);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+  text-align: center;
+}
+#checked-in-reminder h2 {
+  margin: 0 0 var(--space-4);
+  font-size: var(--text-xl, 1.4rem);
+}
+#checked-in-reminder p {
+  margin: 0;
+  font-size: var(--text-lg);
+  text-wrap: balance;
+}
+#checked-in-reminder #reminder-number {
+  margin: var(--space-2) 0;
+  font-size: 5rem;
+  font-weight: var(--weight-bold);
+  line-height: 1.1;
+}
+#checked-in-reminder #reminder-number.hidden {
+  display: none;
+}
+#checked-in-reminder .btn {
+  margin-top: var(--space-5);
+  width: 100%;
+  min-height: 48px;
 }

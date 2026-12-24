@@ -19,6 +19,9 @@
 //     file_name: 'Smith-Jo',          // for a new photo, without .jpg
 //     start: 'capture',               // open on the camera even with a photo
 //     can_delete: true,               // offer Delete (the Photos page)
+//     can_remove: true,               // offer Remove: off the racer, kept on
+//                                     //   the Photos page (Check-In pages)
+//     on_removed: function() {},
 //     check_in: function() {...},     // offer Take Photo & Check In
 //     on_uploaded: function(data) {}, // a new photo: photo.upload's reply
 //     on_deleted: function() {},
@@ -91,6 +94,7 @@ var PhotoEditor = (function() {
       + "   <button type='button' class='btn btn-secondary pe-rotate-right' title='Turn right' aria-label='Turn right'>&#x21BB;</button>"
       + "   <button type='button' class='btn btn-secondary pe-replace'>Replace</button>"
       + "   <button type='button' class='btn btn-danger pe-delete'>Delete</button>"
+      + "   <button type='button' class='btn btn-danger pe-remove'>Remove</button>"
       + "   <select class='pe-camera-picker' aria-label='Camera'></select>"
       + "   <button type='button' class='btn btn-secondary pe-upload'>Upload a Photo</button>"
       + "  </div>"
@@ -136,6 +140,7 @@ var PhotoEditor = (function() {
     sheet.find('.pe-rotate-right').on('click', function() { rotate(-90); });
     sheet.find('.pe-replace').on('click', function() { show_capture(); });
     sheet.find('.pe-delete').on('click', on_delete);
+    sheet.find('.pe-remove').on('click', on_remove);
     sheet.find('.pe-take').on('click', function() { on_take(false); });
     sheet.find('.pe-take-check-in').on('click', function() { on_take(true); });
     sheet.find('.pe-upload').on('click', function() { sheet.find('.pe-file').val('').trigger('click'); });
@@ -229,6 +234,7 @@ var PhotoEditor = (function() {
     let side = ['rotate-left', 'rotate-right'];
     if (opts.racerid) side.push('replace');
     if (opts.can_delete) side.push('delete');
+    if (opts.can_remove && opts.racerid) side.push('remove');
     buttons(side.concat(['cancel', 'done']));
     update_done();
     sheet.find('.pe-hint').text('The dashed line shows the part of the photo that\'s shown. '
@@ -340,6 +346,25 @@ var PhotoEditor = (function() {
               if (!ok(data)) return;
               close();
               if (o.on_deleted) o.on_deleted();
+            },
+            error: function() { set_busy(false); message("Couldn't reach the server."); }});
+  }
+
+  // Takes the photo off the racer.  The photo stays on the Photos page
+  // (Delete Photos there clears the ones nobody has).
+  function on_remove() {
+    if (busy || !confirm('Remove this photo from ' + (opts.racer_name || 'the racer') + '?'
+                         + '  (It stays on the Photos page.)')) return;
+    let o = opts;
+    set_busy(true, 'Removing…');
+    $.ajax('action.php',
+           {type: 'POST', own_failures: true,
+            data: {action: 'photo.assign', repo: o.repo, racer: o.racerid, photo: ''},
+            success: function(data) {
+              set_busy(false);
+              if (!ok(data)) return;
+              close();
+              if (o.on_removed) o.on_removed();
             },
             error: function() { set_busy(false); message("Couldn't reach the server."); }});
   }

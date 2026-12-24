@@ -8,7 +8,8 @@ require_once('inc/photo-config.inc');
 require_once('inc/photo-crop.inc');
 require_once('inc/permissions.inc');
 
-if (!have_permission(ASSIGN_RACER_IMAGE_PERMISSION)) {
+// Whoever can send photos (Mobile Check-In, a photo stand) can crop and turn them
+if (!have_permission(ASSIGN_RACER_IMAGE_PERMISSION | PHOTO_UPLOAD_PERMISSION)) {
   json_not_authorized();
 } else {
   $image_name = basename($_POST['image_name']);

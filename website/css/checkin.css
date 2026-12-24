@@ -338,6 +338,16 @@ img.checkin-photo {
   border-radius: 3px;
   background: var(--color-surface);
 }
+/* No photo yet: the stand-in picture, in a box the photo's shape (from
+   Settings; checkin.php sets these) */
+img.checkin-photo[src^="img/photo-headshot"] {
+  aspect-ratio: var(--head-photo-aspect, 0.75);
+  object-fit: contain;
+}
+img.checkin-photo[src^="img/photo-car"] {
+  aspect-ratio: var(--car-photo-aspect, 1.5);
+  object-fit: contain;
+}
 #main-checkin-table td.photos a + a img.checkin-photo {
   margin-left: 6px;
 }

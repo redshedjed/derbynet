@@ -109,6 +109,12 @@ var g_mobile_checkin_key = <?php echo json_encode(mobile_checkin_key()); ?>;
 
 // Shapes (width / height) the camera frames racer and car photos to; 0 = any
 var g_photo_aspects = <?php echo photo_aspects_json(); ?>;
+// The stand-in pictures (no photo yet) take the photos' shapes too
+['head', 'car'].forEach(function(repo) {
+  if (g_photo_aspects[repo] > 0) {
+    document.documentElement.style.setProperty('--' + repo + '-photo-aspect', g_photo_aspects[repo]);
+  }
+});
 
 var g_preferred_urls = <?php echo json_encode(preferred_urls(/*use_https=*/true),
                                               JSON_HEX_TAG | JSON_HEX_AMP | JSON_PRETTY_PRINT); ?>;

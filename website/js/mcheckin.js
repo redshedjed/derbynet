@@ -205,6 +205,7 @@ function set_current_racer(json) {
   } else {
     var racer = json['racers'][0];
     g_current_racer.racerid = racer.racerid;
+    g_current_racer.carnumber = racer.carnumber;
     var details = [];
     if (racer.carnumber) details.push('Car ' + racer.carnumber);
     if (racer.carname) details.push(racer.carname);
@@ -242,6 +243,11 @@ function capture_photo(repo) {
     photo: PhotoEditor.basename_from_url($("#" + repo + "-button img.thumbnail").attr('src')),
     title: (repo == 'head' ? 'Racer photo: ' : 'Car photo: ') + name,
     file_name: name.replace(/\s+/g, '-'),
+    racer_name: name,
+    can_remove: true,
+    on_removed: function() {
+      if (racer.racerid == g_current_racer['racerid']) update_thumbnail(repo, '');
+    },
     on_open: function() { if (scanning) stop_camera(); },
     on_close: function() {
       if (scanning && $("#camera-div").is(':visible')) show_camera();
@@ -296,15 +302,29 @@ function on_checkin_button_click() {
           success: function(json) {
             if (json.outcome.summary == 'success') {
               update_checked_in(!was_passed);
-              announce_hover((!was_passed)
-                             ? "Racer has PASSED inspection"
-                             : "Racer has NOT PASSED inspection");
+              if (!was_passed) {
+                show_checked_in_reminder($("#racer-div .racer-name").text(),
+                                         g_current_racer['carnumber']);
+              } else {
+                announce_hover("Check-in undone");
+              }
             } else {
               console.log(json);
               report_trouble(check_in_problem(json, $("#racer-div .racer-name").text(), was_passed ? 0 : 1));
             }
           }
          });
+}
+
+// Just checked in: how to mark the car, until OK
+function show_checked_in_reminder(name, carnumber) {
+  $("#reminder-name").text(name);
+  $("#reminder-number").text(carnumber || '').toggleClass('hidden', !carnumber);
+  $("#checked-in-reminder").removeClass('hidden');
+  $("#checked-in-reminder button").focus();
+}
+function close_checked_in_reminder() {
+  $("#checked-in-reminder").addClass('hidden');
 }
 
 // Why checking a racer in (value 1) or undoing it (0) didn't work, in words.
@@ -331,12 +351,29 @@ function refresh_racer_list() {
           data: {query: 'racer.list'},
           success: function(json) {
             $("#racer-list ul").empty();
-            for (var ri = 0; ri < json['racers'].length; ++ri) {
-              var r = json['racers'][ri];
+            // Not checked in first, then checked in; each by last name
+            var racers = json['racers'].slice().sort(function(a, b) {
+              return (a.passed ? 1 : 0) - (b.passed ? 1 : 0)
+                || a.lastname.localeCompare(b.lastname, undefined, {sensitivity: 'base'})
+                || a.firstname.localeCompare(b.firstname, undefined, {sensitivity: 'base'});
+            });
+            var group = null;
+            for (var ri = 0; ri < racers.length; ++ri) {
+              var r = racers[ri];
+              var g = r['passed'] ? 'passed' : 'waiting';
+              if (g != group) {
+                group = g;
+                $("<li class='group-header'/>").attr('data-group', g)
+                  .append($("<span class='group-name'/>")
+                          .text(g == 'passed' ? 'Checked in' : 'Not checked in'))
+                  .append(" <span class='group-count'></span>")
+                  .appendTo("#racer-list ul");
+              }
               var details = [];
               if (r['carnumber']) details.push('Car ' + r['carnumber']);
               if (r['partition']) details.push(r['partition']);
               var li = $("<li>").attr('racerid', r['racerid'])
+                  .attr('data-group', g)
                   .toggleClass('passed', r['passed'])
                   .append($("<span class='racer-name'/>").text(r['firstname'] + " " + r['lastname']))
                   .append($("<span class='racer-details'/>").text(details.join(' · ')))
@@ -355,24 +392,28 @@ function refresh_racer_list() {
 function filter_racer_list() {
   var words = $("#racer-filter").val().toLowerCase().split(/\s+/).filter(w => w != '');
   var shown = 0;
-  $("#racer-list li").each(function() {
+  $("#racer-list li[racerid]").each(function() {
     var text = $(this).text().toLowerCase();
     var match = words.every(w => text.indexOf(w) >= 0);
     $(this).toggleClass('hidden', !match);
     if (match) ++shown;
   });
+  // Each group's heading, with how many are showing; hidden if none
+  $("#racer-list li.group-header").each(function() {
+    var n = $("#racer-list li[racerid][data-group='" + $(this).attr('data-group') + "']:not(.hidden)").length;
+    $(this).find('.group-count').text('(' + n + ')');
+    $(this).toggleClass('hidden', n == 0);
+  });
   $("#racer-list-empty").toggleClass('hidden', shown > 0);
 }
 
-// No camera for a racer picked from the list: there's no barcode to scan.
-// (Scan a Barcode, above their panel, turns it on.)
+// A racer picked from the list gets the whole screen: there's no barcode to
+// scan, so no camera.  (Done goes back to the list.)
 function on_racer_chosen_from_list(racerid) {
   g_current_racer = {racerid: racerid};
   update_thumbnail('head', '');
   update_thumbnail('car', '');
-  $("#camera-off").removeClass('hidden');
-  $("#camera-div").addClass('camera-off');
-  $("#preview-overlay").addClass('hidden');
+  $("body").addClass('racer-only');
   hide_racer_list();
   before_show_slide_in();
 
@@ -390,17 +431,8 @@ function on_racer_chosen_from_list(racerid) {
          });
 }
 
-function on_scan_from_racer_click() {
-  $("#camera-off").addClass('hidden');
-  $("#camera-div").removeClass('camera-off');
-  $("#preview-overlay").removeClass('hidden');
-  show_camera();
-}
-
 function on_switch_to_camera_cllicked() {
-  $("#camera-off").addClass('hidden');
-  $("#camera-div").removeClass('camera-off');
-  $("#preview-overlay").removeClass('hidden');
+  $("body").removeClass('racer-only');
   update_thumbnail('head', '');
   update_thumbnail('car', '');
   before_show_slide_in();
@@ -423,6 +455,7 @@ function on_done_click() {
 
   refresh_racer_list();
   show_racer_list();
+  $("body").removeClass('racer-only');
 }
 
 function stop_camera() {

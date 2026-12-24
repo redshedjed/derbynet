@@ -17,6 +17,11 @@ function show_photo_modal(racerid, repo, start) {
     start: start,
     title: (repo == 'head' ? 'Racer photo: ' : 'Car photo: ') + firstname + ' ' + lastname,
     file_name: lastname + '-' + firstname,
+    racer_name: firstname + ' ' + lastname,
+    can_remove: true,
+    on_removed: function() {
+      img.attr('src', repo == 'head' ? 'img/photo-headshot.png' : 'img/photo-car.png');
+    },
     check_in: passed.prop('checked') ? null : function() {
       passed.prop('checked', true);
       passed.trigger('change', true);

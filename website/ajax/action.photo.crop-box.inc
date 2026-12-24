@@ -7,7 +7,8 @@
 // A photo nobody has cropped is cropped to its shape first (see
 // inc/photo-crop.inc), so photos from before that get fixed when opened.
 
-if (!have_permission(ASSIGN_RACER_IMAGE_PERMISSION)) {
+// Whoever can send photos (Mobile Check-In, a photo stand) can crop and turn them
+if (!have_permission(ASSIGN_RACER_IMAGE_PERMISSION | PHOTO_UPLOAD_PERMISSION)) {
   json_not_authorized();
   return true;
 }
