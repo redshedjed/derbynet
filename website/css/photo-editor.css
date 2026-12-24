@@ -1,0 +1,250 @@
+/* The photo window (js/photo-editor.js): a panel over the page on a computer,
+   the whole screen on a phone. */
+
+.photo-editor {
+  position: fixed;
+  inset: 0;
+  z-index: 20000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.55);
+}
+.photo-editor.hidden {
+  display: none;
+}
+body.photo-editor-open {
+  overflow: hidden;
+}
+
+.pe-panel {
+  display: flex;
+  flex-direction: column;
+  width: min(960px, 96vw);
+  height: min(860px, 94vh);
+  background: var(--color-surface, white);
+  border-radius: var(--radius-lg, 12px);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+}
+
+.pe-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3, 12px);
+  padding: var(--space-2, 8px) var(--space-3, 12px) var(--space-2, 8px) var(--space-4, 16px);
+  border-bottom: 1px solid var(--color-border, #ddd);
+}
+.pe-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-lg, 1.15rem);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pe-close {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  font-size: 28px;
+  line-height: 1;
+  color: var(--color-text-muted, #555);
+  cursor: pointer;
+}
+.pe-close:hover {
+  background: var(--gray-100, #f1f1f1);
+}
+
+/* The photo, or the camera */
+.pe-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #111;
+  overflow: hidden;
+}
+.pe-edit, .pe-capture {
+  display: none;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+}
+.photo-editor.editing .pe-edit,
+.photo-editor.capturing .pe-capture {
+  display: flex;
+}
+.pe-capture {
+  flex-direction: column;
+}
+
+.pe-work .jcrop-holder {
+  margin: auto;
+}
+/* The part of the photo shown now */
+.pe-work .current-crop {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px dashed #fff;
+  outline: 2px dashed rgba(0, 0, 0, 0.6);
+  outline-offset: -4px;
+  pointer-events: none;
+  z-index: 1000;
+}
+
+.pe-preview {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+.pe-preview video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #111;
+}
+.photo-editor.flash .pe-preview video {
+  opacity: 0.2;
+}
+.pe-no-camera {
+  position: absolute;
+  left: var(--space-4, 16px);
+  right: var(--space-4, 16px);
+  top: 50%;
+  transform: translateY(-50%);
+  padding: var(--space-4, 16px);
+  border-radius: var(--radius-md, 8px);
+  background: var(--color-surface, white);
+  text-align: center;
+}
+.pe-no-camera.hidden {
+  display: none;
+}
+.pe-no-camera p {
+  margin: 0.3em 0;
+}
+
+/* Dragging a picture file over the window */
+.pe-drop-note {
+  display: none;
+  position: absolute;
+  inset: var(--space-3, 12px);
+  align-items: center;
+  justify-content: center;
+  border: 3px dashed white;
+  border-radius: var(--radius-md, 8px);
+  background: rgba(0, 0, 0, 0.6);
+  color: white;
+  font-size: var(--text-xl, 1.4rem);
+  z-index: 2000;
+  pointer-events: none;
+}
+.photo-editor.dragging .pe-drop-note {
+  display: flex;
+}
+
+.pe-hint {
+  padding: var(--space-2, 8px) var(--space-4, 16px) 0;
+  font-size: var(--text-sm, 0.9rem);
+  color: var(--color-text-muted, #555);
+  text-align: center;
+}
+.pe-hint:empty {
+  display: none;
+}
+.pe-message {
+  margin: var(--space-2, 8px) var(--space-4, 16px) 0;
+  padding: var(--space-2, 8px) var(--space-3, 12px);
+  border-radius: var(--radius-md, 8px);
+  background: var(--color-danger-bg, #fdecec);
+  color: var(--color-danger, #b00);
+  text-align: center;
+}
+.photo-editor.busy .pe-message {
+  background: var(--gray-100, #f1f1f1);
+  color: var(--color-text, #222);
+}
+.pe-message.hidden {
+  display: none;
+}
+
+/* Lesser buttons on the left, the main ones on the right */
+.pe-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2, 8px);
+  padding: var(--space-3, 12px) var(--space-4, 16px);
+  padding-bottom: calc(var(--space-3, 12px) + env(safe-area-inset-bottom, 0px));
+}
+.pe-side, .pe-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2, 8px);
+}
+.pe-main {
+  margin-left: auto;
+}
+.pe-foot .hidden {
+  display: none;
+}
+.pe-foot .btn {
+  margin: 0;
+  width: auto;
+}
+.pe-rotate-left, .pe-rotate-right {
+  min-width: 44px;
+  font-size: 1.2em;
+}
+.pe-camera-picker {
+  max-width: 220px;
+  margin: 0;
+}
+.pe-take, .pe-done {
+  min-width: 120px;
+}
+
+/* A phone: the whole screen, buttons sharing the width */
+@media (max-width: 600px), (max-height: 500px) {
+  .pe-panel {
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    border-radius: 0;
+  }
+  .pe-foot {
+    padding: var(--space-2, 8px) var(--space-3, 12px);
+  }
+  .pe-main {
+    width: 100%;
+  }
+  .pe-main .btn {
+    flex: 1 1 0;
+    min-width: 0;
+    white-space: normal;
+    line-height: 1.15;
+  }
+  .pe-side {
+    width: 100%;
+    flex-wrap: nowrap;
+  }
+  .pe-camera-picker {
+    max-width: none;
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .pe-side .btn {
+    flex: none;
+  }
+}

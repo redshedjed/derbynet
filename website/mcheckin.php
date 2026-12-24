@@ -38,12 +38,16 @@ session_write_close();
 <link rel="stylesheet" type="text/css" href="css/mobile.css"/>
 <link rel="stylesheet" type="text/css" href="css/mcheckin.css"/>
 <link rel="stylesheet" type="text/css" href="css/photo-frame.css"/>
+<link rel="stylesheet" type="text/css" href="css/jquery.Jcrop.min.css"/>
+<link rel="stylesheet" type="text/css" href="css/photo-editor.css"/>
 <script type="text/javascript" src="js/jquery.js"></script>
 <script type="text/javascript" src="js/jquery-migrate.js"></script>
 <script type="text/javascript" src="js/jquery-ui.min.js"></script>
 <script type="text/javascript" src="js/mobile.js"></script>
 <script type="text/javascript" src="js/camera-source.js"></script>
 <script type="text/javascript" src="js/photo-frame.js"></script>
+<script type="text/javascript" src="js/jquery.Jcrop.min.js"></script>
+<script type="text/javascript" src="js/photo-editor.js"></script>
 <script type="text/javascript" src="js/zxing.js"></script>
 <script type="text/javascript" src="js/mcheckin.js"></script>
 <script type="text/javascript">
@@ -91,20 +95,14 @@ $(function() {
       </div>
     </div>
   </div>
+
+  <!-- A racer picked from the list: no camera needed -->
+  <div id="camera-off" class="hidden">
+    <p>Tap a photo below to take or change it.</p>
+    <button type="button" class="btn btn-secondary" onclick="on_scan_from_racer_click();">Scan a Barcode</button>
+  </div>
 </div>
 
-<!-- Lining up a racer or car photo: see capture_photo() -->
-<div id="photo-bar" class="hidden">
-  <div id="photo-bar-label"></div>
-  <div id="photo-bar-buttons">
-    <button type="button" class="btn btn-secondary" onclick="leave_photo_mode();">Cancel</button>
-    <button type="button" id="phone-camera-button" class="btn btn-secondary"
-            onclick="on_phone_camera_click();">Phone Camera</button>
-    <button type="button" id="take-photo-button" class="btn"
-            onclick="on_take_photo_click();">Take Photo</button>
-  </div>
-  <input type="file" id="native-camera-input" class="hidden" accept="image/*" capture="environment"/>
-</div>
 
 <div id="racer-list">
   <div id="racer-filter-bar">
@@ -135,8 +133,6 @@ $(function() {
             <img class="thumbnail" src="img/photo-headshot.png"/>
           </div>
           <div class="escutcheon-label">Racer photo</div>
-          <div id="autocrop-button" title="Crop racer photos to the face"
-               onclick="event.stopPropagation(); on_autocrop_button_click();">Crop: Off</div>
         </div>
 
         <div id="checkin-button" class="escutcheon" onclick="on_checkin_button_click();">

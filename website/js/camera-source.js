@@ -194,7 +194,11 @@ class CameraSource {
       if (this._is_extra(this._current) || !this._current) {
         return;
       }
-      if (!cameras.some((cam) => cam.deviceId == this._current)) {
+      // A camera still sending pictures isn't lost, whatever the list says
+      // (a list taken mid-change can leave it out)
+      let live = this._stream &&
+          this._stream.getVideoTracks().some((track) => track.readyState == 'live');
+      if (!live && !cameras.some((cam) => cam.deviceId == this._current)) {
         if (this.options.on_device_lost) {
           this.options.on_device_lost();
         }

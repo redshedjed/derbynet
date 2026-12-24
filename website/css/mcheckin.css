@@ -10,7 +10,7 @@
        racer-head: racer-div, done-button
        controls
          controls-inner
-           head-button .escutcheon (+ autocrop-button)
+           head-button .escutcheon
            checkin-button .escutcheon
            car-button .escutcheon
  */
@@ -160,40 +160,26 @@ video#preview {
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
 }
 
-/* Lining up a racer or car photo: over the bottom of the screen, above the
-   racer panel, until the photo is taken or cancelled. */
-#photo-bar {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 300;
-  box-sizing: border-box;
-  padding: var(--space-3) var(--space-4);
-  padding-bottom: calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
-  background: var(--color-surface);
-  border-top: 1px solid var(--color-border);
-  box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.15);
+/* A racer picked from the list: the camera's off until it's wanted */
+#camera-off {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(320px, 85%);
+  text-align: center;
+  color: white;
 }
-#photo-bar-label {
-  margin-bottom: var(--space-2);
-  font-weight: var(--weight-semibold);
-}
-/* Three buttons share the width, however narrow the phone */
-#photo-bar-buttons {
-  display: flex;
-  gap: var(--space-2);
-}
-#photo-bar-buttons .btn {
-  flex: 1 1 0;
-  min-width: 0;
-  padding-left: var(--space-2);
-  padding-right: var(--space-2);
-  white-space: normal;  /* A long label wraps inside its button */
-  line-height: 1.15;
-}
-#photo-bar-buttons .btn.hidden {
+#camera-off.hidden {
   display: none;
+}
+/* (and no camera to choose) */
+#camera-div.camera-off #device-picker-div > :not(#list-button) {
+  visibility: hidden;
+}
+#camera-off p {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-lg);
 }
 
 div#flash-overlay {
@@ -318,26 +304,6 @@ div#flash-overlay {
   font-weight: var(--weight-semibold);
   color: var(--color-text);
 }
-/* Crop racer photos to the face: a small switch on the racer photo */
-#autocrop-button {
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  border: 1px solid var(--color-border-strong, #bbb);
-  background: var(--color-surface);
-  color: var(--color-text-muted);
-  font-size: var(--text-xs);
-  font-weight: var(--weight-semibold);
-  z-index: 2;
-}
-#autocrop-button.on {
-  background: var(--color-brand);
-  border-color: var(--color-brand);
-  color: var(--color-text-on-brand);
-}
-
 /* Checked in: green; not yet: a plain tile asking to be tapped */
 #checkin-button {
   border-width: 2px;

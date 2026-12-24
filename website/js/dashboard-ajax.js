@@ -11,7 +11,13 @@ $(window).on("beforeunload", function() { g_unloading = true; });
 
 // Note that this doesn't run if the $.ajax call has a 'success:' callback that
 // generates an error.
+//
+// A call that says what went wrong itself sets own_failures: true in its
+// options, and is left alone here.
 $(document).ajaxSuccess(function(event, xhr, options, data) {
+  if (options.own_failures) {
+    return;
+  }
   for (var i = 0; i < options.dataTypes.length; ++i) {
     if (options.dataTypes[i] == 'json') {
       if (data.hasOwnProperty('outcome') && data.outcome.hasOwnProperty('summary')
@@ -30,7 +36,13 @@ $(document).ajaxSuccess(function(event, xhr, options, data) {
 });
 
 // <reload/> element
+//
+// A call that says what went wrong itself sets own_failures: true in its
+// options, and is left alone here.
 $(document).ajaxSuccess(function(event, xhr, options, data) {
+  if (options.own_failures) {
+    return;
+  }
   for (var i = 0; i < options.dataTypes.length; ++i) {
     if (options.dataTypes[i] == 'json') {
       if (data.hasOwnProperty('reload') && data.reload) {

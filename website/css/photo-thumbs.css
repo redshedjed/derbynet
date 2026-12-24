@@ -167,22 +167,6 @@ img.ui-draggable-dragging {
   vertical-align: middle;
 }
 
-/* ---------------- Crop modal ---------------- */
-
-#photo_crop_modal {
-  top: 0px;
-  width: 650px;
-}
-#photo_basename,
-#crop_instructions {
-  text-align: center;
-}
-
-#photo_basename {
-  margin-top: 5px;
-  margin-bottom: 5px;
-}
-
 /* ---------------- Find racer ----------------
    The search bar that appears at the bottom right when typing. */
 
@@ -280,17 +264,6 @@ img.ui-draggable-dragging {
 /* Delete Photos: one choice to a line */
 #delete_photos_modal .delete-choice { display: flex; gap: 8px; align-items: baseline; margin: 6px 0; text-align: left; }
 #delete_photos_modal .delete-choice input { flex: none; }
-
-/* The crop window: the part of the photo shown now */
-#work_image .current-crop {
-  position: absolute;
-  box-sizing: border-box;
-  border: 2px dashed #fff;
-  outline: 2px dashed rgba(0, 0, 0, 0.6);
-  outline-offset: -4px;
-  pointer-events: none;
-  z-index: 1000;
-}
 
 /* A photo being dragged stays over everything */
 .ui-draggable-dragging {

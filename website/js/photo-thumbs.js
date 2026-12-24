@@ -158,169 +158,26 @@ function removeRacerPhoto(previous) {
 }
 
 
-var g_crop;
-function updateCrop(c) {
-  g_crop = c;
-}
-
-// Where the photo in the crop window is cropped now, as fractions of the
-// original {left, top, right, bottom}; null if not known, undefined while
-// asking the server.
-var g_crop_box;
-
-function setupPhotoCrop(repo_name, basename, time) {
-  $("#photo_basename").text(basename);
-  g_crop_box = undefined;
-  // A photo nobody has cropped is cropped to its shape now, so its thumbnail
-  // may change too.
-  $.ajax(g_action_url,
-         {type: 'POST',
-          data: {action: 'photo.crop-box', repo: repo_name, image_name: basename},
-          success: function(data) {
-            if ($("#photo_basename").text() != basename) return;  // another photo now
-            g_crop_box = data.crop || null;
-            show_current_crop();
-            var source = ($("#work_image").data('photo') || {}).source;
-            if (data.hasOwnProperty('cache-breaker') && source) {
-              updateImage(source, data['cache-breaker']);
-            }
-          }});
-  // 'work' = RENDER_WORK; based on the original photo, not cropped
-  $("#work_image").html('<img src="photo.php/' + repo_name + '/file/work/' + basename + '/' + time + '"/>');
-  $("#work_image img").on('load', function() { on_work_image_loaded(this); });
-}
-
-function on_work_image_loaded(img) {
-  var m = ($("#work_image").parent().width() - $(img).width()) / 2;
-  $("#work_image").css('margin-left', m).css('margin-right', m);
-  // jcrop seems to copy the img element, and we don't want to fire when the
-  // copy img loads.
-  $("#work_image img").off('load');
-
-  g_crop = null;
-
-  $('#work_image img').Jcrop({
-	onSelect: updateCrop,
-	onChange: updateCrop
-  });
-  show_current_crop();
-}
-
-// A dashed line around the part of the photo that's shown now
-function show_current_crop() {
-  var holder = $("#work_image .jcrop-holder");
-  holder.find(".current-crop").remove();
-  var b = g_crop_box;
-  if (!b || holder.length == 0) return;
-  $('<div class="current-crop"></div>')
-    .css({left: (100 * b.left) + '%', top: (100 * b.top) + '%',
-          width: (100 * (b.right - b.left)) + '%', height: (100 * (b.bottom - b.top)) + '%'})
-    .appendTo(holder);
-}
-
+// Clicking a photo opens the photo window (js/photo-editor.js): crop it, turn
+// it, delete it, or -- one assigned to a racer -- replace it.
 function showPhotoCropModal(img, repo_name, basename, time) {
-  setupPhotoCrop(repo_name, basename, time);
-  $("#work_image").data('photo', {repo: repo_name,
-                                  basename: basename,
-                                  source: $(img)});
-
-  show_modal('#photo_crop_modal');
-}
-
-
-// Updates the url for an <img/> element to include a new cache-breaker
-// timestamp, which effectively causes the image to be reloaded from the server.
-//
-// img is a jquery of the <img/> element.
-// breaker_time is the new cache-breaker timestamp to use.
-function updateImage(img, breaker_time) {
-  var src = img.attr('src');
-  img.attr('src', src.substr(0, src.lastIndexOf('/') + 1) + breaker_time);
-}
-
-// The box drawn, made wider or taller about its middle to the shape set for
-// these photos in Settings, so every cropped photo comes out that shape.  It's
-// moved back inside the picture if it runs off an edge; only if the picture
-// itself is too narrow (or short) is any of the box left out.
-function crop_to_shape(c, ratio, width, height) {
-  if (!(ratio > 0)) return c;
-  var w = c.x2 - c.x, h = c.y2 - c.y;
-  if (w <= 0 || h <= 0) return c;
-  if (w / h < ratio) {
-    w = h * ratio;
-    if (w > width) { w = width; h = w / ratio; }
-  } else {
-    h = w / ratio;
-    if (h > height) { h = height; w = h * ratio; }
-  }
-  var cx = (c.x + c.x2) / 2, cy = (c.y + c.y2) / 2;
-  var x = Math.min(Math.max(cx - w / 2, 0), width - w);
-  var y = Math.min(Math.max(cy - h / 2, 0), height - h);
-  return {x: x, y: y, x2: x + w, y2: y + h};
-}
-
-function cropPhoto() {
-  // g_crop may be null if no cropping has happened
-  if (g_crop) {
-    var photo_data = $("#work_image").data('photo');
-    var ratio = typeof g_photo_aspects != 'undefined' ? g_photo_aspects[photo_data.repo] : 0;
-    g_crop = crop_to_shape(g_crop, ratio, $('#work_image img').width(), $('#work_image img').height());
-    $.ajax(g_action_url,
-           {type: 'POST',
-            data: {action: 'photo.crop',
-                   repo: photo_data.repo,
-                   image_name: photo_data.basename,
-                   left: g_crop.x,
-                   top: g_crop.y,
-                   right: g_crop.x2,
-                   bottom: g_crop.y2,
-                   original_height: $('#work_image img').height(),
-                   original_width: $('#work_image img').width()
-                  },
-            success: function(data) {
-              if (data.hasOwnProperty('cache-breaker')) {
-                updateImage(photo_data.source, data['cache-breaker']);
-              }
-            }
-           });
-  }
-  close_modal('#photo_crop_modal');
-}
-
-function rotatePhoto(angle) {
-  var photo_data = $("#work_image").data('photo');
-  $.ajax(g_action_url,
-         {type: 'POST',
-          data: {action: 'photo.rotate',
-                 repo: photo_data.repo,
-                 image_name: photo_data.basename,
-                 rotation: angle},
-          success: function(data) {
-            if (data.hasOwnProperty('cache-breaker')) {
-              var breaker_time = data['cache-breaker'];
-              setupPhotoCrop(photo_data.repo, photo_data.basename, breaker_time);
-              updateImage(photo_data.source, breaker_time);
-            }
-          }
-         });
-}
-
-function on_delete_photo_button() {
-  var photo_data = $("#work_image").data('photo');
-  show_secondary_modal("#delete_confirmation_modal", function(event) {
-    close_secondary_modal("#delete_confirmation_modal");
-    $.ajax(g_action_url,
-           {type: 'POST',
-            data: {action: 'photo.delete',
-                   repo: photo_data.repo,
-                   photo: photo_data.basename},
-            success: function (data) {
-              location.replace(location.href);
-            }});
-    close_modal('#photo_crop_modal');
+  var li = $(img).closest('li[data-racer-id]');
+  var racerid = li.length ? li.attr('data-racer-id') : null;
+  var name = li.find('.racer-name').first().text();
+  // Replacing or deleting changes the lists; they're redrawn when it closes
+  var changed = false;
+  PhotoEditor.open({
+    repo: repo_name,
+    photo: basename,
+    racerid: racerid,
+    can_delete: true,
+    title: racerid ? (repo_name == 'car' ? 'Car photo: ' : 'Racer photo: ') + name : basename,
+    file_name: name || 'photo',
+    on_uploaded: function() { changed = true; },
+    on_deleted: function() { changed = true; },
+    on_close: function() { if (changed) location.replace(location.href); },
   });
 }
-
 
 // Delete Photos: the ones not assigned to a racer, or all of them
 function show_delete_photos_modal() {

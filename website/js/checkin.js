@@ -69,12 +69,36 @@ function handlechange_passed(cb, event) {
           data: {action: 'racer.pass',
                  racer: racer,
                  value: value},
+          own_failures: true,
           success: function(data) {
-            if (value && show_marking && data.outcome.summary == 'success') {
+            if (data.outcome.summary != 'success') {
+              // Put the switch back, and say why in words
+              $(cb).prop('checked', !value);
+              flipswitch_refresh(cb);
+              alert(check_in_problem(data, name, value));
+            } else if (value && show_marking) {
               show_checked_in_modal(name, $("#car-number-" + racer).text());
             }
           }
          });
+}
+
+// Why checking a racer in (value 1) or undoing it (0) didn't work, in words.
+// Mobile Check-In has the same.
+function check_in_problem(data, name, value) {
+  var code = data && data.outcome ? data.outcome.code : '';
+  if (code == 'alreadyscheduled') {
+    return name + " has already raced, so their check-in can't be "
+      + (value ? 'changed' : 'undone') + '.';
+  }
+  if (code == 'notauthorized') {
+    return value ? "You're not allowed to check racers in."
+      : "You're not allowed to undo a check-in.  Ask the race coordinator.";
+  }
+  if (code == 'notunique') {
+    return "Couldn't tell which racer that is.";
+  }
+  return (data && data.outcome && data.outcome.description) || "That didn't work.";
 }
 
 // What to do with the car, once its racer is checked in
@@ -930,7 +954,7 @@ function apply_barcode_action(racerid) {
     var repo = g_action_on_barcode == "racer-photo" ? "head" : "car";
     setTimeout(function() {
       console.log('show_photo_modal ' + racerid + ', ' + repo);
-      show_photo_modal(racerid, repo);
+      show_photo_modal(racerid, repo, 'capture');
     }, 750);
   }
 }
@@ -970,30 +994,33 @@ function make_table_row(racer, xbs) {
             .attr('data-div-sortorder', racer.partition_sortorder)
             .text(racer.partition));
 
+  tr.append($('<td class="sort-firstname"/>')
+            .attr('id', 'firstname-' + racer.racerid)
+            .text(racer.firstname));
+  tr.append($('<td class="sort-lastname"/>')
+            .attr('id', 'lastname-' + racer.racerid)
+            .text(racer.lastname));
+
+  // The car's name isn't a column, but it's kept (hidden) for the edit
+  // dialog, sorting and searching
+  tr.append($('<td class="photos"/>').attr('id', 'photo-' + racer.racerid)
+            .append($('<a href="javascript:show_racer_photo_modal(' + racer.racerid + ')"/>')
+                    .attr('title', 'Racer photo')
+                    .append($('<img class="checkin-photo" data-repo="head" alt="Racer photo"/>')
+                            .attr('src', racer.headshot)))
+            .append($('<a href="javascript:show_car_photo_modal(' + racer.racerid + ')"/>')
+                    .attr('title', 'Car photo')
+                    .append($('<img class="checkin-photo" data-repo="car" alt="Car photo"/>')
+                            .attr('src', racer.carphoto)))
+            .append($("<div/>")
+                    .attr('id', 'car-name-' + racer.racerid)
+                    .addClass('carname hidden')
+                    .text(racer.carname)));
+
   tr.append($('<td class="sort-car-number"/>')
             .attr('data-car-number', racer.carnumber)
             .attr('id', 'car-number-' + racer.racerid)
             .text(racer.carnumber));
-
-  tr.append($('<td/>').attr('id', 'photo-' + racer.racerid)
-            .append($('<a href="javascript:show_racer_photo_modal(' + racer.racerid + ')"/>')
-                    .append($('<img class="checkin-photo" data-repo="head"/>')
-                            .attr('src', racer.headshot)))
-            .append($('<a href="javascript:show_car_photo_modal(' + racer.racerid + ')"/>')
-                    .append($('<img class="checkin-photo" data-repo="car"/>')
-                            .attr('src', racer.carphoto))));
-
-  tr.append($('<td class="sort-lastname"/>')
-            .attr('id', 'lastname-' + racer.racerid)
-            .text(racer.lastname));
-  tr.append($('<td class="sort-firstname"/>')
-            .attr('id', 'firstname-' + racer.racerid)
-            .text(racer.firstname));
-  tr.append($('<td/>')
-            .append($("<div/>")
-                    .attr('id', 'car-name-' + racer.racerid)
-                    .addClass('carname')
-                    .text(racer.carname)));
 
   var checkin = $('<td class="checkin-status"/>').appendTo(tr);
   checkin.append('<br/>');

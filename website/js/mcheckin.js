@@ -25,6 +25,12 @@ function close_announce_hover() {
 }
 
 function show_camera() {
+  if (!CameraSource.available()) {
+    // e.g., not on https: nothing to scan with
+    clearTimeout(g_trouble_timeout);
+    $("#trouble").empty().append(CameraSource.unavailable_message()).removeClass('hidden');
+    return;
+  }
   g_camera.start();
 }
 
@@ -99,9 +105,9 @@ var g_current_racer = {};
 //  - { racerid: racerid }
 
 
-// The camera, which both scans barcodes and takes photos
+// The camera, for scanning barcodes.  (Photos are taken in the photo window,
+// js/photo-editor.js, which has its own.)
 var g_camera = null;
-var g_photo_overlay = null;
 // For the current stream: a Promise of the barcode scanner's controls
 var g_scan = null;
 
@@ -111,8 +117,7 @@ $(function() {
     video: preview,
     picker: $("#device-picker"),
     remember_as: 'mcheckin',
-    // Sharp enough for photos without making barcode scanning too slow.  For
-    // the camera's full resolution, there's the Phone Camera button.
+    // Enough for barcodes without making scanning slow
     constraints: () => ({width: {ideal: 1920}}),
     on_stream: start_scanning,
     on_stream_ending: stop_scanning,
@@ -122,11 +127,8 @@ $(function() {
       $("#trouble").empty().append(message).removeClass('hidden');
     },
   });
-  g_photo_overlay = new PhotoFrameOverlay(preview);
   preview.addEventListener('loadedmetadata', layout_preview);
   preview.addEventListener('resize', layout_preview);
-
-  $("#native-camera-input").on('change', on_native_photo_chosen);
 });
 
 function start_scanning(stream) {
@@ -161,14 +163,11 @@ function stop_scanning() {
 function layout_preview() {
   var max_height = $("#camera-div").height() - $("#device-picker-div").outerHeight();
   $("#preview").css('height', Math.max(max_height, 0));
-  if (g_photo_overlay) {
-    g_photo_overlay.layout();
-  }
 }
 
 function on_recognized_barcode(result) {
-  if (g_photo_repo) {
-    // Lining up a photo: a barcode in view isn't a request to switch racers
+  if (PhotoEditor.is_open()) {
+    // Taking a photo: a barcode in view isn't a request to switch racers
     return;
   }
   if (g_current_racer['barcode'] == result.text) {
@@ -205,6 +204,7 @@ function set_current_racer(json) {
     report_trouble('No racer identified');
   } else {
     var racer = json['racers'][0];
+    g_current_racer.racerid = racer.racerid;
     var details = [];
     if (racer.carnumber) details.push('Car ' + racer.carnumber);
     if (racer.carname) details.push(racer.carname);
@@ -214,7 +214,7 @@ function set_current_racer(json) {
       .append($("<div class='racer-details'/>").text(details.join(' · ')));
     update_thumbnail('head', racer.headshot);
     update_checked_in(racer.passed);
-    update_thumbnail('car',  racer.carphoto);
+    update_thumbnail('car',  racer.car_photo);
   }
 }
 
@@ -224,129 +224,37 @@ function dismiss_greetings() {
   show_camera();
 }
 
-var g_autocrop = false;
-function on_autocrop_button_click() {
-  g_autocrop = ! g_autocrop;
-  $("#autocrop-button").toggleClass('on', g_autocrop)
-    .text(g_autocrop ? 'Crop: On' : 'Crop: Off');
-  announce_hover('Autocrop is ' + (g_autocrop ? "ON" : "OFF"));
-}
-
-// While lining up a photo: 'head' or 'car'.  Otherwise null.
-var g_photo_repo = null;
-
-// Tapping the racer or car photo button frames the shot: the photo's shape and
-// a silhouette over the live picture, with buttons to take it, or to use the
-// phone's own camera app instead.
+// Tapping the racer or car photo opens the photo window: on the photo, to
+// crop or replace it, or on the camera if there's none yet.  The scanning
+// camera is turned off meanwhile (phones don't share a camera), and back on
+// after if it was on.
 function capture_photo(repo) {
-  if (!g_current_racer['barcode'] && !g_current_racer['racerid']) {
+  if (!g_current_racer['racerid']) {
     report_trouble('No racer selected');
     return false;
   }
-  g_photo_repo = repo;
-  $("#photo-bar-label").text(repo == 'head' ? 'Racer photo' : 'Car photo');
-  // Taking the photo from the live picture needs a working camera
-  $("#take-photo-button").toggleClass('hidden', !g_camera.stream());
-  $("#preview-overlay").addClass('hidden');
-  $("#photo-bar").removeClass('hidden');
-  g_photo_overlay.show(repo, g_photo_aspects[repo]);
-  return false;
-}
-
-function leave_photo_mode() {
-  g_photo_repo = null;
-  g_photo_overlay.hide();
-  $("#photo-bar").addClass('hidden');
-  $("#preview-overlay").removeClass('hidden');
-}
-
-function on_take_photo_click() {
-  var repo = g_photo_repo;
   var racer = Object.assign({}, g_current_racer);
-  capture_still(document.getElementById('preview'), g_photo_aspects[repo])
-    .then(function(blob) { upload_photo(racer, repo, blob); },
-          function(err) { report_trouble(err.message); });
-  $("#flash-overlay").css({display: 'block'}).fadeOut(400);
-  leave_photo_mode();
-}
-
-function on_phone_camera_click() {
-  // Opens the phone's camera app (or, on a computer, a file chooser)
-  $("#native-camera-input").val('').trigger('click');
-}
-
-function on_native_photo_chosen() {
-  var file = this.files && this.files[0];
-  if (!file || !g_photo_repo) {
-    return;
-  }
-  var repo = g_photo_repo;
-  var racer = Object.assign({}, g_current_racer);
-  crop_photo_file(file, g_photo_aspects[repo], repo)
-    .then(function(blob) {
-      if (blob) {
-        upload_photo(racer, repo, blob);
-        leave_photo_mode();
+  var name = $("#racer-div .racer-name").text();
+  var scanning = !!g_camera.stream();
+  PhotoEditor.open({
+    repo: repo,
+    racerid: racer.racerid,
+    photo: PhotoEditor.basename_from_url($("#" + repo + "-button img.thumbnail").attr('src')),
+    title: (repo == 'head' ? 'Racer photo: ' : 'Car photo: ') + name,
+    file_name: name.replace(/\s+/g, '-'),
+    on_open: function() { if (scanning) stop_camera(); },
+    on_close: function() {
+      if (scanning && $("#camera-div").is(':visible')) show_camera();
+    },
+    on_uploaded: function(data) {
+      // (Unless they've moved on to another racer)
+      if (data.hasOwnProperty('thumbnail') && racer.racerid == g_current_racer['racerid']) {
+        update_thumbnail(repo, data['thumbnail']);
       }
-      resume_camera();
-    })
-    .catch(function(err) {
-      report_trouble("Couldn't open that photo: " + err.message);
-      resume_camera();
-    });
-}
-
-// Some phones stop the page's camera while their camera app is open.
-function resume_camera() {
-  var stream = g_camera.stream();
-  if (CameraSource.available() && $("#camera-div").is(':visible') &&
-      (!stream || stream.getVideoTracks().every(function(t) { return t.readyState == 'ended'; }))) {
-    g_camera.restart();
-  }
-}
-
-// racer is a copy of g_current_racer from when the photo was taken
-function upload_photo(racer, repo, blob) {
-  var photo_base_name = 'mobile-' + repo + '-' +
-      // Only one of barcode and racerid will be populated
-      (racer['barcode'] || '') + (racer['racerid'] || '');
-
-  // A standard file upload, as if from a form
-  var form_data = new FormData();
-  form_data.append('action', 'photo.upload');
-  if (racer['barcode']) {
-    form_data.append('barcode', racer['barcode']);
-  } else {
-    form_data.append('racerid', racer['racerid']);
-  }
-  form_data.append('repo', repo);
-  form_data.append('photo', blob, photo_base_name + ".jpg");
-  if (g_autocrop && repo == 'head') {
-    form_data.append('autocrop', '1');
-  }
-
-  $.ajax('action.php?query=photo.upload-mobile',
-         {type: 'POST',
-          data: form_data,
-          contentType: false,
-          processData: false,
-          success: function(data) {
-            if (data.outcome.summary != 'success') {
-              report_trouble('Upload ' + data.outcome.code + ': ' + data.outcome.description);
-              console.log('Failed upload', data);
-            } else if (data.hasOwnProperty('thumbnail') &&
-                       racer['barcode'] == g_current_racer['barcode'] &&
-                       racer['racerid'] == g_current_racer['racerid']) {
-              // (Unless they've moved on to another racer)
-              update_thumbnail(repo, data['thumbnail']);
-            }
-          }
-         });
-
-  
+    },
+  });
   return false;
 }
-
 
 function update_thumbnail(repo, url) {
   if (!url) {
@@ -393,10 +301,28 @@ function on_checkin_button_click() {
                              : "Racer has NOT PASSED inspection");
             } else {
               console.log(json);
-              report_trouble(JSON.stringify(json, null, 2));
+              report_trouble(check_in_problem(json, $("#racer-div .racer-name").text(), was_passed ? 0 : 1));
             }
           }
          });
+}
+
+// Why checking a racer in (value 1) or undoing it (0) didn't work, in words.
+// (The same as in js/checkin.js.)
+function check_in_problem(data, name, value) {
+  var code = data && data.outcome ? data.outcome.code : '';
+  if (code == 'alreadyscheduled') {
+    return name + " has already raced, so their check-in can't be "
+      + (value ? 'changed' : 'undone') + '.';
+  }
+  if (code == 'notauthorized') {
+    return value ? "You're not allowed to check racers in."
+      : "You're not allowed to undo a check-in.  Ask the race coordinator.";
+  }
+  if (code == 'notunique') {
+    return "Couldn't tell which racer that is.";
+  }
+  return (data && data.outcome && data.outcome.description) || "That didn't work.";
 }
 
 function refresh_racer_list() {
@@ -438,10 +364,16 @@ function filter_racer_list() {
   $("#racer-list-empty").toggleClass('hidden', shown > 0);
 }
 
+// No camera for a racer picked from the list: there's no barcode to scan.
+// (Scan a Barcode, above their panel, turns it on.)
 function on_racer_chosen_from_list(racerid) {
   g_current_racer = {racerid: racerid};
+  update_thumbnail('head', '');
+  update_thumbnail('car', '');
+  $("#camera-off").removeClass('hidden');
+  $("#camera-div").addClass('camera-off');
+  $("#preview-overlay").addClass('hidden');
   hide_racer_list();
-  show_camera();
   before_show_slide_in();
 
   $("#flash-overlay").css({display: 'block'}).fadeOut(800);
@@ -458,7 +390,17 @@ function on_racer_chosen_from_list(racerid) {
          });
 }
 
+function on_scan_from_racer_click() {
+  $("#camera-off").addClass('hidden');
+  $("#camera-div").removeClass('camera-off');
+  $("#preview-overlay").removeClass('hidden');
+  show_camera();
+}
+
 function on_switch_to_camera_cllicked() {
+  $("#camera-off").addClass('hidden');
+  $("#camera-div").removeClass('camera-off');
+  $("#preview-overlay").removeClass('hidden');
   update_thumbnail('head', '');
   update_thumbnail('car', '');
   before_show_slide_in();
@@ -472,7 +414,7 @@ function on_switch_to_camera_cllicked() {
 // Done (or "Racers" above the camera): back to the racer list.  The camera
 // is turned off while the list is showing.
 function on_done_click() {
-  leave_photo_mode();
+  PhotoEditor.close();
   if ($("#slide-in").is(':visible')) {
     hide_slide_in();
   }
@@ -515,10 +457,7 @@ function on_resize() {
 }
 
 $(function() {
-  // Without camera access (e.g., not on https), say so now.  The Phone Camera
-  // button still works for photos.
-  if (!CameraSource.available()) {
-    $("#trouble").empty().append(CameraSource.unavailable_message()).removeClass('hidden');
-  }
+  // (Without camera access, e.g. not on https, Scan a Barcode says so.  Photos
+  // can still be taken with the phone's camera app.)
   $(window).on("resize", on_resize);
 });

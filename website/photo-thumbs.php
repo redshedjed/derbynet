@@ -108,6 +108,8 @@ function photo_crop_expression($basename) {
 <link rel="stylesheet" type="text/css" href="css/dropzone.min.css"/>
 <?php require('inc/stylesheet.inc'); ?>
 <link rel="stylesheet" type="text/css" href="css/photo-thumbs.css"/>
+<link rel="stylesheet" type="text/css" href="css/photo-frame.css"/>
+<link rel="stylesheet" type="text/css" href="css/photo-editor.css"/>
 <script type="text/javascript" src="js/jquery.js"></script>
 <script type="text/javascript" src="js/jquery-migrate.js"></script>
 <script type="text/javascript" src="js/ajax-setup.js"></script>
@@ -118,6 +120,9 @@ function photo_crop_expression($basename) {
 <script type="text/javascript" src="js/modal.js"></script>
 <script type="text/javascript" src="js/jquery.Jcrop.min.js"></script>
 <script type="text/javascript" src="js/dropzone.min.js"></script>
+<script type="text/javascript" src="js/camera-source.js"></script>
+<script type="text/javascript" src="js/photo-frame.js"></script>
+<script type="text/javascript" src="js/photo-editor.js"></script>
 <script type="text/javascript">
 var g_photo_repo_name = '<?php echo $photo_repository->name(); ?>';
 // The shape photos are kept in (Settings), which cropping holds to
@@ -281,37 +286,10 @@ if (empty($allfiles)) {
 
 </div>
 
-<div id="photo_crop_modal" class="modal_dialog hidden block_buttons">
-<p id='photo_basename'></p>
-<div id="work_image"></div>
-
-<p id="crop_instructions">The dashed line shows the current crop.  Draw a new box, <i>then</i> press Crop.</p>
-<input type="button" value="Crop" onclick="cropPhoto(); return false;"/>
-<input type="button" value="Rotate Right" onclick="rotatePhoto(-90); return false;"/>
-<input type="button" value="Rotate Left" onclick="rotatePhoto(90); return false;"/>
-<input type="button" value="Cancel" onclick="close_modal('#photo_crop_modal');"/>
-
-<input type="button" value="Delete"
-    class="delete_button"
-    onclick="on_delete_photo_button(); return false;"/>
-</div>
-
 <div id="ajax_working" class="hidden">
   <span id="ajax_num_requests">0</span> request(s) pending.
 </div>
 
-
-<div id="delete_confirmation_modal" class="modal_dialog block_buttons hidden">
-  <form>
-    <p>Are you sure you want to delete this photo?</p>
-
-    <input type="submit" value="Delete Photo"/>
-
-    <p>&nbsp;</p>
-    <input type="button" value="Cancel"
-      onclick='close_secondary_modal("#delete_confirmation_modal");'/>
-  </form>
-</div>
 
 <div id="delete_photos_modal" class="modal_dialog block_buttons hidden">
   <form>

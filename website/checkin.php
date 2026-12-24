@@ -86,11 +86,12 @@ function filter_group($name, $title, $choices) {
 })();
 </script>
 <title>Check-In</title>
-<link rel="stylesheet" type="text/css" href="css/dropzone.min.css"/>
 <link rel="stylesheet" type="text/css" href="css/mobile.css"/>
 <?php require('inc/stylesheet.inc'); ?>
 <link rel="stylesheet" type="text/css" href="css/checkin.css"/>
 <link rel="stylesheet" type="text/css" href="css/photo-frame.css"/>
+<link rel="stylesheet" type="text/css" href="css/jquery.Jcrop.min.css"/>
+<link rel="stylesheet" type="text/css" href="css/photo-editor.css"/>
 <script type="text/javascript" src="js/jquery.js"></script>
 <script type="text/javascript" src="js/jquery-migrate.js"></script>
 <script type="text/javascript" src="js/jquery-ui.min.js"></script>
@@ -116,10 +117,11 @@ var g_preferred_urls = <?php echo json_encode(preferred_urls(/*use_https=*/true)
 <script type="text/javascript" src="js/mobile.js"></script>
 <script type="text/javascript" src="js/dashboard-ajax.js"></script>
 <script type="text/javascript" src="js/modal.js"></script>
-<script type="text/javascript" src="js/dropzone.min.js"></script>
 <script type="text/javascript" src="js/partitions-modal.js"></script>
 <script type="text/javascript" src="js/camera-source.js"></script>
 <script type="text/javascript" src="js/photo-frame.js"></script>
+<script type="text/javascript" src="js/jquery.Jcrop.min.js"></script>
+<script type="text/javascript" src="js/photo-editor.js"></script>
 <script type="text/javascript" src="js/photo-capture-modal.js"></script>
 <script type="text/javascript" src="js/checkin.js"></script>
 </head>
@@ -171,11 +173,10 @@ make_banner('Racer Check-In');
       $partition_label = htmlspecialchars(partition_label(), ENT_QUOTES, 'UTF-8');
       echo column_header($partition_label, 'partition');
     ?></th>
-    <th><?php echo column_header('Car Number', 'car'); ?></th>
-    <th>Photo</th>
-    <th><?php echo column_header('Last Name', 'name'); ?></th>
     <th><?php echo column_header('First Name', 'first'); ?></th>
-    <th><?php echo column_header('Car Name', 'carname'); ?></th>
+    <th><?php echo column_header('Last Name', 'name'); ?></th>
+    <th>Photos</th>
+    <th><?php echo column_header('Car Number', 'car'); ?></th>
     <th><?php echo column_header('Checked In?', 'passed'); ?></th>
     <?php if ($xbs) {
         $xbs_label = htmlspecialchars($xbs_award_name, ENT_QUOTES, 'UTF-8');
@@ -355,57 +356,6 @@ mobile_select_refresh($("#bulk_who"));
     <input type="submit" id="checked_in_ok" value="OK"/>
   </form>
 </div>
-
-<div id='photo_modal' class="modal_dialog hidden block_buttons">
-  <form id="photo_drop" class="dropzone">
-    <input type="hidden" name="action" value="photo.upload"/>
-    <input type="hidden" id="photo_modal_repo" name="repo"/>
-    <input type="hidden" id="photo_modal_racerid" name="racerid"/>
-    <input type="hidden" name="MAX_FILE_SIZE" value="30000000" />
-
-    <h3>Capture <span id="racer_photo_repo"></span>
-        photo for <span id="racer_photo_name"></span>
-    </h3>
-
-    <div id="preview-box">
-      <video id="preview" autoplay="true" muted="true" playsinline="true" disablepictureinpicture="disablepictureinpicture"></video>
-    </div>
-    <div id="no-camera-warning" class="hidden"></div>
-
-    <div id="left-photo">
-
-    <?php
-      if (headshots()->status() != 'ok') {
-        echo '<p class="warning">Check <a href="settings.php">photo directory settings</a> before proceeding!</p>';
-      }
-    ?>
-
-    <div class="block_buttons">
-        <input type="submit" value="Capture &amp; Check In" id="capture_and_check_in"
-           onclick='g_check_in = true;'/>
-        <br/>
-        <input type="submit" value="Capture Only"
-          onclick='g_check_in = false;'/>
-        <input type="button" value="Cancel"
-          onclick='close_photo_modal();'/>
-    </div>
-    </div>
-    <div id="right-photo">
-        <select id="device-picker"></select>
-
-        <label id="autocrop-label" for="autocrop">Auto-crop after upload:</label>
-        <div class="centered_flipswitch">
-          <input type="checkbox" class="flipswitch" name="autocrop" id="autocrop" checked="checked"/>
-        </div>
-<div>
-      <a id="thumb-link" class="button_link">To Photo Page</a>
-</div>
-    </div>
-
-      <div class="dz-message"><span>NOTE: You can drop a photo here to upload instead</span></div>
-  </form>
-</div>
-
 
 <div id='bulk_modal' class="modal_dialog hidden block_buttons">
   <input type="button" value="Bulk Check-In"
