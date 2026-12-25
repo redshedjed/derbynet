@@ -161,10 +161,12 @@ export function piProblems(p: PiStatus, limits: Limits, active: ReadonlySet<stri
     } else {
       const age = d.dataAsOf === null ? null : d.now - d.dataAsOf;
       if (age === null) add('sync', 'critical', 'Standby has no copy', 'It hasn\'t copied anything from the server yet.');
-      else if (age > limits.syncCritSec || (d.syncFailed && age > limits.syncWarnSec)) {
+      // (One failed try is normal now and then, e.g. a moment when the server
+      // didn't answer; the next one, 20 seconds later, catches up.)
+      else if (age > limits.syncCritSec) {
         add('sync', 'critical', 'Standby copy out of date', 'Its last good copy is ' + duration(age) + ' old' + (d.syncFailed ? ', and the latest try failed.' : '.'));
       } else if (age > limits.syncWarnSec) {
-        add('sync-warn', 'warning', 'Standby copy is late', 'Its last copy is ' + duration(age) + ' old.');
+        add('sync-warn', 'warning', 'Standby copy is late', 'Its last copy is ' + duration(age) + ' old' + (d.syncFailed ? ', and the latest try failed.' : '.'));
       }
     }
   }

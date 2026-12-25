@@ -57,6 +57,7 @@ function start(): void {
   window = new BrowserWindow({
     width: 1360, height: 860, minWidth: 900, minHeight: 600,
     show: !testDir, backgroundColor: '#0e1218', title: 'DerbyNet Pi Manager',
+    icon: path.join(__dirname, 'icon.png'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true, sandbox: true, nodeIntegration: false,
@@ -71,6 +72,16 @@ function start(): void {
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   window.webContents.on('will-navigate', e => e.preventDefault());
   window.on('closed', () => { window = null; });
+  if (process.platform === 'win32') {
+    // The portable .exe runs from a copy in a temporary folder that's deleted
+    // when it closes.  Point the taskbar (and a taskbar pin) at the .exe
+    // itself, or its icon goes blank.
+    const exe = process.env.PORTABLE_EXECUTABLE_FILE || process.execPath;
+    window.setAppDetails({
+      appId: 'org.derbynet.pi-manager', appIconPath: exe, appIconIndex: 0,
+      relaunchCommand: '"' + exe + '"', relaunchDisplayName: 'DerbyNet Pi Manager',
+    });
+  }
 
   const send = (state: AppState) => {
     if (window && !window.isDestroyed()) window.webContents.send('state', state);

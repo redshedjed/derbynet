@@ -706,7 +706,7 @@ cmd_sync() {
     load_conf
     has_role standby || die "this Pi isn't a standby (ROLES=\"$ROLES\")"
     [ -n "$SYNC_PASSWORD" ] || die "SYNC_PASSWORD isn't set in $BOOT_CONF"
-    local url host incoming f rel target
+    local url host incoming f rel target prev
     url=$(server_url)
     host=$(url_host "$url")
     [ -n "$host" ] || die "no DerbyNet server found on the network"
@@ -740,7 +740,15 @@ cmd_sync() {
         rsync -a --delete "$incoming/local/" "$WWW/local/"
     fi
     chown -R www-data:www-data "$DATA" "$WWW/local"
+    # How fresh the copy is, by this Pi's own clock: when a new export (the
+    # server makes one every 20 seconds) last arrived.  The server's clock
+    # needn't agree with ours, and if the server stops exporting this stops
+    # moving, too.
+    prev=$(cat "$STATE/synced-export-time" 2>/dev/null)
     cp "$incoming/exported-at" "$STATE/synced-export-time" 2>/dev/null
+    if [ ! -f "$STATE/data-as-of" ] || [ "$(cat "$STATE/synced-export-time" 2>/dev/null)" != "$prev" ] ; then
+        date +%s > "$STATE/data-as-of"
+    fi
     echo "$host" > "$STATE/synced-from"
     date +%s > "$STATE/last-sync"
 }
@@ -792,10 +800,16 @@ its SD card.
 EOF
 }
 
+# When the data last changed hands, by this Pi's clock (see cmd_sync); older
+# versions kept only the server's time.
+data_as_of() {
+    cat "$STATE/data-as-of" 2>/dev/null || cat "$STATE/synced-export-time" 2>/dev/null
+}
+
 last_sync_text() {
-    if [ -f "$STATE/synced-export-time" ] ; then
-        local t age
-        t=$(cat "$STATE/synced-export-time")
+    local t age
+    t=$(data_as_of)
+    if [ -n "$t" ] ; then
         age=$(( $(date +%s) - t ))
         echo "$(date -d "@$t" '+%H:%M:%S') ($age seconds ago)"
     else
@@ -998,7 +1012,7 @@ cmd_status_json() {
     echo ",\"desktop\":$(json_bool has_desktop)"
     echo ",\"kioskRunning\":$(json_bool pgrep -f '[k]iosk\.sh http')"
     echo ",\"usingServers\":$(json_str "$(echo $(using_servers))")"
-    echo ",\"dataAsOf\":$(json_num "$(cat "$STATE/synced-export-time" 2>/dev/null)" null)"
+    echo ",\"dataAsOf\":$(json_num "$(data_as_of)" null)"
     echo ",\"syncedFrom\":$(json_str "$(cat "$STATE/synced-from" 2>/dev/null)")"
     echo ",\"syncFailed\":$(json_bool test "$(svc_state derbynet-sync.service)" = failed)"
     echo ",\"videoError\":$(json_str "$video_error")"

@@ -109,7 +109,9 @@ test('roles', () => {
   const standby = (d: Partial<typeof derbynet>) => keys(pi('a', { roles: ['standby'], derbynet: { ...derbynet, appliedRoles: 'standby', ...d } }));
   assert.deepEqual(standby({}), []);
   assert.deepEqual(standby({ dataAsOf: derbynet.now - 90 }), ['sync-warn/warning']);
-  assert.deepEqual(standby({ dataAsOf: derbynet.now - 90, syncFailed: true }), ['sync/critical']);
+  assert.deepEqual(standby({ dataAsOf: derbynet.now - 90, syncFailed: true }), ['sync-warn/warning']);
+  assert.deepEqual(standby({ dataAsOf: derbynet.now - 30, syncFailed: true }), []);
+  assert.deepEqual(standby({ dataAsOf: derbynet.now - 200, syncFailed: true }), ['sync/critical']);
   assert.deepEqual(standby({ dataAsOf: derbynet.now - 200 }), ['sync/critical']);
   assert.deepEqual(standby({ syncPasswordSet: false }), ['sync-password/critical']);
   assert.deepEqual(keys(pi('a', { roles: ['timer'], derbynet: { ...derbynet, appliedRoles: 'timer', serialPorts: '' } })), ['no-timer/warning']);

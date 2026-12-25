@@ -17,4 +17,5 @@ await Promise.all([
 ]);
 cpSync('src/renderer/index.html', 'dist/index.html');
 cpSync('src/renderer/style.css', 'dist/style.css');
+cpSync('assets/icon.png', 'dist/icon.png');
 cpSync('node_modules/@xterm/xterm/css/xterm.css', 'dist/xterm.css');
