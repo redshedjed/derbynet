@@ -60,7 +60,9 @@ $(document).ajaxSuccess(function(event, xhr, options, data) {
 });
 
 $(document).ajaxError(function(event, jqXHR, ajaxSettings, thrownError) {
-  if (!g_unloading) {
+  // No answer at all (status 0) is a lost connection, which ajax-setup.js
+  // rides out with a "Reconnecting" note instead of a pop-up.
+  if (!g_unloading && jqXHR.status != 0) {
     console.log("ajaxError: " + thrownError);
     console.log(thrownError);
     console.log(jqXHR);

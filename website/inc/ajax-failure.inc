@@ -28,7 +28,8 @@ $(document).ajaxError(function(event, jqxhr, ajaxSettings, thrownError) {
   console.log('ajaxError fired!');
   console.log(event);
   console.log(jqxhr);
-  if (!g_unloading) {
+  // No answer at all (status 0) is a lost connection: see ajax-setup.js
+  if (!g_unloading && jqxhr.status != 0) {
     ajax_failure(jqxhr.status, jqxhr.statusText, thrownError);
     $('#ajax-failure').removeClass('hidden');
     setTimeout(function() { $('#ajax-failure').addClass('hidden'); }, 10000);
