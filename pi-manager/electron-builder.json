@@ -11,6 +11,6 @@
     "onlyLoadAppFromAsar": true
   },
   "publish": null,
-  "win": { "target": [{ "target": "portable", "arch": "x64" }], "icon": "assets/icon.png" },
+  "win": { "target": [{ "target": "portable", "arch": "x64" }], "icon": "assets/icon.ico" },
   "portable": { "artifactName": "DerbyNet Pi Manager ${version}.${ext}", "unpackDirName": false }
 }

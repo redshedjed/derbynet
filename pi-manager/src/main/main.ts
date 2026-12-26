@@ -1,5 +1,5 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, Notification, safeStorage } from 'electron';
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Alarm, Api, AppState, Result, Settings } from '../shared/types.ts';
 import { discover } from './discovery.ts';
@@ -57,7 +57,7 @@ function start(): void {
   window = new BrowserWindow({
     width: 1360, height: 860, minWidth: 900, minHeight: 600,
     show: !testDir, backgroundColor: '#0e1218', title: 'DerbyNet Pi Manager',
-    icon: path.join(__dirname, 'icon.png'),
+    icon: path.join(__dirname, process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true, sandbox: true, nodeIntegration: false,
@@ -75,10 +75,19 @@ function start(): void {
   if (process.platform === 'win32') {
     // The portable .exe runs from a copy in a temporary folder that's deleted
     // when it closes.  Point the taskbar (and a taskbar pin) at the .exe
-    // itself, or its icon goes blank.
+    // itself, or its icon goes blank.  The icon comes from a copy of icon.ico
+    // kept with the settings: Windows can't read one inside the app's archive,
+    // and gives the portable .exe's own icon a generic look.
     const exe = process.env.PORTABLE_EXECUTABLE_FILE || process.execPath;
+    let iconPath = exe;
+    try {
+      const ico = path.join(app.getPath('userData'), 'icon.ico');
+      const bytes = readFileSync(path.join(__dirname, 'icon.ico'));
+      if (!existsSync(ico) || !readFileSync(ico).equals(bytes)) writeFileSync(ico, bytes);
+      iconPath = ico;
+    } catch { /* keep the .exe's */ }
     window.setAppDetails({
-      appId: 'org.derbynet.pi-manager', appIconPath: exe, appIconIndex: 0,
+      appId: 'org.derbynet.pi-manager', appIconPath: iconPath, appIconIndex: 0,
       relaunchCommand: '"' + exe + '"', relaunchDisplayName: 'DerbyNet Pi Manager',
     });
   }

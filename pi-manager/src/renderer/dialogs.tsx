@@ -119,17 +119,15 @@ export function SettingsDialog({ state, close }: { state: AppState; close(): voi
   };
   return <Modal title="Settings" onClose={close}>
     <form onSubmit={e => { e.preventDefault(); void save(); }}>
-      <h3>Default login for the Pis</h3>
+      <h3>Default login</h3>
       <div className="pair">
         <label>User name<input name="username" value={username} autoComplete="off" onChange={e => setUsername(e.target.value)} /></label>
         <label>Password<input name="password" type="password" value={password} autoComplete="off" placeholder={state.defaults.hasPassword ? 'Saved' : ''} onChange={e => setPassword(e.target.value)} /></label>
       </div>
-      <p className="note">Saved on this laptop, encrypted for your Windows login. Pis with their own login don’t use it.</p>
       <h3>Alarms</h3>
-      <label className="check"><input type="checkbox" checked={s.sound} onChange={e => setS({ ...s, sound: e.target.checked })} />Sound an alarm, once, for each new critical problem</label>
       <label className="check"><input type="checkbox" checked={s.notifications} onChange={e => setS({ ...s, notifications: e.target.checked })} />Show Windows notifications for critical problems</label>
       <h3>Screens</h3>
-      <label className="check"><input type="checkbox" checked={s.screens} onChange={e => setS({ ...s, screens: e.target.checked })} />Show small pictures of the Pis’ screens</label>
+      <label className="check"><input type="checkbox" checked={s.screens} onChange={e => setS({ ...s, screens: e.target.checked })} />Show screen previews</label>
       <h3>Limits</h3>
       <div className="limits">
         {LIMITS.map(([name, fields]) => <fieldset key={name}><legend>{name}</legend>
