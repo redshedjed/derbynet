@@ -39,11 +39,20 @@ function read_after_action_select(sel, entry) {
   entry.continue_racing = (after == 0 ? 0 : 1);
 }
 
+// The g_queue entry for a list item (by queueid: the list can be reordered)
+function entry_for_li(li) {
+  var queueid = $(li).closest('li').attr('data-queueid');
+  for (var i = 0; i < g_queue.length; ++i) {
+    if (g_queue[i].queueid == queueid) return g_queue[i];
+  }
+  return null;
+}
+
 function maybe_change_playlist_message() {
   $("#top-of-queue").text(
     $("#queue-ul li").length == 0
-      ? "Select rounds for playlist"
-      : "Playlist: Drag entries to reorder");
+      ? "Add rounds to the Race Plan from Available Rounds"
+      : "Drag rounds to reorder");
 }
 
 function on_racing_scene_change() {
@@ -82,7 +91,7 @@ function setup_racing_scene_control(all_scenes, current_scene) {
 }
 
 function on_open_playlist_entry(evt) {
-  if ($(evt.target).is('select')) {
+  if ($(evt.target).is('select, input')) {
     // This prevents collapsing the collapsible part in response to a click on
     // one of the <select> elements.
     return true;
@@ -108,25 +117,25 @@ function on_open_playlist_entry(evt) {
 
 function on_change_bucket_limit() {
   var li = $(this).closest('li');
-  g_queue[li.index()].bucket_limit = $(this).val();
+  entry_for_li(li).bucket_limit = $(this).val();
   on_playlist_entry_update(li);
 }
 
 function on_change_bucketed() {
   var li = $(this).closest('li');
-  g_queue[li.index()].bucketed = $(this).is(':checked') ? 1 : 0;
+  entry_for_li(li).bucketed = $(this).is(':checked') ? 1 : 0;
   on_playlist_entry_update(li);
 }
 
 function on_change_times_per_lane() {
   var li = $(this).closest('li');
-  g_queue[li.index()].n_times_per_lane = $(this).val();
+  entry_for_li(li).n_times_per_lane = $(this).val();
   on_playlist_entry_update(li);
 }
 
 function on_change_sceneid_at_finish() {
   var li = $(this).closest('li');
-  var entry = g_queue[li.index()];
+  var entry = entry_for_li(li);
   read_after_action_select(this, entry);
   update_playlist_entry_format($(this));
 
@@ -147,7 +156,8 @@ function update_playlist_entry_format(after_sel) {
 
 function on_playlist_entry_update(li) {
   var queueid = li.attr('data-queueid');
-  var entry = g_queue[li.index()];
+  var entry = entry_for_li(li);
+  update_plan_estimates();
 
   $.ajax('action.php',
          {type: 'POST',
@@ -168,11 +178,13 @@ function on_remove_playlist_entry() {
   $.ajax('action.php',
          {type: 'POST',
           data: {action: 'playlist.delete',
-                 queueid: g_queue[li.index()].queueid},
+                 queueid: li.attr('data-queueid')},
           success: function(data) {
-            g_queue.splice(li.index(), 1);
+            g_queue.splice(g_queue.indexOf(entry_for_li(li)), 1);
+            delete g_plan_times[li.attr('data-queueid')];
             li.remove();
             maybe_change_playlist_message();
+            update_plan_estimates();
             build_rounds(g_queue, g_classes);
           }
          });
@@ -181,6 +193,8 @@ function on_remove_playlist_entry() {
 }
 
 function on_reorder(ul) {
+  g_queue = $(ul).find('li').map(function() { return entry_for_li(this); }).get();
+  update_plan_estimates();
   var data = {action: 'playlist.order'};
   $(ul).find('li').each(function(i) {
     data['queueid_' + (i + 1)] = $(this).attr('data-queueid');
@@ -258,6 +272,7 @@ function add_round_to_queue(classid, round, roster_params) {
               g_queue.push(entry);
               append_playlist_entry_li(entry, g_all_scenes);
               maybe_change_playlist_message();
+              update_plan_estimates();
               // TODO Maybe a new round
               build_rounds(g_queue, g_classes);
             }
@@ -356,6 +371,17 @@ function append_playlist_entry_li(entry, all_scenes) {
                       .append($("<input type='button' class='queue-remove' value=' x '/>")
                               .on('click', on_remove_playlist_entry))
                      )
+              .append($("<div class='plan-line'/>")
+                      .append($("<label class='plan-start-label'>Start</label>")
+                              .attr('for', 'start_' + entry.queueid))
+                      .append($("<input type='time' class='plan-start'/>")
+                              .attr('id', 'start_' + entry.queueid)
+                              .attr('title', 'Planned start time (optional)')
+                              .val(g_plan_times[entry.queueid] || '')
+                              .on('click', function(evt) { evt.stopPropagation(); })
+                              .on('change', on_change_plan_start))
+                      .append("<span class='plan-estimate'/>"))
+              .append("<p class='plan-warning hidden'/>")
               .append(collapsible))
       .append("<p class='gap'><span class='after-action'/></p>")
       .on('click', on_open_playlist_entry)
@@ -369,6 +395,144 @@ function append_playlist_entry_li(entry, all_scenes) {
     flipswitch(bucketed);
     bucketed.parent().on('click', function(event) { event.stopPropagation(); });
   }
+}
+
+// ---- Race Plan timing ----
+
+function on_change_plan_start() {
+  var li = $(this).closest('li');
+  var start = $(this).val();
+  $.ajax('action.php',
+         {type: 'POST',
+          data: {action: 'playlist.plan', queueid: li.attr('data-queueid'), start: start},
+          success: function(data) {
+            if (data.outcome && data.outcome.summary == 'success') {
+              if (start) g_plan_times[li.attr('data-queueid')] = start;
+              else delete g_plan_times[li.attr('data-queueid')];
+              update_plan_estimates();
+            }
+          }
+         });
+}
+
+function on_change_heats_per_hour() {
+  var rate = parseInt($(this).val());
+  if (!(rate > 0)) return;
+  $.ajax('action.php',
+         {type: 'POST',
+          data: {action: 'playlist.plan', heats_per_hour: rate},
+          success: function(data) {
+            if (data.outcome && data.outcome.summary == 'success') {
+              g_heats_per_hour = rate;
+              update_plan_estimates();
+            }
+          }
+         });
+}
+
+// '10:45' -> minutes since midnight
+function plan_minutes(hhmm) {
+  var m = /^(\d{1,2}):(\d{2})/.exec(hhmm || '');
+  return m ? 60 * parseInt(m[1]) + parseInt(m[2]) : null;
+}
+
+// Minutes since midnight -> '10:45 AM'
+function plan_clock(minutes) {
+  var d = new Date(2000, 0, 1, 0, Math.round(minutes));
+  return d.toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'});
+}
+
+function plan_duration(minutes) {
+  minutes = Math.round(minutes);
+  if (minutes < 60) return minutes + ' min';
+  return Math.floor(minutes / 60) + ' h ' + (minutes % 60 < 10 ? '0' : '') + (minutes % 60) + ' min';
+}
+
+// About how many heats an entry's round will have: its schedule if it has one;
+// otherwise its racers (checked in, or else registered; for finals, the top
+// racers it takes) times the runs per lane.  Null if there's no telling.
+function estimate_heats(entry) {
+  var round = find_round(entry.classid, entry.round);
+  if (round && round.heats_scheduled > 0) {
+    return {heats: Number(round.heats_scheduled)};
+  }
+  if (!(g_nlanes > 0)) return null;
+  var per_lane = entry.n_times_per_lane > 0 ? Number(entry.n_times_per_lane) : 1;
+  var racers = 0;
+  if (round && (round.passed > 0 || round.roster_size > 0)) {
+    racers = round.passed > 0 ? Number(round.passed) : Number(round.roster_size);
+  } else {
+    var buckets = 1;
+    if (entry.bucketed != 0) {
+      var cl = g_classes[entry.classid];
+      if (entry.round == 1 && cl && cl.constituents.length > 0) {
+        buckets = cl.constituents.length;
+      } else if (g_subgroups_per_class[entry.classid]) {
+        buckets = g_subgroups_per_class[entry.classid];
+      }
+    }
+    racers = Number(entry.bucket_limit || 0) * buckets;
+  }
+  if (!(racers > 0)) return null;
+  // Each racer runs each lane per_lane times; with fewer racers than lanes,
+  // there are still as many heats as lanes.
+  return {heats: Math.max(racers, g_nlanes) * per_lane, racers: racers};
+}
+
+// Fills in each entry's estimate and warnings, and the plan's total.  A round
+// starts at its planned time, or else when the one before it ends.
+function update_plan_estimates() {
+  var rate = g_heats_per_hour > 0 ? g_heats_per_hour : 30;
+  var clock = null;          // when the previous round ends, if known
+  var total_heats = 0, total_minutes = 0, unknown = 0;
+  var last_end = null;       // the latest any round ends
+  var lis = $('#queue-ul > li');
+  for (var i = 0; i < g_queue.length; ++i) {
+    var entry = g_queue[i];
+    var li = lis.filter('[data-queueid="' + entry.queueid + '"]');
+    var est = estimate_heats(entry);
+    var planned = plan_minutes(g_plan_times[entry.queueid]);
+    var warning = '';
+    if (planned !== null && clock !== null && planned < clock - 0.5) {
+      // The round before runs past this one's planned start
+      var prev = g_queue[i - 1];
+      warning = 'The round before (' + prev.roundname + ') is estimated to run about '
+        + plan_duration(clock - planned) + ' past this start.';
+    }
+    var start = planned !== null ? planned : clock;
+    var parts = [];
+    if (est) {
+      var minutes = 60 * est.heats / rate;
+      total_heats += est.heats;
+      total_minutes += minutes;
+      parts.push('~' + est.heats + ' heats');
+      parts.push('~' + plan_duration(minutes));
+      if (start !== null) {
+        if (planned === null) parts.unshift('starts ~' + plan_clock(start));
+        parts.push('ends ~' + plan_clock(start + minutes));
+        clock = start + minutes;
+        if (last_end === null || clock > last_end) last_end = clock;
+      } else {
+        clock = null;
+      }
+    } else {
+      ++unknown;
+      parts.push(g_nlanes > 0 ? 'no racers yet to estimate from' : 'set the number of lanes for estimates');
+      clock = null;
+    }
+    li.find('.plan-estimate').text(parts.join(' \u00b7 '));
+    li.find('.plan-warning').text(warning).toggleClass('hidden', warning == '');
+    li.find('.queued-round').toggleClass('plan-clash', warning != '');
+  }
+  var first = g_queue.length > 0 ? plan_minutes(g_plan_times[g_queue[0].queueid]) : null;
+  var total = '';
+  if (g_queue.length > 0 && total_heats > 0) {
+    total = 'Whole plan: ~' + total_heats + ' heats, ~' + plan_duration(total_minutes) + ' of racing'
+      + (first !== null && last_end !== null ? ', from ' + plan_clock(first) + ' to ~' + plan_clock(last_end) : '')
+      + (unknown > 0 ? ' (' + unknown + ' round' + (unknown == 1 ? '' : 's') + ' not estimated)' : '')
+      + '.';
+  }
+  $('#plan-total').text(total).toggleClass('hidden', total == '');
 }
 
 function build_rounds(queue, classes) {
@@ -468,6 +632,8 @@ function build_rounds(queue, classes) {
 
 $(function() {
   setup_racing_scene_control(g_all_scenes, g_current_racing_scene);
+  $('#heats-per-hour').val(g_heats_per_hour).on('change', on_change_heats_per_hour);
+  update_plan_estimates();
   // TODO Prevent scheduling rounds before their precursors, or constituents.
 
   $("#queue-ul").sortable({

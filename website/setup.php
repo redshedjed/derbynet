@@ -133,10 +133,10 @@ $(function() { populate_details(<?php echo $initial_details; ?>); });
     <div class="step_number"></div>
     <div class="status_icon"></div>
     <div class="step_button block_buttons">
-      <a class="button_link" href="playlist.php?back=setup.php">Rounds Playlist</a>
+      <a class="button_link" href="playlist.php?back=setup.php">Race Plan</a>
     </div>
     <div class="step_details">
-      <p>Optional: the order the rounds are raced in, and any finals.  Without
+      <p>Optional: the order the rounds are raced in, when, and any finals.  Without
         one, the race coordinator schedules each round from the Race Dashboard.</p>
     </div>
   </div>

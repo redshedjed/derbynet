@@ -145,22 +145,22 @@ $warn_no_timer = warn_no_timer();
 <div class="control_column">
 
   <div id="playlist-group" class="control_group">
-    <h3 class="card-title">Playlist</h3>
-    <p class="section_note">The plan: the order the rounds race in.  When a round
-      finishes, the playlist schedules and starts the next one (marked NEXT below).</p>
+    <h3 class="card-title">Race Plan</h3>
+    <p class="section_note">The order the rounds race in.  When a round
+      finishes, the Race Plan schedules and starts the next one (marked NEXT below).</p>
     <div class="playlist_buttons">
       <?php if (have_permission(SET_UP_PERMISSION)) { /* editing it is set-up */ ?>
-      <a class='btn btn-secondary btn-sm' href='playlist.php'>Edit Playlist</a>
+      <a class='btn btn-secondary btn-sm' href='playlist.php'>Edit Race Plan</a>
       <?php } ?>
       <div id="playlist-start">
-        <input type="button" class="btn btn-success btn-sm" value="Start Playlist" onclick="handle_start_playlist();"/>
+        <input type="button" class="btn btn-success btn-sm" value="Start Race Plan" onclick="handle_start_playlist();"/>
       </div>
     </div>
   </div>
 
   <div class="rounds_heading">
     <h3 class="card-title">Rounds</h3>
-    <p class="section_note">Every round, whether or not it's in the playlist.
+    <p class="section_note">Every round, whether or not it's in the Race Plan.
       Schedule and race any of them by hand.</p>
   </div>
 

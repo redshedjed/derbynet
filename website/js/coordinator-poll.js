@@ -628,7 +628,7 @@ function update_next_step(json) {
   } else if (to_schedule.length > 0) {
     next = "Press <b>Schedule Heats</b> on a round at the right to make its heats"
       + ($("#playlist-start").is(':visible')
-         ? ", or press <b>Start Playlist</b> to run the rounds in playlist order."
+         ? ", or press <b>Start Race Plan</b> to run the rounds in Race Plan order."
          : ".");
   } else if (rounds.some(r => r.heats_run > 0)) {
     next = "All the scheduled heats are done.  Add the next round with"

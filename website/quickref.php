@@ -61,7 +61,7 @@ task('Number of lanes; take a lane out of use',
      '<b>Set-Up</b> &#8594; <b>Settings</b> &#8594; Track and Timer. Click a lane to take it out of use.');
 task('Load the racers', '<b>Set-Up</b> &#8594; <b>Import Roster</b> (a CSV spreadsheet). For practice: <b>Fake Roster</b>.');
 task('Divide the field for racing', '<b>Set-Up</b> &#8594; <b>Racing Groups</b>. Subgroups and aggregates are set up there too.');
-task('Plan the order of rounds', '<b>Set-Up</b> &#8594; <b>Rounds Playlist</b> (optional).');
+task('Plan the order and times of rounds', '<b>Set-Up</b> &#8594; <b>Race Plan</b> (optional).');
 task('Add awards', '<b>Set-Up</b> &#8594; <b>Import Awards</b>, or <b>Judging</b> &#8594; <b>Edit Awards</b>.');
 task('Number of speed trophies', '<b>Set-Up</b> &#8594; <b>Settings</b> &#8594; Awards.');
 task('Print check-in cards, car stickers, certificates', '<b>Printables</b>.');
@@ -92,7 +92,7 @@ task('Upload, crop or assign photos', '<b>Photos</b>: drop files on the upload a
 <h2 class="card-title">Racing</h2>
 <dl>
 <?php
-task('Start racing', '<b>Race Dashboard</b>: choose the round, switch <b>Racing</b> on. With a playlist: <b>Start Playlist</b>.');
+task('Start racing', '<b>Race Dashboard</b>: choose the round, switch <b>Racing</b> on. With a Race Plan: <b>Start Race Plan</b>.');
 task('Schedule a round', '<b>Race Dashboard</b>: click the round; its card says what\'s next.');
 task('Check the timer', '<b>Race Dashboard</b> &#8594; timer panel &#8594; <b>Test</b> (Timer Testing page). Timer options are there too.');
 task('Release the start gate (if the timer can)', '<b>Race Dashboard</b> &#8594; <b>Start Race</b>.');

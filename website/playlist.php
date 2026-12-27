@@ -33,7 +33,7 @@ foreach (all_rounds_with_counts() as $round) {
 ?><!DOCTYPE html>
 <html>
 <head>
-<title>Rounds Playlist</title>
+<title>Race Plan</title>
 <?php require('inc/stylesheet.inc'); ?>
 <link rel="stylesheet" type="text/css" href="css/jquery-ui.min.css"/>
 <link rel="stylesheet" type="text/css" href="css/mobile.css"/>
@@ -82,6 +82,18 @@ foreach (all_rounds_with_counts() as $round) {
   var g_classes = <?php
       echo json_encode($classes, 
                        JSON_HEX_TAG | JSON_HEX_AMP  | JSON_PRETTY_PRINT | JSON_NUMERIC_CHECK); ?>;
+  // For the time estimates: planned starts by queueid, the heats-per-hour
+  // rate, the lane count, and each group's number of subgroups (for finals
+  // that take the top racers from each)
+  var g_plan_times = <?php echo json_encode((object) race_plan_times(), JSON_HEX_TAG | JSON_HEX_AMP); ?>;
+  var g_heats_per_hour = <?php echo race_plan_heats_per_hour(); ?>;
+  var g_nlanes = <?php echo intval(get_lane_count()); ?>;
+  var g_subgroups_per_class = <?php
+      $per_class = array();
+      foreach ($ranks as $rank) {
+        $per_class[$rank['classid']] = 1 + (isset($per_class[$rank['classid']]) ? $per_class[$rank['classid']] : 0);
+      }
+      echo json_encode((object) $per_class); ?>;
 
 $(function() {
     $.each(g_queue,
@@ -94,23 +106,30 @@ $(function() {
 <script type="text/javascript" src="js/playlist.js"></script>
 </head>
 <body>
-<?php make_banner('Rounds Playlist', isset($_GET['back']) ? $_GET['back'] : 'coordinator.php'); ?>
+<?php make_banner('Race Plan', isset($_GET['back']) ? $_GET['back'] : 'coordinator.php'); ?>
 
 <div id="main">
 
   <div id="queue" class="card card-accent accent-after">
-    <h2 class="card-title">Playlist</h2>
-    <p class="rounds-hint">The order the rounds are raced in.  On race day,
-      <b>Start Playlist</b> on the Race Dashboard schedules and races each round in
+    <h2 class="card-title">Race Plan</h2>
+    <p class="rounds-hint">The order the rounds are raced in, and when.  On race day,
+      <b>Start Race Plan</b> on the Race Dashboard schedules and races each round in
       turn, and after each one does what you choose here (pause, change the
-      displays, or go on).</p>
+      displays, or go on).  A planned start time is optional: without one, a
+      round follows straight on from the one before.</p>
+    <div id="heats-per-hour-div">
+      <label for="heats-per-hour">Heats per hour</label>
+      <input type="number" id="heats-per-hour" min="1" max="600" step="1"/>
+      <span class="rounds-hint">For the time estimates below: about how many heats
+        the crew gets through in an hour.</span>
+    </div>
 
     <div id="racing-scene-div">
       <label for="racing-scene">Racing scene</label>
       <select id="racing-scene">
       </select>
       <p id='racing-scene-psa' class='hidden'>
-        It's usually a good idea to set a racing scene if you're using playlists:
+        It's usually a good idea to set a racing scene with a Race Plan:
         what the displays show while a round is racing (scenes are set up in the
         Scene Editor).
       </p>
@@ -119,17 +138,18 @@ $(function() {
     <p id="top-of-queue"></p>
     <ul class="mlistview" id="queue-ul">
     </ul>
+    <p id="plan-total" class="hidden"></p>
   </div>
 
   <div id="rounds-div" class="card card-accent accent-after">
     <h2 class="card-title">Available Rounds</h2>
-    <p class="rounds-hint">Click a round to add it to the playlist.</p>
+    <p class="rounds-hint">Click a round to add it to the Race Plan.</p>
     <ul class="rounds-key">
       <li><span class="key-solid"></span>A round that exists.  Every group's
         Round 1 is made automatically.</li>
       <li><span class="key-dashed"></span>A next round (finals) that doesn't exist
-        yet.  Adding it to the playlist makes it from the top racers of the round
-        before; it's offered once that round is finished or in the playlist.</li>
+        yet.  Adding it to the Race Plan makes it from the top racers of the round
+        before; it's offered once that round is finished or in the Race Plan.</li>
     </ul>
     <ul class="mlistview" id="rounds-ul">
     </ul>

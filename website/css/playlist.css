@@ -268,3 +268,66 @@ ul.rounds-key .key-solid {
 ul.rounds-key .key-dashed {
   border: 2px dashed var(--color-border-strong);
 }
+
+/* ---- Race Plan timing: the heats-per-hour rate, each round's planned
+   start and estimate, warnings, and the plan's total ---- */
+#heats-per-hour-div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+#heats-per-hour-div label {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+#heats-per-hour-div input {
+  width: 5em;
+  font-size: var(--text-base);
+}
+#heats-per-hour-div .rounds-hint {
+  margin: 0;
+  flex: 1 1 14em;
+}
+
+div.queued-round > div.plan-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 10px 6px 10px;
+  font-size: var(--text-sm);
+}
+div.queued-round label.plan-start-label {
+  color: var(--color-text-muted);
+  font-weight: var(--weight-semibold);
+}
+#queue ul > li input.plan-start {
+  font-size: var(--text-sm);
+  padding: 2px 4px;
+  width: auto;
+  margin: 0;
+}
+div.queued-round span.plan-estimate {
+  color: var(--color-text-muted);
+}
+#queue ul > li p.plan-warning {
+  margin: 0 10px 6px 10px;
+  width: auto;
+  text-align: left;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--color-warning);
+}
+#queue ul.mlistview div.queued-round.plan-clash {
+  border-left-color: var(--color-warning);
+}
+#plan-total {
+  margin: var(--space-2) 0 0 0;
+  font-weight: var(--weight-semibold);
+  text-align: center;
+}

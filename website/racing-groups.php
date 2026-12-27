@@ -138,7 +138,7 @@ $(function() {
     full set of heats, made automatically for every group.  Later rounds (finals)
     are made from the top racers of a round.</p>
   <p>To plan the order of the rounds, and any finals, use the
-    <a href="playlist.php?back=racing-groups.php">Rounds Playlist</a> (optional).</p>
+    <a href="playlist.php?back=racing-groups.php">Race Plan</a> (optional).</p>
 </div>
 
 <p class="instructions" id="drag-groups">Drag <span class="group-color">&nbsp;</span> groups to reorder.</p>

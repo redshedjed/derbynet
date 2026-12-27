@@ -161,4 +161,33 @@ function perform_playlist_after_round($roundid) {
     set_racing_state(1);
   }
 }
+
+// The Race Plan's planned start times, a time of day ('10:45') for some of its
+// entries, kept in RaceInfo as JSON keyed by queueid (no Playlist column, so
+// databases, backups and the standby copy need no change).
+function race_plan_times() {
+  $times = json_decode(read_raceinfo('race-plan-times', '{}'), true);
+  return is_array($times) ? $times : array();
+}
+
+// $start: 'H:MM' or 'HH:MM' (24-hour), or '' to clear.  False if it isn't a time.
+function write_race_plan_time($queueid, $start) {
+  $times = race_plan_times();
+  if ($start === '') {
+    unset($times[$queueid]);
+  } else if (preg_match('/^([01]?\d|2[0-3]):([0-5]\d)$/', $start, $m)) {
+    $times[$queueid] = sprintf('%02d:%s', $m[1], $m[2]);
+  } else {
+    return false;
+  }
+  write_raceinfo('race-plan-times', json_encode((object) $times));
+  return true;
+}
+
+// How fast heats go, for the Race Plan's estimates.
+define('RACE_PLAN_DEFAULT_HEATS_PER_HOUR', 30);
+function race_plan_heats_per_hour() {
+  $rate = intval(read_raceinfo('race-plan-heats-per-hour', RACE_PLAN_DEFAULT_HEATS_PER_HOUR));
+  return $rate > 0 ? $rate : RACE_PLAN_DEFAULT_HEATS_PER_HOUR;
+}
 ?>
