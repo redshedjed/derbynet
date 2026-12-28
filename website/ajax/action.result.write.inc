@@ -17,6 +17,7 @@ if (have_permission(CONTROL_RACE_PERMISSION)) {
   $results = parse_heat_results(get_lane_count());
   if (write_heat_results($results)) {
     record_timer_finish(EVENT_HEAT_MANUALLY_ENTERED, $results, $current);
+    race_log_heat_result($current['roundid'], $current['heat'], 'manual');
     $current = get_running_round();
     if (get_racing_state()) {
       advance_heat($current, 'next', /* show failure */ false);

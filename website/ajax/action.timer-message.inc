@@ -163,9 +163,14 @@ if (have_permission(TIMER_MESSAGE_PERMISSION) && $displaced) {
       echo "\n  <failure code='notracing'>Not racing now.</failure>\n";
       write_raceinfo('refused-results', 1 + read_raceinfo('refused-results', 0));
       record_timer_finish(EVENT_TIMER_RESULT_REFUSED, $results, null);
+      $refused_for = get_running_round();
+      race_log('timer-refused', @$refused_for['roundid'], @$refused_for['heat']);
     } else {
       if (is_all_zeroes($results)) {
         // Stop racing and get a human to intervene
+        $zeroes_for = get_running_round();
+        race_log('timer-trouble', @$zeroes_for['roundid'], @$zeroes_for['heat'],
+                 'The timer reported no times (all zero)');
         send_replay_REPLAY();
         set_racing_state(0);
         echo "\n  <success/>\n";
@@ -174,6 +179,7 @@ if (have_permission(TIMER_MESSAGE_PERMISSION) && $displaced) {
           send_replay_REPLAY();
           write_raceinfo('timer_current', '');
           $current = get_running_round();
+          race_log_heat_result($current['roundid'], $current['heat'], 'timer');
           advance_heat($current, 'next', /* show failure */ false);
           $racing_state = get_racing_state();
           record_timer_finish(EVENT_HEAT_RESULT_FROM_TIMER, $results, $current);
@@ -209,6 +215,8 @@ if (have_permission(TIMER_MESSAGE_PERMISSION) && $displaced) {
     $error_string = isset($_POST['error']) ? $_POST['error'] : "Malfunction";
     if (!$timer_state->troubled()) {
       record_event(EVENT_TIMER_MALFUNCTION, array('other' => $error_string));
+      $trouble_for = get_running_round();
+      race_log('timer-trouble', @$trouble_for['roundid'], @$trouble_for['heat'], $error_string);
     }
     echo "\n  <success/>\n";
     if ($timer_state->state() == TIMER_NOT_CONNECTED) {

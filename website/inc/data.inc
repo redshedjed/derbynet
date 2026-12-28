@@ -262,12 +262,25 @@ function record_action($args) {
 
 function set_current_heat($roundid, $heat) {
   global $db;
+  $prev_roundid = read_raceinfo('RoundID', -1);
   write_raceinfo('RoundID', $roundid);
   write_raceinfo('Heat', $heat);
 
   record_action(array('action' => 'heat.*advance',
                       'roundid' => $roundid,
                       'heat' => $heat));
+
+  // For the race-day log: which round is current.  (The timer test borrows
+  // the current heat for a while; that's not a change of round.)
+  if ($roundid != $prev_roundid &&
+      $roundid != TIMER_TEST_ROUNDID && $prev_roundid != TIMER_TEST_ROUNDID) {
+    require_once('inc/race-log.inc');
+    if ($roundid > 0) {
+      race_log('round-selected', $roundid, $heat);
+    } else if ($prev_roundid > 0) {
+      race_log('round-closed', $prev_roundid);
+    }
+  }
 }
 
 // If not working with a timer device, or if DerbyNet is just running as a

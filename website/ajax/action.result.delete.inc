@@ -34,6 +34,12 @@ if (have_permission(CONTROL_RACE_PERMISSION)) {
     record_event_for_discarded_heat($roundid, $heat);
   }
 
+  if ($roundid == 'all') {
+    race_log('results-deleted', null, null, 'all');
+  } else {
+    race_log('results-deleted', $roundid, isset($heat) ? $heat : null);
+  }
+
   $sql .= $where;
   $stmt = $db->prepare($sql);
   $stmt->execute($params);

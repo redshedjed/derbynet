@@ -43,6 +43,7 @@ if (!have_permission(CONTROL_RACE_PERMISSION)) {
     capture_last_heat_results($roundid, $heat);
 
     record_event_for_discarded_heat($roundid, $heat);
+    race_log('heat-rerun', $roundid, $heat);
 
     $stmt = $db->prepare('UPDATE RaceChart'
                          .' SET finishtime = NULL, finishplace = NULL, completed = NULL'

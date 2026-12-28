@@ -3,6 +3,7 @@
 require_once('inc/schema_version.inc');
 require_once('inc/sql-script.inc');
 require_once('inc/ordinals.inc');
+require_once('inc/race-log.inc');
 
 // The 'Events' table provides a history of important changes in the data.
 // All entries populate seq, tstamp, and action fields.

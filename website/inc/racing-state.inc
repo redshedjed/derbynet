@@ -26,6 +26,7 @@
 // array returned by get_running_round().
 
 require_once('inc/replay.inc');
+require_once('inc/race-log.inc');
 
 
 function racing_state_allowed(&$current) {
@@ -85,6 +86,10 @@ function set_racing_state($state) {
 
   write_raceinfo('NowRacingState', $state);
   write_raceinfo('refused-results', 0);
+
+  if ($state != ($current['now_racing'] ? 1 : 0)) {
+    race_log($state ? 'racing-on' : 'racing-off', @$current['roundid'], @$current['heat']);
+  }
 
   return true;
 }

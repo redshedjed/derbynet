@@ -27,6 +27,7 @@ if (!have_permission(SET_UP_PERMISSION) &&
   if (isset($_POST['roundid'])) {
     $roundid = $_POST['roundid'];
     record_event(EVENT_PURGE_RESULTS_ONE_ROUND, array('roundid' => $roundid));
+    race_log('round-results-cleared', $roundid);
     $stmt = $db->prepare($sql.' WHERE roundid = :roundid');
     $stmt->execute(array(':roundid' => $roundid));
     maybe_cancel_running_round($roundid);
@@ -35,6 +36,8 @@ if (!have_permission(SET_UP_PERMISSION) &&
     // Also: action.result.delete.inc, $_POST['roundid'] = 'all'
     $db->exec($sql);
     cancel_running_round();
+    // A fresh start: the race-day log goes too.
+    race_log_clear();
   }
 } else if ($_POST['purge'] == 'schedules') {
   record_event(EVENT_PURGE_SCHEDULES);

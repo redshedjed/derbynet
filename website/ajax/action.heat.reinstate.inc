@@ -15,6 +15,7 @@ if (!have_permission(CONTROL_RACE_PERMISSION)) {
   $heat = array_shift($last_heat);
 
   record_event_for_reinstated_heat($roundid, $heat);
+  race_log('heat-reinstated', $roundid, $heat);
 
   $result_column = read_raceinfo_boolean('use-points') ? 'finishplace' : 'finishtime';
   $lane = 1;
