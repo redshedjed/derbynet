@@ -5,6 +5,7 @@
 
 require_once('inc/playlist.inc');
 require_once('inc/race-log.inc');
+require_once('inc/json-rounds.inc');
 
 // $rounds is from json_all_rounds(); $now_running from get_running_round().
 function json_race_plan(&$rounds, &$now_running) {
@@ -132,6 +133,78 @@ function json_race_plan(&$rounds, &$now_running) {
                'heats_per_hour' => race_plan_heats_per_hour(),
                // The database's clock, which stamps the log and the results
                'now' => read_single_value('SELECT '.dbnow_expr()));
+}
+
+
+function race_plan_minutes($s) {
+  if ($s && preg_match('/(\d{1,2}):(\d{2})(?::(\d{2}))?$/', $s, $m)) {
+    return intval($m[1]) * 60 + intval($m[2]) + (isset($m[3]) ? intval($m[3]) / 60 : 0);
+  }
+  return null;
+}
+
+// For a kiosk's "Show next round" tile: the round racing now, if it's in the
+// plan, and the next round in the plan still to race, with the time to show
+// for it: its planned start, or, if racing is running late, the later time it's
+// now expected to start (rounded up to 5 minutes).  Never earlier than
+// planned; no time at all for a round without a planned start.  Null when
+// there's no plan to follow (none, or the interleaved schedule is on).
+//
+// The expected start is worked out as on the Race Dashboard's Race Plan card
+// (js/coordinator-race-plan.js): the round racing now finishes its remaining
+// heats at the plan's rate, then each round starts when the one before it ends,
+// but not before its planned time.
+function race_plan_next() {
+  if (use_master_sched()) {
+    return null;
+  }
+  $now_running = get_running_round();
+  $rounds = json_all_rounds($now_running);
+  $plan = json_race_plan($rounds, $now_running);
+  if (empty($plan['entries'])) {
+    return null;
+  }
+  $rate = $plan['heats_per_hour'] > 0 ? $plan['heats_per_hour'] : RACE_PLAN_DEFAULT_HEATS_PER_HOUR;
+  $now = race_plan_minutes($plan['now']);
+
+  $up_now = null;
+  $clock = $now;
+  foreach ($plan['entries'] as $e) {
+    if ($e['status'] == 'racing') {
+      $up_now = $e['class'].', Round '.$e['round'];
+      $remaining = max(intval($e['est_heats']) - $e['heats_run'], 0);
+      $clock = $now + 60 * $remaining / $rate;
+    }
+  }
+
+  $next = null;
+  foreach ($plan['entries'] as $e) {
+    if ($e['status'] == 'done' || $e['status'] == 'racing') {
+      continue;
+    }
+    $planned = race_plan_minutes($e['planned']);
+    if ($next === null) {
+      $next = array('name' => $e['class'].', Round '.$e['round'],
+                    'time' => null,
+                    'late' => false);
+      if ($planned !== null) {
+        $minutes = $planned;
+        // A few minutes either way counts as on time (as on the card)
+        if ($clock !== null && $clock >= $planned + 3) {
+          $minutes = ceil($clock / 5) * 5;
+          $next['late'] = true;
+        }
+        $minutes = intval($minutes) % (24 * 60);
+        $next['time'] = sprintf('%02d:%02d', intdiv($minutes, 60), $minutes % 60);
+      }
+      break;
+    }
+  }
+
+  if ($up_now === null && $next === null) {
+    return null;
+  }
+  return array('up_now' => $up_now, 'next' => $next);
 }
 
 ?>

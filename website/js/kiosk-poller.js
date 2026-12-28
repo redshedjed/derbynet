@@ -91,9 +91,99 @@ var KioskPoller = (function(KioskPoller) {
     }
   };
 
+  // ---------------- The next round, in the other corner ----------------
+  // A kiosk with "Show next round" ticked shows, at the bottom left, the next
+  // round in the Race Plan and when it starts: its planned time, or a later
+  // one if racing is running late (never earlier), with the round racing now
+  // above it.  The server works it out (race_plan_next() in
+  // inc/json-race-plan.inc); hidden when there's no Race Plan to follow.
+  var k_next_round_style =
+      "#kiosk-next-round { position: fixed; left: 1.5vw; bottom: 1.5vh; z-index: 9000;"
+      + " pointer-events: none; padding: 1.2vh 1.2vw; max-width: 34vw;"
+      + " background: #ffffff; color: #1d2433;"
+      + " border: max(2px, 0.25vh) solid #d9d6cf; border-radius: max(4px, 0.8vh);"
+      + " box-shadow: 0 0.5vh 2vh rgba(0, 0, 0, 0.35); font-family: inherit; }"
+      + "#kiosk-next-round p { margin: 0; line-height: 1.2; }"
+      + "#kiosk-next-round .nr-label { font-size: max(10px, 1.5vh); font-weight: 700;"
+      + " letter-spacing: 0.06em; text-transform: uppercase; color: #5a6270; }"
+      + "#kiosk-next-round .nr-name { font-size: max(14px, 2.6vh); font-weight: 700; }"
+      + "#kiosk-next-round .nr-time { font-size: max(12px, 2.1vh); margin-top: 0.3vh; }"
+      + "#kiosk-next-round .nr-now { font-size: max(11px, 1.7vh); color: #5a6270;"
+      + " margin-bottom: 0.8vh; }";
+
+  var g_next_round_timer = null;
+  var g_next_round_html = null;
+
+  // 'HH:MM' -> e.g. '2:45 PM', in the kiosk's own way of showing times
+  function next_round_clock(hhmm) {
+    var p = hhmm.split(':');
+    return new Date(2000, 0, 1, Number(p[0]), Number(p[1]))
+      .toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'});
+  }
+
+  function draw_next_round(info) {
+    var html = '';
+    if (info && (info.next || info.up_now)) {
+      var box = $("<div id='kiosk-next-round'/>");
+      if (info.up_now) {
+        $("<p class='nr-now'/>").text('Racing now: ' + info.up_now).appendTo(box);
+      }
+      if (info.next) {
+        $("<p class='nr-label'/>").text('Next round').appendTo(box);
+        $("<p class='nr-name'/>").text(info.next.name).appendTo(box);
+        if (info.next.time) {
+          $("<p class='nr-time'/>")
+            .text((info.next.late ? 'About ' : 'At ') + next_round_clock(info.next.time))
+            .appendTo(box);
+        }
+      }
+      html = box.prop('outerHTML');
+    }
+    if (html === g_next_round_html) {
+      return;
+    }
+    g_next_round_html = html;
+    $("#kiosk-next-round").remove();
+    if (html) {
+      if ($("#kiosk-next-round-style").length == 0) {
+        $("<style id='kiosk-next-round-style'/>").text(k_next_round_style).appendTo("head");
+      }
+      $("body").append(html);
+    }
+  }
+
+  function fetch_next_round() {
+    $.ajax('action.php',
+           {type: 'GET',
+            data: {query: 'race-plan.next'},
+            success: function(data) {
+              if (g_next_round_timer !== null) {
+                draw_next_round(data['race-plan-next']);
+              }
+            }});
+  }
+
+  KioskPoller.show_next_round = function(options) {
+    var on = !!(options && options.next_round);
+    if (!on) {
+      if (g_next_round_timer !== null) {
+        clearInterval(g_next_round_timer);
+        g_next_round_timer = null;
+      }
+      g_next_round_html = null;
+      $("#kiosk-next-round").remove();
+      return;
+    }
+    if (g_next_round_timer === null) {
+      g_next_round_timer = setInterval(fetch_next_round, 15000);
+      fetch_next_round();
+    }
+  };
+
   $(function() {
     if (typeof g_kiosk_options != 'undefined') {
       KioskPoller.show_wifi_qr(g_kiosk_options, false);
+      KioskPoller.show_next_round(g_kiosk_options);
     }
   });
 
@@ -191,6 +281,7 @@ var KioskPoller = (function(KioskPoller) {
                 if (needs_reload && !KioskPoller.can_reload()) {
                   console.log("A reload is due, but this page has work to finish first");
                   KioskPoller.show_wifi_qr(JSON.parse(setting.parameters), true);
+                  KioskPoller.show_next_round(JSON.parse(setting.parameters));
                   KioskPoller.param_callback(JSON.parse(setting.parameters));
                   return;
                 }
@@ -211,6 +302,7 @@ var KioskPoller = (function(KioskPoller) {
                   return;
                 }
                 KioskPoller.show_wifi_qr(JSON.parse(setting.parameters), true);
+                KioskPoller.show_next_round(JSON.parse(setting.parameters));
                 KioskPoller.param_callback(JSON.parse(setting.parameters));
               }
              });

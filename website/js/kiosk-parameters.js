@@ -27,22 +27,30 @@ var g_kiosk_page_handlers = {};
 
 // Adds the controls for a kiosk showing page: the page's own (its handler's
 // decorate, if it has one), then "Show Wi-Fi QR codes", which every page has
-// but Join Wi-Fi (which is those codes) and the photo stand (a station).
+// but Join Wi-Fi (which is those codes) and the photo stand (a station), and
+// "Show next round", which every page but the photo stand has.
 // Used by the Kiosk Dashboard and the Scene Editor.  kiosk is passed on to
 // the page's handler (the Kiosk Dashboard's kiosk; none in the Scene Editor).
 var k_pages_without_wifi_qr = ['kiosks/join-wifi.kiosk', 'kiosks/photo-stand.kiosk'];
+var k_pages_without_next_round = ['kiosks/photo-stand.kiosk'];
 function decorate_kiosk_page(page, kiosk_div, parameters, callback, kiosk) {
   page = (page || '').replace(/\\/g, '/');
   parameters = parameters || {};
   var wifi_qr = !!parameters.wifi_qr;
+  var next_round = !!parameters.next_round;
   // A page's own controls often send just their own settings: keep the
-  // Wi-Fi choice with them
+  // Wi-Fi and next round choices with them
   var with_wifi_qr = function(new_params) {
     var p = Object.assign({}, new_params);
     if (wifi_qr) {
       p.wifi_qr = true;
     } else {
       delete p.wifi_qr;
+    }
+    if (next_round) {
+      p.next_round = true;
+    } else {
+      delete p.next_round;
     }
     return p;
   };
@@ -67,6 +75,23 @@ function decorate_kiosk_page(page, kiosk_div, parameters, callback, kiosk) {
                         callback(p);
                       }))
               .append(document.createTextNode(' Show Wi-Fi QR codes')))
+      .appendTo(kiosk_div);
+  }
+  if (page && k_pages_without_next_round.indexOf(page) < 0) {
+    $("<div class='kiosk-param-row kiosk-next-round-row'/>")
+      .append($("<label/>")
+              .append($("<input type='checkbox'/>")
+                      .prop('checked', next_round)
+                      .on('change', function() {
+                        var p = Object.assign({}, parameters);
+                        if (this.checked) {
+                          p.next_round = true;
+                        } else {
+                          delete p.next_round;
+                        }
+                        callback(p);
+                      }))
+              .append(document.createTextNode(' Show next round')))
       .appendTo(kiosk_div);
   }
 }
