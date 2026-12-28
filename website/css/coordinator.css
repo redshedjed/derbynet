@@ -656,3 +656,70 @@ input.lane-time::-webkit-outer-spin-button {
   padding: var(--space-3);
   border-radius: var(--radius-md);
 }
+
+/* The Race Plan card's view of the plan (js/coordinator-race-plan.js) */
+#race-plan-view p.rp-headline {
+  margin: 0 0 var(--space-2) 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-sunken);
+  font-weight: var(--weight-semibold);
+}
+#race-plan-view p.rp-headline.rp-ontime { background: var(--color-success-bg); color: var(--color-success); }
+#race-plan-view p.rp-headline.rp-late { background: var(--color-warning-bg); color: var(--color-warning); }
+#race-plan-view p.rp-headline.rp-early { background: var(--color-success-bg); color: var(--color-success); }
+#race-plan-view ol.rp-list {
+  list-style: none;
+  margin: 0 0 var(--space-2) 0;
+  padding: 0;
+}
+#race-plan-view li.rp-entry {
+  padding: var(--space-2) var(--space-3);
+  border-left: 4px solid var(--color-border);
+  border-bottom: 1px solid var(--gray-200);
+}
+#race-plan-view li.rp-entry:last-child { border-bottom: 0; }
+#race-plan-view li.rp-done { border-left-color: var(--color-success); color: var(--color-text-muted); }
+#race-plan-view li.rp-racing { border-left-color: var(--color-brand); background: var(--color-surface-alt); }
+#race-plan-view li.rp-paused { border-left-color: var(--color-warning); }
+#race-plan-view li.rp-next { border-left-color: var(--color-accent); }
+#race-plan-view div.rp-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+#race-plan-view span.rp-name { font-weight: var(--weight-semibold); }
+#race-plan-view li.rp-done span.rp-name { font-weight: normal; }
+#race-plan-view span.rp-status {
+  flex: none;
+  padding: 1px 8px;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border-radius: var(--radius-pill);
+  color: white;
+  background: var(--color-border-strong);
+}
+#race-plan-view li.rp-done span.rp-status { background: var(--color-success); }
+#race-plan-view li.rp-racing span.rp-status { background: var(--color-brand); }
+#race-plan-view li.rp-paused span.rp-status { background: var(--color-warning); }
+#race-plan-view li.rp-next span.rp-status { background: var(--color-accent); }
+#race-plan-view div.rp-detail {
+  margin-top: 2px;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+#race-plan-view span.rp-chip {
+  display: inline-block;
+  margin-left: var(--space-1);
+  padding: 0 6px;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  border-radius: var(--radius-pill);
+  white-space: nowrap;
+}
+#race-plan-view span.rp-chip.rp-ontime,
+#race-plan-view span.rp-chip.rp-early { background: var(--color-success-bg); color: var(--color-success); }
+#race-plan-view span.rp-chip.rp-late { background: var(--color-warning-bg); color: var(--color-warning); }

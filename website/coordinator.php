@@ -28,6 +28,7 @@ $warn_no_timer = warn_no_timer();
 <script type="text/javascript" src="js/modal.js"></script>
 <script type="text/javascript" src="js/coordinator-controls.js"></script>
 <script type="text/javascript" src="js/coordinator-poll.js"></script>
+<script type="text/javascript" src="js/coordinator-race-plan.js"></script>
 <script type="text/javascript" src="js/timer-alive.js"></script>
 <script type="text/javascript">
     var g_use_subgroups = <?php echo use_subgroups() ? "true" : "false"; ?>;
@@ -147,7 +148,8 @@ $warn_no_timer = warn_no_timer();
   <div id="playlist-group" class="control_group">
     <h3 class="card-title">Race Plan</h3>
     <p class="section_note">The order the rounds race in.  When a round
-      finishes, the Race Plan schedules and starts the next one (marked NEXT below).</p>
+      finishes, the Race Plan schedules and starts the next one.</p>
+    <div id="race-plan-view"></div>
     <div class="playlist_buttons">
       <?php if (have_permission(SET_UP_PERMISSION)) { /* editing it is set-up */ ?>
       <a class='btn btn-secondary btn-sm' href='playlist.php'>Edit Race Plan</a>

@@ -780,6 +780,8 @@ function process_coordinator_poll_json(json) {
 
   update_next_step(json);
 
+  render_race_plan(json['race-plan']);
+
   $("#playlist-start").toggleClass('hidden',
                                    !(json['current-heat'].roundid == -1 &&
                                      json.rounds.some(r => r['next-round'])));

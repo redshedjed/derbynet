@@ -9,6 +9,7 @@ require_once('inc/json-heat-results.inc');
 require_once('inc/json-last-heat.inc');
 require_once('inc/json-replay.inc');
 require_once('inc/json-rounds.inc');
+require_once('inc/json-race-plan.inc');
 require_once('inc/json-timer-state.inc');
 require_once('inc/name-mangler.inc');
 
@@ -25,7 +26,9 @@ json_out('heat-results',
                            isset($_GET['heat']) ? $_GET['heat'] : '1'));
 
 json_out('classes', json_all_classes());
-json_out('rounds', json_all_rounds($now_running));
+$all_rounds = json_all_rounds($now_running);
+json_out('rounds', $all_rounds);
+json_out('race-plan', json_race_plan($all_rounds, $now_running));
 
 // Pre-defined aggregate classes that could be scheduled for racing.  Each
 // constituent must have raced, or, if an aggregate, itself be available for
