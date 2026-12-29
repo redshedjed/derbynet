@@ -137,6 +137,17 @@ $(function() {
       </p>
     </div>
 
+    <ul class="rounds-key">
+      <li><span class="key-solid"></span>A round still to race.</li>
+      <li><span class="key-current"></span>The round racing now (a red edge on
+        both sides).</li>
+      <li><span class="key-partial"></span>A round partly raced: some of its
+        heats have been run.</li>
+      <li><span class="key-finished"></span>A round that's finished.</li>
+      <li><span class="key-clash"></span>A planned start time that doesn't fit:
+        the round before won't be done by then (see the note on the round).</li>
+    </ul>
+
     <p id="top-of-queue"></p>
     <ul class="mlistview" id="queue-ul">
     </ul>
@@ -152,6 +163,8 @@ $(function() {
       <li><span class="key-dashed"></span>A next round (finals) that doesn't exist
         yet.  Adding it to the Race Plan makes it from the top racers of the round
         before; it's offered once that round is finished or in the Race Plan.</li>
+      <li><span class="key-partial"></span>A round partly raced: some of its
+        heats have been run.</li>
     </ul>
     <ul class="mlistview" id="rounds-ul">
     </ul>

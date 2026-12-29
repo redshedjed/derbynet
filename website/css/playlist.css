@@ -268,6 +268,26 @@ ul.rounds-key .key-solid {
 ul.rounds-key .key-dashed {
   border: 2px dashed var(--color-border-strong);
 }
+ul.rounds-key .key-current {
+  border: 1px solid var(--gray-200);
+  border-left: 5px solid var(--stage-during);
+  border-right: 5px solid var(--stage-during);
+}
+ul.rounds-key .key-partial {
+  border: 1px solid var(--gray-200);
+  border-left: 5px solid var(--color-brand);
+  background: linear-gradient(-45deg, #fff 25%, #eee 25%, #eee 50%, #fff 50%, #fff 75%, #eee 75%, #eee);
+  background-size: 8px 8px;
+}
+ul.rounds-key .key-finished {
+  background: var(--gray-100);
+  border: 1px solid var(--gray-200);
+  border-left: 5px solid var(--gray-500);
+}
+ul.rounds-key .key-clash {
+  border: 1px solid var(--gray-200);
+  border-left: 5px solid var(--color-warning);
+}
 
 /* ---- Race Plan timing: the heats-per-hour rate, each round's planned
    start and estimate, warnings, and the plan's total ---- */
