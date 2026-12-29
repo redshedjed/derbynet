@@ -240,6 +240,25 @@ div.adjustment-needed input.late-arrival-button[disabled] {
   width: 26px;
   height: 26px;
 }
+/* The end of a finished round in the Race Plan: Next Round, in green */
+.heat_buttons .heat-arrow.next-round {
+  color: #FFFFFF;
+  background: var(--color-success);
+  border-color: var(--color-success);
+}
+.heat_buttons .heat-arrow.next-round:hover {
+  color: #FFFFFF;
+  background: var(--color-success);
+  filter: brightness(0.92);
+}
+/* No heat to go to (update_heat_arrows): grayed out, and no hover or click */
+.heat_buttons .heat-arrow.disabled {
+  color: var(--color-disabled-text);
+  background: var(--color-disabled-bg);
+  border-color: var(--color-disabled-bg);
+  box-shadow: none;
+  pointer-events: none;
+}
 
 /* Buttons for the current round (Repeat Round, Add New Rounds, ...) */
 #supplemental-control-group {

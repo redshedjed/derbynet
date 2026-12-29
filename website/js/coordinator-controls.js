@@ -70,6 +70,7 @@ function handle_close_round_button() {
 }
 
 function handle_skip_heat_button() {
+    if ($("#skip_heat_button").hasClass('disabled')) return;  // no heat after this one
     $.ajax(g_action_url,
            {type: 'POST',
             data: {action: 'heat.select',
@@ -79,6 +80,7 @@ function handle_skip_heat_button() {
 }
 
 function handle_previous_heat_button() {
+    if ($("#prev_heat_button").hasClass('disabled')) return;  // no heat before this one
     $.ajax(g_action_url,
            {type: 'POST',
             data: {action: 'heat.select',

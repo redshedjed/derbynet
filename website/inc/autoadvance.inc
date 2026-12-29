@@ -90,10 +90,13 @@ function advance_heat(&$current, $requested, $report_failure) {
 
   $ok = ($next !== false);
   if (!$ok && $report_failure) {
+    $why = $requested == 'prev' ? "There's no heat before this one."
+         : ($requested == 'next' ? "There's no heat after this one."
+            : "There's no $requested heat.");
     if ($report_failure == 'json') {
-      json_failure('nosuchheat', "No $requested heat available.");
+      json_failure('nosuchheat', $why);
     } else {
-      echo '<failure code="nosuchheat">No '.$requested.' heat available.</failure>';
+      echo '<failure code="nosuchheat">'.htmlspecialchars($why, ENT_QUOTES, 'UTF-8').'</failure>';
     }
   }
 
@@ -115,12 +118,31 @@ function advance_heat(&$current, $requested, $report_failure) {
 
     if ($requested == 'next' && round_is_completed($current['roundid'])) {
       perform_playlist_after_round($current['roundid']);
+      // Next Round on the Race Dashboard: the Race Plan has moved on to its
+      // next round, which is what was asked for, not a failure
+      $now = get_running_round();
+      if (isset($now['roundid']) && $now['roundid'] > 0 && $now['roundid'] != $current['roundid']) {
+        return true;
+      }
     }
     if ($report_failure) {
-      if ($report_failure == 'json') {
-        json_failure('nosuchheat', "No heat $next[heat] scheduled for roundid $next[roundid].");
+      // In words for the person who pressed the button (not the roundid)
+      $nheats = $next ? read_single_value('SELECT MAX(heat) FROM RaceChart WHERE roundid = :roundid',
+                                          array(':roundid' => $next['roundid']), 0) : 0;
+      if (!$next) {
+        $why = "There's no such heat.";
+      } else if ($next['heat'] < 1) {
+        $why = "There's no heat before this one: this is the round's first heat.";
+      } else if ($nheats > 0 && $next['heat'] > $nheats) {
+        $why = "There's no heat ".$next['heat'].": this round has ".$nheats
+            .($nheats == 1 ? ' heat.' : ' heats.');
       } else {
-        echo '<failure code="nosuchheat">No heat '.@$next['heat'].' scheduled for roundid '.@$next['roundid'].'</failure>';
+        $why = "Heat ".$next['heat']." isn't scheduled in this round.";
+      }
+      if ($report_failure == 'json') {
+        json_failure('nosuchheat', $why);
+      } else {
+        echo '<failure code="nosuchheat">'.htmlspecialchars($why, ENT_QUOTES, 'UTF-8').'</failure>';
       }
     }
   }

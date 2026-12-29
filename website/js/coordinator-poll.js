@@ -132,6 +132,43 @@ function update_for_last_heat(json) {
 }
 
 
+// Last Heat and Next Heat: grayed out when there's no heat to go to.  At the
+// end of a finished round in the Race Plan, Next Heat becomes Next Round (in
+// green): it starts the plan's next round, as when a round finishes racing.
+function update_heat_arrows(json) {
+  var current = json['current-heat'];
+  var has_prev = true, has_next = true, next_round = false;
+  if (current.roundid == -100) {
+    // Timer test: as before
+  } else if (current.use_master_sched && current.masterheat) {
+    has_prev = current.masterheat > 1;
+    has_next = current.masterheat < current.max_masterheat;
+  } else if (!(current.roundid > 0) || !(current.heat > 0)) {
+    has_prev = has_next = false;  // no round selected
+  } else {
+    has_prev = current.heat > 1;
+    has_next = current.heat < current['number-of-heats'];
+    if (!has_next) {
+      var round = json.rounds.find(r => r.roundid == current.roundid);
+      var finished = round && round.heats_scheduled > 0 &&
+          round.heats_run >= round.heats_scheduled;
+      var plan = (json['race-plan'] || {}).entries || [];
+      var in_plan = plan.some(e => e.roundid == current.roundid);
+      // A plan round still to race (made yet or not)
+      var plan_next = plan.some(e => e.roundid != current.roundid && e.status != 'done');
+      next_round = has_next = finished && in_plan && plan_next;
+    }
+  }
+  $("#skip_heat_button").toggleClass('next-round', next_round)
+    .attr('title', next_round ? 'This round is done: start the next round in the Race Plan'
+                              : 'Move on to the next heat')
+    .find('span').text(next_round ? 'Next Round' : 'Next Heat');
+  $("#prev_heat_button").toggleClass('disabled', !has_prev)
+    .attr('aria-disabled', has_prev ? 'false' : 'true');
+  $("#skip_heat_button").toggleClass('disabled', !has_next)
+    .attr('aria-disabled', has_next ? 'false' : 'true');
+}
+
 // Generate page contents in response to poll.coordinator output
 
 function update_for_current_round(current) {
@@ -660,6 +697,7 @@ function process_coordinator_poll_json(json) {
   $("#now-racing-group-buttons").empty();
   update_for_current_round(json['current-heat']);
   update_for_last_heat(json);
+  update_heat_arrows(json);
 
   $("#start_race_button_div").toggleClass('hidden',
                                           !json['timer-state']['remote-start']);
