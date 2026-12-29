@@ -160,16 +160,23 @@ $warn_no_timer = warn_no_timer();
     </div>
   </div>
 
-  <div class="rounds_heading">
-    <h3 class="card-title">Rounds</h3>
-    <p class="section_note">Every round, whether or not it's in the Race Plan.
-      Schedule and race any of them by hand.</p>
-  </div>
-
   <div id="master-schedule-group" class="master_schedule_group"></div>
-  <div id="ready-to-race-group" class="scheduling_control_group"></div>
-  <div id="not-yet-scheduled-group" class="scheduling_control_group"></div>
-  <div id="done-racing-group" class="scheduling_control_group"></div>
+
+  <!-- One line per round; click a round for its other buttons.  Finished
+       rounds fold away under "Finished rounds". -->
+  <div id="rounds-list" class="control_group rounds_list">
+    <div class="rounds_heading">
+      <h3 class="card-title">Rounds</h3>
+      <p class="section_note">Every round, whether or not it's in the Race Plan.
+        Schedule and race any of them by hand; click a round for more.</p>
+    </div>
+    <div id="ready-to-race-group" class="scheduling_control_group"></div>
+    <div id="not-yet-scheduled-group" class="scheduling_control_group"></div>
+    <button type="button" id="done-racing-fold" class="rounds_fold hidden"
+            onclick="toggle_finished_rounds()" aria-expanded="false">
+      <img src="img/triangle_east.png" alt=""/>Finished rounds (<span data-name="count">0</span>)</button>
+    <div id="done-racing-group" class="scheduling_control_group"></div>
+  </div>
 
 </div>
 

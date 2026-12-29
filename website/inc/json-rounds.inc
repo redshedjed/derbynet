@@ -7,12 +7,10 @@ function json_all_rounds(&$now_running) {
   global $db;
   $next_roundid = false;
   if (isset($now_running['roundid'])) {
-    $q = playlist_entry_for($now_running['roundid']);
-    if ($q) {
-      $q = playlist_entry_after($q['seq']);
-    } else {
-      $q = first_playlist_entry();
-    }
+    // Next is the first plan round that hasn't finished, other than this one
+    // (as perform_playlist_after_round will pick)
+    $q = first_playlist_entry(playlist_entry_for($now_running['roundid'])
+                              ? $now_running['roundid'] : false);
     if ($q) {
       $next_roundid = find_roundid($q['classid'], $q['round']);
     }

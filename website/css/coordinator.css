@@ -657,6 +657,113 @@ input.lane-time::-webkit-outer-spin-button {
   border-radius: var(--radius-md);
 }
 
+/* The Rounds list: one card, a line per round -- its name and where it
+   stands on the left, its next step (Race, Schedule Heats) on the right.
+   Clicking a round opens its other buttons under it. */
+.rounds_list .rounds_heading {
+  margin: 0 0 var(--space-2) 0;
+}
+.rounds_list .scheduling_control_group:empty {
+  display: none;
+}
+.control_column .rounds_list .scheduling_control {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--space-3);
+  align-items: center;
+  margin: 0;
+  padding: var(--space-2) 0;
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--gray-200);
+  border-radius: 0;
+  box-shadow: none;
+}
+.rounds_list .scheduling_control > * {
+  grid-column: 1 / -1;
+}
+.rounds_list .scheduling_control h3.roundclass {
+  grid-column: 1;
+  margin: 0;
+  font-size: var(--text-base, 1rem);
+}
+.rounds_list .scheduling_control .round_status {
+  grid-column: 1;
+  margin: 0 0 0 20px;
+}
+.rounds_list .scheduling_control .round_actions {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  margin: 0;
+}
+.rounds_list .scheduling_control .round_actions input[type='button'] {
+  padding: var(--space-1) var(--space-3);
+}
+/* The late-arrival prompt needs the whole width */
+.rounds_list .scheduling_control.adjustment-needed .round_actions {
+  grid-column: 1 / -1;
+  grid-row: auto;
+  margin-top: var(--space-2);
+}
+.rounds_list .scheduling_control .progress {
+  height: 4px;
+  margin: var(--space-1) 0 0 20px;
+}
+.rounds_list div.scheduling_control div.next_tag {
+  position: static;
+  display: inline-block;
+  margin-left: var(--space-2);
+  vertical-align: middle;
+}
+/* Interleaved schedule: "Not scheduled", also on the name line */
+.rounds_list div.scheduling_control div.master_heat_reminder {
+  float: none;
+  display: inline-block;
+  margin-left: var(--space-2);
+  vertical-align: middle;
+}
+.rounds_list div.scheduling_control div.master_heat_reminder img {
+  height: 16px;
+  width: auto;
+  margin: 0 0 0 4px;
+  vertical-align: middle;
+}
+.rounds_list .scheduling_control .collapsible p {
+  margin-left: 20px;
+}
+.rounds_list .scheduling_control div.block_buttons[data-name=buttons] {
+  margin-left: 20px;
+}
+
+/* "Finished rounds (N)": closed unless opened */
+.rounds_fold {
+  display: block;
+  width: 100%;
+  padding: var(--space-2) 0;
+  font: inherit;
+  font-weight: var(--weight-semibold);
+  text-align: left;
+  color: var(--color-text-muted);
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--gray-200);
+  cursor: pointer;
+}
+.rounds_fold.hidden {
+  display: none;
+}
+.rounds_fold:hover {
+  color: var(--color-brand);
+}
+.rounds_fold img {
+  width: 12px;
+  margin-right: var(--space-2);
+  vertical-align: middle;
+}
+.rounds_list:not(.show-finished) #done-racing-group {
+  display: none;
+}
+
 /* The Race Plan card's view of the plan (js/coordinator-race-plan.js) */
 #race-plan-view p.rp-headline {
   margin: 0 0 var(--space-2) 0;

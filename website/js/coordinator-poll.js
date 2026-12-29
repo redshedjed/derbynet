@@ -747,8 +747,9 @@ function process_coordinator_poll_json(json) {
         $("<div class='master_heat_reminder'></div>")
           .append("<span class='master_heat_msg'>&nbsp;Not scheduled&nbsp;</span>")
           .append("<img src='img/trouble_triangle_small.png'/>")
-          .prependTo(
-          $("div.control_group.scheduling_control[data-roundid=" + round.roundid + "]"));
+          // On the round's name line, beside NEXT
+          .appendTo(
+          $("div.control_group.scheduling_control[data-roundid=" + round.roundid + "] h3.roundclass"));
       }
     });
   }
@@ -782,13 +783,32 @@ function process_coordinator_poll_json(json) {
 
   render_race_plan(json['race-plan']);
 
+  // Finished rounds fold away; the fold shows how many there are
+  $("#done-racing-fold").toggleClass('hidden', layout['done-racing'].length == 0)
+    .find("[data-name=count]").text(layout['done-racing'].length);
+
+  // Start Race Plan: when no round is selected, or the selected one has
+  // finished (e.g. a round outside the plan, raced by hand), and the plan
+  // has a round to go to
+  var selected = json.rounds.find(r => r.roundid == json['current-heat'].roundid);
+  var selected_done = !selected ||
+      (selected.heats_scheduled > 0 && selected.heats_run >= selected.heats_scheduled);
   $("#playlist-start").toggleClass('hidden',
-                                   !(json['current-heat'].roundid == -1 &&
+                                   !(selected_done &&
+                                     !json['current-heat'].now_racing &&
                                      json.rounds.some(r => r['next-round'])));
 
   // Hide the control group if there's nothing to show
   $("#supplemental-control-group").toggleClass("hidden",
                                                $("#add-new-rounds-button").hasClass("hidden"));
+}
+
+// Opens or closes the "Finished rounds" fold in the Rounds list
+function toggle_finished_rounds() {
+  var open = !$("#rounds-list").hasClass('show-finished');
+  $("#rounds-list").toggleClass('show-finished', open);
+  $("#done-racing-fold").attr('aria-expanded', open ? 'true' : 'false')
+    .find('img').attr('src', open ? 'img/triangle_south.png' : 'img/triangle_east.png');
 }
 
 var g_polling_interval;
