@@ -24,6 +24,7 @@ $mobile_ready_pages = array(
   'photo-thumbs.php',
   'print.php',  // had its own viewport tag before
   'quickref.php',
+  'race-report.php',
   'racer-results.php',
   'scenes.php',
   'slideshow.php',

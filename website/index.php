@@ -328,6 +328,7 @@ end_tile_group();
 begin_tile_group();
 make_link_button('Set-Up', 'setup.php', SET_UP_PERMISSION, 'tile_gold');
 make_link_button('Export Results', 'export.php', SET_UP_PERMISSION, 'tile_gold');
+make_link_button('Race Day Report', 'race-report.php', CONTROL_RACE_PERMISSION, 'tile_gold');
 make_link_button('Retrospective', 'history.php', SET_UP_PERMISSION, 'tile_gold');
 end_tile_group();
 

@@ -121,7 +121,9 @@ $(function() {
       <label for="heats-per-hour">Heats per hour</label>
       <input type="number" id="heats-per-hour" min="1" max="600" step="1"/>
       <span class="rounds-hint">For the time estimates below: about how many heats
-        the crew gets through in an hour.</span>
+        the crew gets through in an hour.  The
+        <a href="race-report.php?back=playlist.php">Race Day Report</a> shows the
+        pace you actually raced at.</span>
     </div>
 
     <div id="racing-scene-div">
