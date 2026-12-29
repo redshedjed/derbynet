@@ -70,28 +70,16 @@ $(function() {
     }
     show_modal("#no-serial-api-modal");
   } else {
+    // List the ports the browser already allows, but don't scan them: the
+    // page waits for Scan.  (Scan is also the click the browser needs before
+    // it will offer a new port.)  A headless timer scans on its own; see
+    // timer/headless/derbynet-timer.js.
     setTimeout(async function() {
-      console.log('timeout upon entry: calling getPorts()');
-
       g_ports = await navigator.serial.getPorts();
       update_ports_list();
-
-      if (g_ports.length == 0) {
-        // Display a modal, asking for a user gesture
-        show_modal("#need-gesture-modal");
-      } else {
-        on_scan_click();
-      }
-    }, 1000);
+    }, 0);
   }
 });
-
-// This is the handler for the button in the #need-gesture-modal, offered when
-// there's nothing we can do until the user makes some gesture.
-function on_gesture_click() {
-  close_modal("#need-gesture-modal");
-  on_scan_click();
-}
 
 
 function on_user_port_selection(event) {

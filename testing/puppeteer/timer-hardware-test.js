@@ -82,6 +82,9 @@ async function main() {
     // By default the interface waits 10 seconds after a race before resetting
     // the timer.  There's no one to read the results here.
     await page.evaluate(() => { Flag.delay_reset_after_race.value = 1; });
+    // The page doesn't scan until Scan is pressed
+    await page.waitForFunction(() => window.g_prober && typeof on_scan_click == 'function');
+    await page.evaluate(() => on_scan_click());
 
     await runScenarios(viaPage);
     console.log('   All timer hardware scenarios passed');

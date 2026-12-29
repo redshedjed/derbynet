@@ -53,7 +53,8 @@ class Prober {
     $("#scan-message").addClass('hidden');
     g_logger.probing_started();
     TimerProxy.destroy();
-    $("#connected").text("Probe started");
+    Gui.timer_name = '';
+    Gui.set_serial_status('searching');
     try {
       if (g_ports.length == 0) {
         try {
@@ -61,6 +62,7 @@ class Prober {
         } catch (e) {
           // Likely DOMException, Must be handling a user gesture...
           console.log(e);
+          Gui.set_serial_status('not_connected');
           return;
         }
       }
@@ -80,6 +82,7 @@ class Prober {
         Gui.probe_port(-1);
         Gui.probe_profile(-1);
         g_logger.internal_msg('No timer found after ' + passes + ' passes; scanning stopped.');
+        Gui.set_serial_status('not_connected');
         $("#scan-message").text("No timer found.  Check that it's plugged in and turned on,"
                                 + " then press Scan.").removeClass('hidden');
         $("#probe-button").prop('disabled', false);

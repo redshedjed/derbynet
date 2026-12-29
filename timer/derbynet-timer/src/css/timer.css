@@ -1,149 +1,319 @@
+/* The timer page (templates/timer.html): one card with the connection
+   status, the heat being raced, Scan, and the ports and timer models Scan
+   tries.  Colors and sizes are the shared ones from tokens.css. */
+
 #main-container {
-  border: 2px solid gray;
+  max-width: 460px;
+  margin: var(--space-4) auto;
+  padding: 0 var(--space-3);
 }
 
-#main-container,
-#messages {
-  margin-left: auto;
-  margin-right: auto;
-  width: 316px;
+.timer-card {
+  margin: 0;
 }
 
+/* ---- Status, and the settings button ---- */
 
-#messages img {
-  margin-right: 5px;
+.timer-card-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+.timer-status {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+  color: var(--color-text);
+}
+.timer-status-text {
+  overflow-wrap: anywhere;
+}
+.timer-status-dot {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--gray-300);
+  box-shadow: 0 0 0 4px var(--gray-100);
+}
+.timer-status[data-state=ok] .timer-status-dot {
+  background: var(--color-success);
+  box-shadow: 0 0 0 4px var(--color-success-bg);
+}
+.timer-status[data-state=ok] {
+  color: var(--color-success);
+}
+.timer-status[data-state=searching] .timer-status-dot {
+  background: var(--color-brand);
+  box-shadow: 0 0 0 4px #E8EFF8;
+  animation: timer-status-pulse 1.2s ease-in-out infinite;
+}
+.timer-status[data-state=not_connected] .timer-status-dot,
+.timer-status[data-state=trouble] .timer-status-dot {
+  background: var(--color-danger);
+  box-shadow: 0 0 0 4px var(--color-danger-bg);
+}
+.timer-status[data-state=not_connected],
+.timer-status[data-state=trouble] {
+  color: var(--color-danger);
+}
+@keyframes timer-status-pulse {
+  50% { opacity: 0.35; }
 }
 
-.serial {
-  display: inline-block;
-  vertical-align: top;
-  width: 300px;
-}
-
-.scanlist li {
-  font-size: 16px;
-  line-height: 1.1;
-  padding: .3em .7em;
+/* A square button with just an icon (the settings gear) */
+.icon-button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--tap-target);
+  height: var(--tap-target);
+  padding: 0;
+  color: var(--color-brand);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
   cursor: pointer;
 }
-
-.scanlist li.trouble {
-  background-color: #ff6060;
+.icon-button:hover {
+  background: var(--color-surface-sunken);
+  border-color: var(--color-brand);
+}
+.icon-button:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.icon-button svg {
+  width: 22px;
+  height: 22px;
 }
 
-/* The port and timer model being tried right now: a quiet tint and a bar at
-   the left (no bold, so the row doesn't change size as the scan moves on) */
-.scanlist li.probing {
-  background-color: #EAF1FB;
-  box-shadow: inset 4px 0 0 #2B6CC4;
-}
+/* ---- What to do, and Scan ---- */
 
-.scanlist li.undiscoverable {
-  background-color: #cccccc;
-}
-
-.scanlist li.user-chosen {
-  border-color: #498128;
-  border-left-width: 4px;
-  border-right-width: 4px;
-}
-
-.scanlist li.chosen {
-  font-weight: bold;
-  background-color: #498128;
-  color: white;
-}
-
-.scanlist-div {
-  /* width: 300px; */
-  border: 3px solid black;
-  margin: 5px;
-}
-
-/* Once a timer is chosen or found: still a list (about six rows, scrolled
-   to the chosen one), so the other models can be seen and picked */
-#profiles-div.racing {
-  height: 180px;
-  overflow-y: auto;
-}
-
-/* Scanning stopped without finding a timer */
 #scan-message {
-  max-width: 420px;
-  margin: 10px auto;
-  text-align: center;
-  font-weight: bold;
-  color: #8A5300;
+  margin: 0 0 var(--space-3) 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
 }
 #scan-message.hidden {
   display: none;
 }
 
-#lower-container {
-  margin-top: 20px;
+.timer-actions {
+  margin: 0 0 var(--space-4) 0;
 }
+.timer-actions #probe-button {
+  width: 100%;
+}
+.timer-actions #probe-button:disabled {
+  color: var(--color-disabled-text);
+  background: var(--color-disabled-bg);
+  border-color: var(--color-border);
+  box-shadow: none;
+  cursor: default;
+}
+
+/* ---- The heat being raced, and the last result ---- */
 
 #racing-div {
-  width: 300px;
-  margin-left: auto;
-  margin-right: auto;
-  margin-bottom: 50px;
+  margin: 0 0 var(--space-4) 0;
+  padding: var(--space-3);
+  background: var(--color-surface-alt);
+  border-radius: var(--radius-md);
 }
-
-#racing-lanes {
-  margin-bottom: 10px;
+#racing-div.hidden {
+  display: none;
 }
-#racing-lanes .rlane,
-#last-reported-lanes .rlane {
-  display: inline-block;
-  border: solid black 2px;
+#racing-round,
+#last-reported-round {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--color-text-muted);
+}
+#racing-round:empty,
+#last-reported-round:empty {
+  display: none;
+}
+#racing-lanes,
+#last-reported-lanes {
+  display: flex;
+  gap: var(--space-1);
+  margin: var(--space-1) 0 var(--space-2) 0;
+}
+#racing-lanes:empty,
+#last-reported-lanes:empty {
+  display: none;
+}
+.rlane {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 4px 2px;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
   text-align: center;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
 }
-
-                     .rlane.masked,
-#racing-lanes        .rlane.masked,
-#last-reported-lanes .rlane.masked {
-  border: solid white 2px;
+.rlane.masked {
+  color: var(--color-text-muted);
+  background: transparent;
+  border-style: dashed;
+  border-color: var(--color-border);
 }
 .rlane img {
   vertical-align: bottom;
 }
 
-#events {
-  font-size: 15px;
-  margin-top: 20px;
+/* ---- Ports and timer models ---- */
+
+.timer-section {
+  margin-top: var(--space-4);
+}
+.timer-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+.timer-section-title {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+.timer-section-note {
+  margin: 0 0 var(--space-2) 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
 }
 
-.status img {
-  display: block;
-  margin-left: auto;
-  margin-right: auto;
-  margin-bottom: 20px;
+.scanlist-div {
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
 }
+ul.scanlist {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.scanlist li {
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-base);
+  line-height: 1.3;
+  border-top: 1px solid var(--gray-200);
+  cursor: pointer;
+}
+.scanlist li:first-child {
+  border-top: 0;
+}
+.scanlist li:hover {
+  background: var(--color-surface-sunken);
+}
+#ports-list:empty::before {
+  content: "No port yet: Scan asks for one.";
+  display: block;
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+/* Models Scan can't find (they don't answer a probe): only by choosing them */
+.scanlist li.undiscoverable {
+  color: var(--color-text-muted);
+  background: var(--color-surface-alt);
+}
+
+/* The port or model being tried right now: a quiet tint and a bar at the
+   left (no bold, so the row doesn't change size as the scan moves on) */
+.scanlist li.probing {
+  background-color: #E8EFF8;
+  box-shadow: inset 4px 0 0 var(--color-brand);
+}
+
+/* One the user clicked: Scan tries only that one */
+.scanlist li.user-chosen {
+  box-shadow: inset 4px 0 0 var(--color-success);
+}
+
+/* The port and model in use */
+.scanlist li.chosen {
+  font-weight: var(--weight-semibold);
+  color: var(--color-success);
+  background-color: var(--color-success-bg);
+  box-shadow: inset 4px 0 0 var(--color-success);
+}
+
+.scanlist li.trouble {
+  color: var(--color-danger);
+  background-color: var(--color-danger-bg);
+  box-shadow: inset 4px 0 0 var(--color-danger);
+}
+
+/* Once a timer is chosen or found: still a list (about six rows, scrolled
+   to the chosen one), so the other models can be seen and picked */
+#profiles-div.racing {
+  height: 230px;
+  overflow-y: auto;
+}
+
+/* ---- Messages from the timer interface (gui.js trouble_message) ---- */
+
+#messages {
+  margin-top: var(--space-3);
+}
+#messages p {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2) 0;
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--color-danger);
+  background: var(--color-danger-bg);
+  border-radius: var(--radius-md);
+}
+#messages img {
+  flex: none;
+  margin-top: 2px;
+}
+
+/* ---- Dialogs ---- */
 
 #no-serial-api-modal {
   width: 400px;
+  max-width: 94vw;
+  box-sizing: border-box;
 }
-
 #no-serial-api,
 #no-serial-api-http,
 #no-serial-api p,
-#no-serial-api-http p
-{
+#no-serial-api-http p {
   text-align: center;
-  font-size: 20px;
-  margin: 20px;
+  font-size: var(--text-lg);
+  margin: var(--space-4);
 }
 
-#need-gesture-modal,
 #competing-modal {
   width: 400px;
-  height: 200px;
-  padding-top: 50px;
+  max-width: 94vw;
+  box-sizing: border-box;
+  padding-top: var(--space-6);
+  padding-bottom: var(--space-6);
 }
-#need-gesture-modal p,
 #competing-modal p {
-  font-size: 18px;
+  font-size: var(--text-lg);
   text-align: center;
 }
 
@@ -157,40 +327,4 @@
 #timer-settings-modal > p {
   margin: 0 0 10px 0;
   text-align: center;
-}
-
-#probe-buttons-div {
-}
-#probe-button {
-    display: inline;
-    width: 210px;
-    margin-left: 20px;
-    margin-right: 10px;
-}
-#timer-settings-button {
-    display: inline;
-    /* width: 50px; */
-    vertical-align: middle;
-    position: relative;
-    bottom: 3px;
-}
-
-#connection-status-div {
-  padding-left: 80px;
-}
-
-#connected {
-  font-weight: bold;
-  font-size: 18px;
-  margin-bottom: 3px;
-}
-
-#connected-detail {
-  margin-top: 0px;
-  margin-bottom: 10px;
-}
-
-#last_event {
-  margin-top: 20px;
-  margin-left: 80px;
 }

@@ -44,6 +44,7 @@ class Gui {
   static onEvent(event, args) {
     switch (event) {
     case 'IDENTIFIED':
+      Gui.timer_name = args[0];
       Gui.set_serial_status(/*probed/confirmed?*/args[1] ? 'ok' : 'unknown');
       break;
     case 'PREPARE_HEAT_RECEIVED':
@@ -75,6 +76,7 @@ class Gui {
       break;
     }
     case 'LOST_CONNECTION':
+      Gui.timer_name = '';
       Gui.set_serial_status('not_connected');
       Gui.prober_incomplete();  // Back to the drawing board
       break;
@@ -98,8 +100,7 @@ class Gui {
     }
 
     var rlanes = div.find(".rlane");
-    // 4 is the border size for each lane box
-    rlanes.css('width', (div.width() / lanes - 4) + 'px');
+    // (The boxes share the row's width: see timer.css)
     for (var zlane = 0; zlane < lanes; ++zlane) {
       if ((mask & (1 << zlane)) == 0) {
         rlanes.eq(zlane).addClass('masked');
@@ -132,10 +133,26 @@ class Gui {
                            .prepend("<img src='img/timer/trouble-tiny.png'/>"));
   }
 
-  // png is the base name (without extension) from img/status, i.e., one of
-  // 'ok', 'not_connected', 'trouble', or 'unknown'
-  static set_serial_status(png) {
-    $("#serial-status").prop('src', 'img/status/' + png + '.png');
+  // The timer's name, once a scan has found it (or it was chosen)
+  static timer_name = '';
+
+  // The status line at the top of the page.  state is one of
+  //   'ok'            connected, and the timer has answered
+  //   'unknown'       connected but not heard from yet, or nothing tried yet
+  //   'searching'     Scan is trying the ports and timer models
+  //   'not_connected' the connection was lost, or Scan found nothing
+  //   'trouble'
+  static set_serial_status(state) {
+    var name = Gui.timer_name;
+    var text = {
+      ok: name ? 'Connected: ' + name : 'Connected',
+      unknown: name ? name + ': waiting to hear from the timer' : 'Not connected',
+      searching: 'Looking for the timer\u2026',
+      not_connected: 'Not connected',
+      trouble: 'Trouble with the timer',
+    }[state] || state;
+    $("#serial-status").attr('data-state', state)
+      .find(".timer-status-text").text(text);
   }
 }
 
