@@ -25,16 +25,63 @@ table {
   border-collapse: collapse;
 }
 
-td {
-    border: 14px solid black;
+/* Thin row lines, no column lines (the old look was a 14px black grid) */
+#main-table td {
+    border: 0;
+    border-bottom: max(2px, 0.25vh) solid var(--gray-200);
     text-align: center;
+    background: var(--color-surface);
+    transition: background-color 400ms ease;
+}
+#main-table tr:last-child td {
+    border-bottom: 0;
+}
+#main-table td.name {
+    text-align: left;
+    padding-left: 1.5vw;
+}
+#main-table td.place {
+    padding: 0 1vw;
+}
+#main-table td.carnumber {
+    font-weight: var(--weight-semibold);
 }
 
-td.photo {
-    border-right-width: 0px;
+/* The lane number, in a chip of the lane's color (lane-colors.css; :where
+   keeps the gray here weaker than those colors) */
+.lane-chip {
+    display: inline-block;
+    font-size: 80%;
+    min-width: 1.5em;
+    line-height: 1.5em;
+    border-radius: var(--radius-lg);
+    font-weight: var(--weight-semibold);
 }
-td.name {
-    border-left-width: 0px;
+:where(.lane-chip) {
+    background-color: var(--gray-100);
+    color: var(--color-text);
+}
+.lane-chip.blue_solid_color, .lane-chip.green_solid_color,
+.lane-chip.orange_solid_color, .lane-chip.purple_solid_color,
+.lane-chip.red_solid_color {
+    color: white;
+}
+
+/* The heat winner (or winners, in a tie) */
+#main-table tr.winner td {
+    background-color: #FFF4CC;
+}
+#main-table tr.winner td:first-child {
+    box-shadow: inset max(8px, 0.8vw) 0 0 #E8A800;
+}
+#main-table tr.winner td.place span {
+    display: inline-block;
+    min-width: 1.3em;
+    line-height: 1.3em;
+    border-radius: var(--radius-pill);
+    background-color: #E8A800;
+    color: var(--color-text);
+    font-weight: bold;
 }
 
 td p {
@@ -47,7 +94,14 @@ td p {
 }
 
 th {
-    font-size: 32px;
+    font-size: var(--kiosk-text-sm);
+    font-weight: var(--weight-semibold);
+    color: var(--color-text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    background: var(--color-surface);
+    border-bottom: max(2px, 0.3vh) solid var(--color-border);
+    padding: 0 1vw;
     /* Without fixing this value, WebKit (at least) calculates strangely large
        initial heights, and then takes a few rounds to come to equilibrium.
        41px = line height (1.3) for 32px font size.
@@ -82,39 +136,6 @@ td.test-only {
 }
 td.test-only img {
   max-width: 50%;
-}
-
-@media screen and (max-width: 800px),
-       screen and (max-height: 500px) {
-  td {
-    border: 7px solid black;
-  }
-  th {
-    font-size: 20px;
-    height: 30px;
-  }
-}
-
-@media screen and (max-width: 600px),
-       screen and (max-height: 350px) {
-  td {
-    border: 5px solid black;
-  }
-  th {
-    font-size: 16px;
-    height: 22px;
-  }
-}
-
-@media screen and (max-width: 400px), 
-       screen and (max-height: 250px) {
-  td {
-    border: 2px solid black;
-  }
-  th {
-    font-size: 12px;
-    height: 17px;
-  }
 }
 
 .name .subtitle {

@@ -28,8 +28,15 @@ var FontAdjuster = {
         Math.floor(($(window).height() - cells.offset().top) / cells.length) -
         this.parse_px(cells.css('border-bottom-width'));
 
-    // 1.3 here is the line height used throughout the page (from global.css)
-    this.original_font_size = row_height / 1.3;
+    // All rows the same height: otherwise the table hands its spare height
+    // out by content, and a row with a photo ends up much taller
+    $("#main-table tr[data-lane]").css('height', row_height);
+
+    // Text a bit under half the row's height, so the rows have room to
+    // breathe, and no wider than a share of the screen, so names stay on one
+    // line when there are only a few lanes
+    this.original_font_size = Math.min(0.42 * row_height,
+                                       0.045 * $(window).width());
   },
 
   adjust_fonts: function() {

@@ -134,11 +134,12 @@ var Lineup = {
         $('[data-lane] .name').text('');
         $('[data-lane] .time').css({color: 'rgba(0,0,0,0)'}).text(zero);
         $('[data-lane] .place span').text('');
+        $('[data-lane]').removeClass('winner');
         $('[data-lane] .photo img').remove();
         for (var i = 0; i < racers.length; ++i) {
           var r = racers[i];
           var lane = r.lane;
-          $('[data-lane="' + lane + '"] .lane').text(lane);
+          $('[data-lane="' + lane + '"] .lane-chip').text(lane);
           $('[data-lane="' + lane + '"] .name').html('<div></div>');
           $('[data-lane="' + lane + '"] .name div').text(r.name);
           if (r.hasOwnProperty('photo') && r.photo != '') {
@@ -330,16 +331,32 @@ function process_polling_result(data) {
     if (FlyerAnimation.should_animate(heat_results.length)) {
       FlyerAnimation.flyers_started();
       FlyerAnimation.animate_flyers(1, place_to_lane, function () {
+        mark_winners(heat_results);
         // Need to continue to poll for repeat-animation, just not
         // accept new participants for 10 seconds.
         Lineup.start_display_linger();
         Lineup.process_new_lineup(data, g_row_height);
       });
     } else {
+      // While results are still coming in, the highlight waits for the
+      // animation; after it (or with animation off), mark them now
+      if (!FlyerAnimation.ok_to_animate) {
+        mark_winners(heat_results);
+      }
       Lineup.process_new_lineup(data, g_row_height);
     }
   } else {
     Lineup.process_new_lineup(data, g_row_height);
+  }
+}
+
+// Highlights the row of the heat's winner (more than one, in a tie)
+function mark_winners(heat_results) {
+  $('[data-lane]').removeClass('winner');
+  for (var i = 0; i < heat_results.length; ++i) {
+    if (parseInt(heat_results[i].place) == 1) {
+      $('[data-lane="' + heat_results[i].lane + '"]').addClass('winner');
+    }
   }
 }
 
