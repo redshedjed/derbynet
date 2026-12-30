@@ -24,6 +24,50 @@ var k_lane_stripe = {blue: '#0000cc', green: '#00c000', orange: '#ff8c00',
 var g_img_max_width_px;
 var g_img_max_height_px;
 
+// Car photos need a lane column at least this wide, and a screen at least
+// this tall; otherwise (a phone, mostly) they're left out
+var k_min_photo_column_px = 110;
+var k_min_photo_screen_px = 500;
+
+// The Race Plan's start time for each round (query.poll's race-plan-starts),
+// by roundid, shown in the round titles; null when there's no plan to follow
+var g_round_starts = null;
+
+// A time of day, 'HH:MM', the way this browser shows times (e.g. 9:40 AM)
+function ondeck_clock(hhmm) {
+  var p = hhmm.split(':');
+  return new Date(2000, 0, 1, Number(p[0]), Number(p[1]))
+    .toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'});
+}
+
+// Fills in a round title's start time (th.divider[data-roundid])
+function show_round_start(th) {
+  th.find('.round_start').remove();
+  var start = g_round_starts && g_round_starts[th.attr('data-roundid')];
+  if (!start || !start.time) {
+    return;
+  }
+  var text = start.started ? 'Started ' + ondeck_clock(start.time)
+      : (start.late ? 'About ' : 'Starts ') + ondeck_clock(start.time);
+  $("<span class='round_start'/>")
+    .text(text)
+    .toggleClass('started', !!start.started)
+    .toggleClass('late', !start.started && !!start.late)
+    .attr('title', start.started ? 'When this round started'
+          : start.late ? 'Racing is running late: when this round should now start'
+          : "This round's planned start")
+    .appendTo(th);
+}
+
+function update_round_starts(starts) {
+  var rounds = starts ? starts['rounds'] : null;
+  if (JSON.stringify(rounds) == JSON.stringify(g_round_starts)) {
+    return;
+  }
+  g_round_starts = rounds;
+  $("table#schedule th.divider").each(function() { show_round_start($(this)); });
+}
+
 function repopulate_schedule(json) {
   var nlanes = g_nlanes;
   var interleaved = json['current-heat']['use_master_sched'];
@@ -47,6 +91,11 @@ function repopulate_schedule(json) {
   // Don't let any super-tall, thin image screw things up completely; limit to
   // 25% of viewport height.
   g_img_max_height_px = window.innerHeight * 25 / 100;
+  // No photos where they'd be too small to make out, or would push the
+  // heats off a short screen
+  $("body").toggleClass('od-no-photos',
+                        table_width_px * td_width_vw / 100 < k_min_photo_column_px ||
+                        window.innerHeight < k_min_photo_screen_px);
 
   var rounds_map = {};
   for (var i = 0; i < json['rounds'].length; ++i) {
@@ -118,10 +167,12 @@ function repopulate_schedule(json) {
     var cell = json['ondeck']['chart'][c];
     if (cell['roundid'] != roundid || cell['heat'] != heat) {
       if (cell['roundid'] != roundid && !interleaved) {
-        $("<tr/>").appendTo('table#schedule')
-          .append($("<th class='divider'/>")
-                  .attr('colspan', nlanes + 1)
-                  .text(rounds_map[cell['roundid']]['name']));
+        var divider = $("<th class='divider'/>")
+            .attr('colspan', nlanes + 1)
+            .attr('data-roundid', cell['roundid'])
+            .append($("<span class='round_name'/>").text(rounds_map[cell['roundid']]['name']));
+        $("<tr/>").appendTo('table#schedule').append(divider);
+        show_round_start(divider);
       }
       if (row) {
         add_byes(row, nlanes - lane);
@@ -177,7 +228,7 @@ function repopulate_schedule(json) {
     var photo_div = $("<div/>").addClass('ondeck_photo').appendTo(td);
     if (g_show_car_photos && cell['carphoto']) {
       photo_div
-        .append($("<img/>")
+        .append($("<img class='kiosk-photo'/>")
                 .attr('src', car_photo_url(rendername, cell['carphoto']))
                 .attr('data-img', car_photo_url('work', cell['carphoto']))
                 .on('click', function() { handle_photo_click(this); })
@@ -438,7 +489,18 @@ function rescroll_soon() {
   g_rescroll_timer = setTimeout(scroll_to_current_heat, 300);
 }
 
+// On a kiosk the schedule keeps itself scrolled to the heats racing now.  On
+// a phone or a monitor it scrolls there once, when the page opens, and after
+// that it's left where the viewer puts it.
+var g_auto_scroll_done = false;
+function auto_scroll_allowed() {
+  return $("body").hasClass('as-kiosk') || !g_auto_scroll_done;
+}
+
 function scroll_to_current_heat() {
+  if (!auto_scroll_allowed()) {
+    return;
+  }
   var curheat = $(".curheat");
   var nextheat = $(".nextheat");
   if (nextheat.length == 0) {
@@ -468,7 +530,21 @@ function scroll_to_current_heat() {
     {'scrollTop': Math.max(0, window.scrollY + first[0].getBoundingClientRect().top
                               - header_height)},
     {'duration': 1000});
+  if (!$("body").hasClass('as-kiosk')) {
+    // Photos still loading may move the rows a little: allow their rescroll
+    // for a moment, then leave the scrolling to the viewer
+    setTimeout(function() { g_auto_scroll_done = true; }, 2500);
+  }
 }
+
+// Touching or scrolling stops any scroll that's under way, and ends the
+// first-load scroll on a phone or monitor
+$(window).on('wheel touchstart keydown', function() {
+  $("html, body").stop(true);
+  if (!$("body").hasClass('as-kiosk')) {
+    g_auto_scroll_done = true;
+  }
+});
 
 var g_resized = true;
 
@@ -479,16 +555,26 @@ $(function() {
   var current_heat;
   var next_heat;
   var interval;
+  // The round start times take more work for the server, and change slowly:
+  // ask for them every 15th poll (and the first)
+  var npolls = 0;
 
   function poll_for_chart() {
     if (!running) {
       running = true;
+      var values = 'ondeck,rounds,current-heat,current-reschedule';
+      if (npolls++ % 15 == 0) {
+        values += ',race-plan-starts';
+      }
       $.ajax('action.php',
              {type: 'GET',
               data: {query: 'poll',
-                     values: 'ondeck,rounds,current-heat,current-reschedule'},
+                     values: values},
               success: function(json) {
                 try {
+                  if (json.hasOwnProperty('race-plan-starts')) {
+                    update_round_starts(json['race-plan-starts']);
+                  }
                   if (g_resized) {
                     if (json["cease"]) {
                       clearInterval(interval);
@@ -520,7 +606,14 @@ $(function() {
   poll_for_chart();
 });
 
+// Redraw for a new width.  (A phone's address bar showing and hiding as the
+// page scrolls changes only the height: that's no reason to redraw, and
+// redrawing would scroll the page back.)
+var g_last_width = window.innerWidth;
 $(window).on('resize', function() {
-  console.log('resized!');
-  g_resized = true; });
+  if (window.innerWidth != g_last_width || $("body").hasClass("as-kiosk")) {
+    g_last_width = window.innerWidth;
+    g_resized = true;
+  }
+});
 

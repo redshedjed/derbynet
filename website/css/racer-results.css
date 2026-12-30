@@ -185,9 +185,24 @@ h2.now_running a {
   margin: var(--space-4) 0;
 }
 
-/* The winner of each finished heat, as on the Race Schedule */
+/* The winner of each finished heat: the gold of the Now Racing screen's
+   winner (and the Race Schedule's), and a gold "1st" by the time */
 td.heat_winner {
-  box-shadow: inset 0 0 0 3px var(--color-danger);
+  background: #FFF4CC !important;
+  box-shadow: inset max(4px, 0.4vw) 0 0 #E8A800;
+  font-weight: var(--weight-semibold);
+}
+td.heat_winner::after {
+  content: "1st";
+  display: inline-block;
+  margin-left: 0.4em;
+  padding: 0 0.4em;
+  border-radius: var(--radius-pill);
+  font-size: 0.75em;
+  font-weight: var(--weight-bold);
+  vertical-align: 0.1em;
+  color: var(--color-text);
+  background: #E8A800;
 }
 
 /* Rounds with no racers to show (not scheduled yet, or, when showing one

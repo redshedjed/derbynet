@@ -128,6 +128,11 @@ function json_common_1($key, &$now_running) {
                json_current_racers($now_running, read_name_style(), $render, $render2));
     }
     break;
+  case 'race-plan-starts':
+    // Each planned round's start time, for the Race Schedule's round titles
+    require_once('inc/json-race-plan.inc');
+    json_out('race-plan-starts', race_plan_start_times());
+    break;
   case 'replay-state':
     require_once('inc/json-replay.inc');
     json_out('replay-state', json_replay());

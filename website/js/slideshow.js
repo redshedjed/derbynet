@@ -1,27 +1,74 @@
 // The space kept around the photos: 3% of the screen height
 var k_slide_pad = Math.max(12, Math.round(0.03 * $(window).height()));
 
-// We don't know the actual rendered size of the main photo until after it's
-// loaded, so that's when we can calculate how much margin to apply to the main
-// photo so it's vertically centered.  (If the image is taller than its
-// container, margin can be zero and the image will be scaled down to fit.)
-function mainphoto_onload(img) {
+// The photos' sizes aren't known until they load, so that's when a slide is
+// laid out (and again when it comes on screen, since a hidden slide's name
+// strip has no height to measure).
+//
+// A slide with just one photo (a slide-folder picture, or a racer with no car
+// photo) shows it as large as fits, centered.  A racer with both photos gets
+// the scout's photo large and up on the left, overlapping the car photo,
+// which sits lower, on the right.
+function layout_slide(slide) {
+  var main = slide.find('img.mainphoto').get(0);
+  var inset = slide.find('img.inset_photo').get(0);
+  if (!photo_ready(main) || (inset && !photo_ready(inset))) {
+    return;  // The other photo's onload will do it
+  }
   var bg = $("#photo-background");
-  // Room for the photo: the screen less the padding on each side, and less a
-  // strip at the bottom for the racer's name when there is one
-  var has_subtitle = $(img).siblings("p.subtitle").length > 0;
+  var subtitle = slide.find("p.subtitle");
+  // Room for the photos: the screen less the padding on each side, and less
+  // the strip at the bottom for the racer's name when there is one
+  var strip = 0;
+  if (subtitle.length > 0) {
+    strip = slide.is(':visible')
+        ? subtitle.outerHeight() + 2 * k_slide_pad
+        : 0.14 * $(window).height();  // A guess, until it's shown
+  }
   var avail_w = bg.width() - 2 * k_slide_pad;
-  var avail_h = bg.height() - 2 * k_slide_pad
-      - (has_subtitle ? 0.14 * $(window).height() : 0);
-  var nat_w = img.naturalWidth || img.width;
-  var nat_h = img.naturalHeight || img.height;
-  // The shown size: as large as fits (small photos are enlarged, too)
-  var scale = Math.min(avail_w / nat_w, avail_h / nat_h);
-  var height = Math.round(nat_h * scale);
-  $(img).css({'height': height,
-              'width': 'auto',
-              'max-width': avail_w,
-              'margin-top': k_slide_pad + Math.max(0, (avail_h - height) / 2)});
+  var avail_h = bg.height() - 2 * k_slide_pad - strip;
+
+  if (!inset) {
+    var size = fit_size(main, avail_w, avail_h);
+    $(main).css({position: 'absolute',
+                 width: size.w, height: size.h,
+                 left: k_slide_pad + (avail_w - size.w) / 2,
+                 top: k_slide_pad + (avail_h - size.h) / 2});
+    return;
+  }
+
+  // The scout: most of the height, at the top, and no more than about half
+  // the width
+  var scout = fit_size(inset, 0.48 * avail_w, 0.86 * avail_h);
+  // The car: lower and to the right, its bottom below the scout's
+  var car = fit_size(main, 0.66 * avail_w, 0.70 * avail_h);
+  // How far the scout's photo comes in over the car's
+  var overlap = Math.min(0.22 * scout.w, 0.2 * car.w);
+  var total_w = scout.w + car.w - overlap;
+  var left = k_slide_pad + Math.max(0, (avail_w - total_w) / 2);
+  // The pair, centered up and down: the scout's top to the car's bottom,
+  // with the car's bottom 12% of the height below the scout's
+  var drop = 0.12 * avail_h;
+  var total_h = Math.max(scout.h + drop, car.h);
+  var top = k_slide_pad + Math.max(0, (avail_h - total_h) / 2);
+  $(inset).css({width: scout.w, height: scout.h,
+                left: left, top: top});
+  $(main).css({position: 'absolute',
+               width: car.w, height: car.h,
+               left: left + scout.w - overlap,
+               top: top + total_h - car.h});
+}
+
+function photo_ready(img) {
+  return img && img.complete && (img.naturalWidth || 0) > 0;
+}
+
+// The largest size for img that fits in max_w x max_h (small photos are
+// enlarged, too)
+function fit_size(img, max_w, max_h) {
+  var scale = Math.min(max_w / img.naturalWidth, max_h / img.naturalHeight);
+  return {w: Math.round(img.naturalWidth * scale),
+          h: Math.round(img.naturalHeight * scale)};
 }
 
 
@@ -57,11 +104,12 @@ function mainphoto_onload(img) {
     // new div.next.
     $("#photo-background div.current").remove();
     $("#photo-background div.next").removeClass("next").addClass("current");
+    layout_slide($("#photo-background div.current"));
 
     var next = $("<div class='next'></div>").appendTo("#photo-background")
         .append($("<img class='mainphoto kiosk-photo'/>")
                 .attr('src', response['photo'])
-                .on('load', function() { mainphoto_onload(this); }));
+                .on('load', function() { layout_slide(next); }));
 
     if (response.hasOwnProperty('name')) {
       var subtitle = $("<p class='subtitle'/>").text(response['name']).appendTo(next);
@@ -76,7 +124,9 @@ function mainphoto_onload(img) {
     }
 
     if (response.hasOwnProperty('inset')) {
-      next.append($('<img class="inset_photo kiosk-photo"/>').attr('src', response['inset']));
+      next.append($('<img class="inset_photo kiosk-photo"/>')
+                  .on('load', function() { layout_slide(next); })
+                  .attr('src', response['inset']));
     }
 
     if (response.hasOwnProperty('title') && kiosk_parameters.title) {

@@ -5,8 +5,20 @@
    which also show car photos.
 
    Text sizes are the kiosk scale (--kiosk-text-*, tokens.css), which
-   follows the screen with a floor; on a regular monitor (body.as-desk,
-   at the end) they're the ordinary sizes. */
+   follows the screen with a floor; on a regular monitor or a phone
+   (body.as-desk, at the end) they're the ordinary sizes. */
+
+/* The colors of the two heats that matter most right now */
+:root {
+  --od-staging: #B8860B;         /* Now Staging: gold */
+  --od-staging-deep: #8A6508;
+  --od-staging-bg: #FFF6D9;
+  --od-deck: #2E7D32;            /* On Deck: green */
+  --od-deck-deep: #1F5E23;
+  --od-deck-bg: #EAF6EB;
+  --od-winner: #E8A800;          /* a heat's winner, as on Now Racing */
+  --od-winner-bg: #FFF4CC;
+}
 
 .group_spacer {
   height: 30px;
@@ -16,31 +28,58 @@
   table-layout: fixed;
 }
 
-/* Round title: "Fake Lions, Round 1" */
+/* Round title: "Lions & Tigers, Round 1", and its start time from the
+   Race Plan (js/ondeck.js) */
 th.divider {
-  padding: var(--space-3) var(--space-3) var(--space-1) var(--space-3);
+  padding: var(--space-3) var(--space-3) var(--space-2) var(--space-3);
   font-size: var(--kiosk-text-sm);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-bold);
   color: var(--color-brand-strong);
-  text-align: center;
+  text-align: left;
   background: var(--color-page);
   border-bottom: 2px solid var(--color-border);
+}
+th.divider .round_start {
+  display: inline-block;
+  margin-left: 0.7em;
+  padding: 0.1em 0.6em;
+  border-radius: var(--radius-pill);
+  font-size: 0.8em;
+  font-weight: var(--weight-semibold);
+  vertical-align: 0.08em;
+  color: var(--color-brand-strong);
+  background: #E1EAF5;
+}
+th.divider .round_start.started {
+  color: var(--color-text-muted);
+  background: var(--gray-100);
+}
+th.divider .round_start.late {
+  color: var(--color-warning);
+  background: var(--color-warning-bg);
 }
 
 tr {
   border: 0px solid black;
 }
 
-/* "Heat N" labels */
+/* "Heat N" labels: quiet, so the two that matter stand out */
 .curgroup .d0 th,
 .curgroup .d1 th {
   padding: var(--space-1);
-  font-size: var(--kiosk-text-xs);
-  font-weight: var(--weight-semibold);
-  line-height: 1.2;
-  background-color: var(--color-brand);
-  color: #ffffff;
+  font-size: var(--kiosk-text-sm);
+  font-weight: var(--weight-bold);
+  line-height: 1.15;
+  background-color: var(--color-surface-sunken);
+  color: var(--color-brand-strong);
+  border-right: 2px solid var(--gray-200);
+  border-bottom: 1px solid var(--gray-200);
   width: 4vh;
+}
+.curgroup .d0 th .heat_word,
+.curgroup .d1 th .heat_word {
+  font-weight: var(--weight-semibold);
+  color: var(--color-text-muted);
 }
 
 /* Lane numbers across the top (js/ondeck.js), which stay put while the
@@ -51,6 +90,7 @@ tr.lane_header th {
   z-index: 2;
   padding: var(--space-2) var(--space-1);
   background-color: var(--scouting-blue-dark, #002855);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0));
   color: #ffffff;
   text-align: center;
   box-shadow: inset 0 calc(-1 * max(5px, 0.8vh)) 0 var(--lane-stripe, transparent);
@@ -59,7 +99,7 @@ tr.lane_header th.lane_number {
   font-size: var(--kiosk-text-xl);
   font-weight: var(--weight-bold);
   line-height: 1.1;
-  border-left: 2px solid rgba(255, 255, 255, 0.35);
+  border-left: 1px solid rgba(255, 255, 255, 0.25);
 }
 tr.lane_header th.lane_label {
   font-size: var(--kiosk-text-sm);
@@ -72,12 +112,13 @@ tr.lane_header th.lane_label {
    on the track), On Deck (next), or Finished */
 th span.stage_tag {
   display: none;
-  margin-top: var(--space-1);
-  padding: 0.15em 0.3em;
-  border-radius: var(--radius-sm, 4px);
-  font-size: var(--kiosk-text-sm);
+  margin: var(--space-1) auto 0 auto;
+  padding: 0.2em 0.45em;
+  border-radius: var(--radius-md);
+  font-size: var(--kiosk-text-xs);
   font-weight: var(--weight-bold);
-  line-height: 1.05;
+  line-height: 1.1;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
   white-space: pre;
   text-align: center;
@@ -86,44 +127,82 @@ tr.curheat th span.stage_tag,
 tr.nextheat th span.stage_tag,
 tr.finished:not(.curheat):not(.nextheat) th span.stage_tag {
   display: block;
+  width: fit-content;
 }
 tr.curheat th span.stage_tag::before { content: "Now\A Staging"; }
 tr.nextheat th span.stage_tag::before { content: "On\A Deck"; }
 tr.finished:not(.curheat):not(.nextheat) th span.stage_tag::before { content: "Finished"; }
 tr.finished:not(.curheat):not(.nextheat) th span.stage_tag {
-  font-size: var(--kiosk-text-xs);
+  padding: 0;
   font-weight: var(--weight-semibold);
-  opacity: 0.85;
+  color: var(--color-text-muted);
 }
 
-/* Now Staging: a thick gold frame and tint */
-.curheat {
-  border: max(6px, 0.9vh) solid var(--stage-after);
+/* Now Staging: a gold frame, a warm tint, and a badge that pulses, so it
+   catches the eye across the room */
+tr.curheat {
+  border: max(4px, 0.6vh) solid var(--od-staging);
 }
-.curheat td {
-  background-color: #FFF4CC;
+tr.curheat td {
+  background: linear-gradient(180deg, #FFFAEA 0%, var(--od-staging-bg) 100%);
 }
-.curgroup .curheat th {
-  background-color: var(--stage-after);
+.curgroup tr.curheat th {
+  color: #ffffff;
+  background: linear-gradient(160deg, var(--od-staging) 0%, var(--od-staging-deep) 100%);
+  border-right-color: var(--od-staging-deep);
 }
-/* On Deck: a green frame and tint */
-.nextheat {
-  border: max(5px, 0.7vh) solid #2E7D32;
+.curgroup tr.curheat th .heat_word {
+  color: rgba(255, 255, 255, 0.85);
 }
-.nextheat td {
-  background-color: #E8F5E9;
+tr.curheat th span.stage_tag {
+  color: var(--od-staging-deep);
+  background: #ffffff;
+  animation: od-pulse 1.8s ease-out infinite;
 }
-.curgroup .nextheat th {
-  background-color: #2E7D32;
+@keyframes od-pulse {
+  0%   { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.85); }
+  70%  { box-shadow: 0 0 0 0.6em rgba(255, 255, 255, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0); }
 }
-/* Finished heats stay, with their times, under a gray label */
+@media (prefers-reduced-motion: reduce) {
+  tr.curheat th span.stage_tag { animation: none; }
+}
+
+/* On Deck: a green frame and tint, and a steady badge */
+tr.nextheat {
+  border: max(3px, 0.45vh) solid var(--od-deck);
+}
+tr.nextheat td {
+  background: linear-gradient(180deg, #F5FBF5 0%, var(--od-deck-bg) 100%);
+}
+.curgroup tr.nextheat th {
+  color: #ffffff;
+  background: linear-gradient(160deg, var(--od-deck) 0%, var(--od-deck-deep) 100%);
+  border-right-color: var(--od-deck-deep);
+}
+.curgroup tr.nextheat th .heat_word {
+  color: rgba(255, 255, 255, 0.85);
+}
+tr.nextheat th span.stage_tag {
+  color: var(--od-deck-deep);
+  background: #ffffff;
+}
+
+/* Finished heats stay, with their times, a little quieter */
 .curgroup tr.finished:not(.curheat):not(.nextheat) th {
-  background-color: var(--gray-500);
+  color: var(--color-text-muted);
+  background-color: var(--gray-100);
+}
+tr.finished:not(.curheat):not(.nextheat) td .racer {
+  color: var(--gray-700);
 }
 
 /* A line between lanes, so each column is easy to follow */
 td.chart, td.bye {
-  border-left: 2px solid var(--gray-200);
+  border-left: 1px solid var(--gray-200);
+}
+td.bye {
+  color: var(--color-text-muted);
 }
 
 /* td.in_prev tries to mark cars that also appear in previous heat; it's not
@@ -133,12 +212,6 @@ td.in_prev {
   background-size: contain;
   background-repeat: no-repeat;
   background-position-x: 50%;
-}
-.d1 td.in_prev {
-  /* background-image: url(../img/chevron-up-tan.svg); */
-}
-.d0 td.in_prev {
-  /* background-image: url(../img/chevron-up-white.svg); */
 }
 
 th {
@@ -157,19 +230,36 @@ td {
 td .car {
   color: var(--color-text-muted);
   font-size: 0.85em;
+  font-variant-numeric: tabular-nums;
 }
 td .racer {
   font-weight: bold;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+  hyphens: auto;
 }
 td .time {
   font-variant-numeric: tabular-nums;
+  font-weight: var(--weight-semibold);
   color: var(--color-brand-strong);
 }
 
-img.racer-photo {
-  float: left;
-  height: 68px;
+/* The winner of each finished heat (marked by js/ondeck.js): the gold of
+   the Now Racing screen's winner, and a gold "1st" by the time */
+td.heat_winner {
+  background: var(--od-winner-bg) !important;
+  box-shadow: inset max(5px, 0.5vw) 0 0 var(--od-winner);
+}
+td.heat_winner .time::after {
+  content: "1st";
+  display: inline-block;
+  margin-left: 0.4em;
+  padding: 0 0.4em;
+  border-radius: var(--radius-pill);
+  font-size: 0.75em;
+  font-weight: var(--weight-bold);
+  vertical-align: 0.1em;
+  color: var(--color-text);
+  background: var(--od-winner);
 }
 
 tbody tr:first-child th {
@@ -212,6 +302,8 @@ th.nrows4 img {
    text-decoration: none;
 }
 
+/* Car photos, in Now Staging and On Deck (and a row tapped open), with the
+   kiosk photo frame (css/kiosks.css img.kiosk-photo) */
 .ondeck_photo {
     display: none;
 }
@@ -223,6 +315,15 @@ th.nrows4 img {
   margin-left: auto;
   margin-right: auto;
 }
+.ondeck_photo img.kiosk-photo {
+  display: block;
+  margin: var(--space-1) auto 0 auto;
+}
+/* Too narrow (a phone) or too short a screen for photos: js/ondeck.js sets
+   this, and the photos aren't shown at all */
+body.od-no-photos .ondeck_photo {
+  display: none !important;
+}
 
 .heat_row {
   cursor: pointer;
@@ -230,30 +331,13 @@ th.nrows4 img {
 
 #photo_view_modal {
   width: 650px;
+  max-width: 90vw;
   text-align: center;
 }
 
 #photo_view_modal img {
-  max-width: 600px;
+  max-width: min(600px, 80vw);
   max-height: 600px;
-}
-
-/* On a phone the label column is too narrow for "Heat 4": show just 4 */
-@media (max-width: 720px) {
-  .curgroup .d0 th .heat_word,
-  .curgroup .d1 th .heat_word {
-    display: none;
-  }
-  .curgroup .d0 th,
-  .curgroup .d1 th {
-    font-size: var(--text-base);
-    text-align: center;
-  }
-}
-
-/* The winner of each finished heat (marked by js/ondeck.js) */
-td.heat_winner {
-  box-shadow: inset 0 0 0 3px var(--color-danger);
 }
 
 /* "Racing starts at 10:00 AM", from Settings, under the banner */
@@ -284,6 +368,9 @@ body.as-desk .curgroup .d0 th,
 body.as-desk .curgroup .d1 th {
   font-size: var(--text-sm);
 }
+body.as-desk th span.stage_tag {
+  font-size: var(--text-xs);
+}
 body.as-desk th.masterheat {
   font-size: var(--text-xl);
 }
@@ -296,4 +383,76 @@ body.as-desk td .car {
 }
 body.as-desk p.race_start {
   font-size: var(--text-base);
+}
+body.as-desk tr.lane_header th.lane_number {
+  font-size: var(--text-2xl);
+}
+body.as-desk tr.lane_header th.lane_label {
+  font-size: var(--text-xs);
+}
+
+/* A phone held upright: four or more lanes share about 390px, so smaller
+   type (still easy to read at arm's length), less padding, and the label
+   column says just the heat number */
+@media (max-width: 600px) {
+  body.as-desk table#schedule {
+    margin: 0 0 var(--space-6) 0;
+    border-radius: 0;
+  }
+  body.as-desk td {
+    font-size: 0.8125rem;  /* 13px */
+    padding: var(--space-2) 3px;
+    line-height: 1.2;
+  }
+  body.as-desk td .car {
+    font-size: 0.75rem;
+  }
+  body.as-desk th.divider {
+    font-size: var(--text-base);
+    padding: var(--space-2);
+  }
+  body.as-desk th.divider .round_start {
+    margin-left: 0.4em;
+  }
+  tr.lane_header th.lane_number {
+    font-size: var(--text-xl);
+  }
+  tr.lane_header th.lane_label {
+    font-size: 0.625rem;
+    letter-spacing: 0.02em;
+  }
+  body.as-desk th span.stage_tag {
+    font-size: 0.5625rem;  /* 9px: "NOW / STAGING" fits the narrow column */
+    padding: 0.2em 0.25em;
+    letter-spacing: 0;
+  }
+  td.heat_winner .time::after {
+    display: block;
+    width: fit-content;
+    margin: 0.15em auto 0 auto;
+  }
+}
+
+/* On a phone the label column is too narrow for "Heat 4": show just 4 */
+@media (max-width: 720px) {
+  .curgroup .d0 th .heat_word,
+  .curgroup .d1 th .heat_word {
+    display: none;
+  }
+  .curgroup .d0 th,
+  .curgroup .d1 th {
+    font-size: var(--text-base);
+    text-align: center;
+  }
+}
+
+/* A phone on its side: plenty of width but little height, so a slimmer
+   lane header leaves more room for the heats */
+@media (max-height: 500px) {
+  tr.lane_header th {
+    padding: var(--space-1);
+  }
+  tr.lane_header th.lane_number {
+    font-size: var(--text-xl);
+  }
 }

@@ -2,6 +2,9 @@
    so the photos stand out and the screen isn't a bright white across the
    room; the photos have the kiosk frame (css/kiosks.css img.kiosk-photo). */
 
+html {
+  background: #0d1626;  /* so no gap or edge ever shows white */
+}
 body {
   background: radial-gradient(ellipse at center, #22324f 0%, #0d1626 100%) fixed;
   color: #ffffff;
@@ -14,32 +17,22 @@ div.photo-background {
     width: 100%;
 }
 
+/* No light frame here (on the dark screen it showed as a thin white line):
+   rounded corners and a shadow instead.  js/slideshow.js sizes and places
+   the photos. */
 img.mainphoto,
 img.inset_photo {
-  box-shadow: 0 0.6vh 2.5vh rgba(0, 0, 0, 0.55);
+  border: 0;
+  border-radius: max(6px, 1vh);
+  box-shadow: 0 0.8vh 3vh rgba(0, 0, 0, 0.6);
+  display: block;
+  position: absolute;
 }
 
-img.mainphoto {
-    max-width: 100%;
-    max-height: 100%;
-    display: block;
-
-    /* Horizontal centering: */
-    margin-left: auto;
-    margin-right: auto;
-    /* Vertical centering: */
-    margin-top: auto; margin-bottom: auto;
-    /* Alternatively: top: 50%; margin-top: -50%; */
-}
-
-/* The scout's photo, over the car photo, set in from the corner */
+/* The scout's photo, large and over the car photo */
 img.inset_photo {
-    position: absolute;
-    left: max(12px, 3vh);
-    top: max(12px, 3vh);
     z-index: 1;
-    max-height: 34%;
-    max-width: 16%;
+    box-shadow: 0 1vh 4vh rgba(0, 0, 0, 0.75);
 }
 
 /* The racer's number and name, in the strip under the photo */
