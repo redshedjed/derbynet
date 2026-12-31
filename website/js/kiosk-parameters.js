@@ -31,11 +31,12 @@ var g_kiosk_page_handlers = {};
 var g_kiosk_page_choices = [];
 
 // Settings any page can have, each a tick box below the page's own controls:
-// [key, label, pages that don't offer it].  Show replays plays the track
+// [key, label, pages that don't offer it, pages that show it grayed out (it
+// can't apply, but leaving it there keeps the card from changing shape)].  Show replays plays the track
 // cameras' replays over the page at the end of each heat (inc/replay-kiosk.inc);
 // it's set here, with the page, so a scene can turn replays on and off.
 var k_common_kiosk_settings = [
-  ['wifi_qr', 'Show Wi-Fi QR codes', ['kiosks/join-wifi.kiosk', 'kiosks/photo-stand.kiosk']],
+  ['wifi_qr', 'Show Wi-Fi QR codes', ['kiosks/photo-stand.kiosk'], ['kiosks/join-wifi.kiosk']],
   ['next_round', 'Show next round', ['kiosks/photo-stand.kiosk']],
   ['replays', 'Show replays', ['kiosks/photo-stand.kiosk']]
 ];
@@ -44,7 +45,9 @@ var k_common_kiosk_settings = [
 // decorate, if it has one), then the common settings above.
 // Used by the Kiosk Dashboard and the Scene Editor.  kiosk is passed on to
 // the page's handler (the Kiosk Dashboard's kiosk; none in the Scene Editor).
-function decorate_kiosk_page(page, kiosk_div, parameters, callback, kiosk) {
+// The common settings go in common_div, if given (the Kiosk Dashboard puts
+// them at the left of the card), else in kiosk_div.
+function decorate_kiosk_page(page, kiosk_div, parameters, callback, kiosk, common_div) {
   page = (page || '').replace(/\\/g, '/');
   parameters = parameters || {};
   // A page's own controls often send just their own settings: keep the
@@ -74,10 +77,14 @@ function decorate_kiosk_page(page, kiosk_div, parameters, callback, kiosk) {
     if (setting[2].indexOf(page) >= 0) {
       return;
     }
+    var grayed = (setting[3] || []).indexOf(page) >= 0;
     $("<div class='kiosk-param-row'/>").addClass('kiosk-' + key.replace('_', '-') + '-row')
+      .toggleClass('disabled', grayed)
+      .attr('title', grayed ? 'This page shows them already' : null)
       .append($("<label/>")
               .append($("<input type='checkbox'/>")
-                      .prop('checked', !!parameters[key])
+                      .prop('checked', !grayed && !!parameters[key])
+                      .prop('disabled', grayed)
                       .on('change', function() {
                         var p = Object.assign({}, parameters);
                         if (this.checked) {
@@ -88,7 +95,7 @@ function decorate_kiosk_page(page, kiosk_div, parameters, callback, kiosk) {
                         callback(p);
                       }))
               .append(document.createTextNode(' ' + setting[1])))
-      .appendTo(kiosk_div);
+      .appendTo(common_div || kiosk_div);
   });
 }
 
@@ -327,14 +334,13 @@ g_kiosk_page_handlers['kiosks/award-presentations.kiosk'] = {
 // live-camera
 //////////////////////////////////////////////////////////////////////////
 g_kiosk_page_handlers['kiosks/live-camera.kiosk'] = {
-  // Parameters: { camera: (name) }; none means the first track camera that's on
+  // Parameters: { camera: (name) }.  One is always chosen: with none yet, the
+  // first in the list is chosen and saved.
   decorate: function(kiosk_div, parameters, callback) {
     var select_id = "live-camera-select-" + Math.floor(Math.random() * 10000);
     var row = $("<div class='kiosk-param-row'/>").appendTo(kiosk_div);
     row.append($("<label/>").attr('for', select_id).text('Camera'));
-    var select = $("<select/>").attr('id', select_id)
-        .append($("<option value=''/>").text('First camera that\'s on'))
-        .appendTo(row);
+    var select = $("<select/>").attr('id', select_id).appendTo(row);
     select.on("change", function() {
       callback({camera: select.val()});
     });
@@ -355,6 +361,11 @@ g_kiosk_page_handlers['kiosks/live-camera.kiosk'] = {
                                 .text(parameters.camera + ' (removed)'));
                 }
                 select.val(parameters.camera);
+              } else if (data.cameras && data.cameras.length > 0) {
+                callback({camera: data.cameras[0].name});
+              } else {
+                select.append($("<option value=''/>").text('No track cameras (Settings > Cameras)'))
+                  .prop('disabled', true);
               }
               mobile_select(select);
             }});
@@ -370,7 +381,11 @@ g_kiosk_page_handlers['kiosks/live-camera.kiosk'] = {
 // (js/kiosk-poller.js), and so does a photo stand.
 function kiosk_device_names(kiosk) {
   var names = ((kiosk && kiosk.devices) || []).slice();
-  ((kiosk && kiosk.stations) || []).forEach(function(station) {
+  // (Not a replay display's: whether it's connected isn't reported reliably,
+  // and Show replays on its page already says whether it plays them)
+  ((kiosk && kiosk.stations) || []).filter(function(station) {
+    return station.kind == 'camera' || station.kind == 'stand';
+  }).forEach(function(station) {
     (station.devices || []).forEach(function(name) {
       if (names.indexOf(name) < 0) {
         names.push(name);
@@ -414,7 +429,7 @@ function station_status_lines(kiosk_div, kiosk) {
       .append($("<span class='status-dot'/>").addClass(station.connected ? 'on' : 'off'))
       .append(document.createTextNode(
         (station.kind == 'camera' ? station.name + ' camera: '
-         : station.kind == 'stand' ? 'Photo stand: ' : 'Replays: ')
+         : 'Photo stand: ')
           + (station.connected ? station.status : 'not connected')))
       .appendTo(kiosk_div);
   });

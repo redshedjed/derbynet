@@ -111,7 +111,6 @@ function process_polled_data(data) {
     g_kiosk_hash = hash;
     generate_kiosk_control_group(pages, kiosks);
     $("#kiosk_control_group").trigger("create");
-    update_kiosk_names(kiosks);
   }
 }
 
@@ -131,27 +130,16 @@ function generate_kiosk_control_group(pages, kiosks) {
   }
 }
 
-function update_kiosk_names(kiosks) {
-  var name_count = 0;
-  for (var i = 0; i < kiosks.length; ++i) {
-    if (kiosks[i].name != '') {
-      ++name_count;
-    }
-  }
-  $("#scenes-status-message")
-    .text(name_count + " named kiosk" + (name_count == 1 ? "" : "s")
-          + (name_count < kiosks.length ? " out of " + kiosks.length : ""))
-    .toggleClass('text-warning', name_count < kiosks.length || kiosks.length == 0);
-}
-
 // Generates a block of controls for a single kiosk.
 // index is just a sequential counter used for making unique control names.
 // kiosk describes the kiosk's state: {name:, address:, madlib:, last_contact:, age:, page:, parameters:}
 // pages is an array of {path:, brief:} objects, as produced by parse_kiosk_pages.
 function generate_kiosk_control(index, kiosk, pages) {
-  // A card per kiosk (css/kiosk-dashboard.css lays out the three parts):
-  // who it is, what it's showing, and Reload.
+  // A card per kiosk (css/kiosk-dashboard.css lays out the two parts).  At
+  // the left, who it is: its name, its buttons and the settings every page
+  // has.  At the right, what it's showing, and that page's own settings.
   var kiosk_control = $("<div class='card card-accent accent-during kiosk_control'/>");
+  var assigned = kiosk.name.length > 0;
 
   // Who: the assigned name, or its number ("Kiosk 427") until one is assigned
   var kiosk_ident = $("<div class='kiosk-ident'/>");
@@ -159,8 +147,8 @@ function generate_kiosk_control(index, kiosk, pages) {
                      + " <span class='kiosk_control_address'></span></p>");
   kiosk_ident.find(".kiosk_control_name").text(kiosk.name);
   kiosk_ident.find(".kiosk_control_address")
-    .text(kiosk.madlib).toggleClass("de-emphasize", kiosk.name.length > 0);
-  if (kiosk.name.length == 0) {
+    .text(kiosk.madlib).toggleClass("de-emphasize", assigned);
+  if (!assigned) {
     kiosk_ident.find(".kiosk_names").append(" <span class='badge'>No name</span>");
   }
   if (kiosk.age > 5) {
@@ -168,28 +156,38 @@ function generate_kiosk_control(index, kiosk, pages) {
       $("<p class='last_contact'/>")
         .append($("<span class='badge badge-warning'/>").text("No contact for " + kiosk.age + "s")));
   }
-  // A track camera, photo stand or replay display says how it's doing
+  // A track camera or photo stand says how it's doing
   station_status_lines(kiosk_ident, kiosk);
-  kiosk_ident.appendTo(kiosk_control);
 
-  // Assign (a location, as its name) and Reload, side by side at the right
-  kiosk_control.append($("<div/>").addClass('reload')
-                       .append($("<input type='button' class='btn btn-secondary btn-sm' value='Assign'/>")
-                               .attr('title', 'Give this display a location (Kiosk Editor) as its name')
-                               .on('click', function() {
-                                 show_kiosk_naming_modal(kiosk.address ? kiosk.address.toString() : '',
-                                                         kiosk.name, kiosk);
-                               }))
-                       .append($("<input type='button' class='btn btn-secondary btn-sm'"
-                                 + " value='Reload' onclick='reload_kiosk(this)'/>")
-                               .attr('kiosk-address', kiosk.address))
-                       .append($("<p class='reloading'>Reloading&hellip;</p>")
-                               .toggleClass('hidden', !kiosk.reload)));
+  // Assign (a location, as its name), Unassign and Reload.  Until it has a
+  // location, Assign is the one to press, and there's nothing to unassign.
+  kiosk_ident.append($("<div/>").addClass('reload')
+                     .append($("<input type='button' class='btn btn-sm' value='Assign'/>")
+                             .addClass(assigned ? 'btn-secondary' : 'btn-primary')
+                             .attr('title', 'Give this display a location (Kiosk Editor) as its name')
+                             .on('click', function() {
+                               show_kiosk_naming_modal(kiosk.address ? kiosk.address.toString() : '',
+                                                       kiosk.name, kiosk);
+                             }))
+                     .append($("<input type='button' class='btn btn-secondary btn-sm' value='Unassign'/>")
+                             .prop('disabled', !assigned)
+                             .attr('title', assigned ? 'Take this display off ' + kiosk.name
+                                                     : 'This display has no location')
+                             .on('click', function() {
+                               handle_name_kiosk(kiosk.address ? kiosk.address.toString() : '', '');
+                             }))
+                     .append($("<input type='button' class='btn btn-secondary btn-sm'"
+                               + " value='Reload' onclick='reload_kiosk(this)'/>")
+                             .attr('kiosk-address', kiosk.address))
+                     .append($("<p class='reloading'>Reloading&hellip;</p>")
+                             .toggleClass('hidden', !kiosk.reload)));
+  var common = $("<div class='kiosk-common'/>").appendTo(kiosk_ident);
+  kiosk_ident.appendTo(kiosk_control);
 
   var kiosk_select = $("<div class='kiosk-select'/>");
   kiosk_select.append("<label for=\"kiosk-page-" + index + "\">Displaying</label>");
   var sel = $("<select id=\"kiosk-page-" + index + "\" name=\"kiosk-page-" + index + "\""
-              + " data-kiosk-address=\"" + kiosk.address + "\"" 
+              + " data-kiosk-address=\"" + kiosk.address + "\""
               + " onchange=\"handle_assign_kiosk_page_change(this)\""
               + "/>");
   for (var i = 0; i < pages.length; ++i) {
@@ -208,12 +206,14 @@ function generate_kiosk_control(index, kiosk, pages) {
                         post_new_params(kiosk, params);
                       },
                       // (So a camera page can offer this kiosk's own cameras)
-                      kiosk);
+                      kiosk,
+                      // The settings every page has go at the left
+                      common);
 
   kiosk_camera_rows(kiosk_select, kiosk);
 
   kiosk_select.appendTo(kiosk_control);
-  
+
   kiosk_control.appendTo("#kiosk_control_group");
 }
 
@@ -305,35 +305,39 @@ function handle_assign_kiosk_page_change(sel) {
          });
 }
 
-function on_click_preferred_name(event) {
-  console.log(event.target);
-  console.log($(event.target).text());
-  $("#kiosk_name_field").val($(event.target).text()).trigger("focus");
-  return false;
-}
-
+// The Assign window: a button per location; a click assigns it and closes
+// the window.  Its cameras, as track cameras, are applied as they're chosen.
 function show_kiosk_naming_modal(address, name, kiosk) {
-  $("#kiosk_name_field").val(name);
-  // Its cameras, as track cameras (applied as they're chosen)
+  $("#kiosk_modal_kiosk").text(kiosk ? (kiosk.name || kiosk.madlib || '') : name);
   $("#kiosk_modal_cameras").empty();
   if (kiosk) {
     kiosk_camera_rows($("#kiosk_modal_cameras"), kiosk);
   }
-  $("#preferred_kiosk_names").empty();
-  for (var i = 0; i < g_all_scene_kiosk_names.length; ++i) {
-    $("#preferred_kiosk_names")
-      .append($("<div class='kiosk-name-prefill-button'/>").text(g_all_scene_kiosk_names[i])
-              .on('click', on_click_preferred_name));
+  var names = $("#preferred_kiosk_names").empty();
+  if (g_all_scene_kiosk_names.length == 0) {
+    names.append($("<p class='kiosk-modal-note'/>")
+                 .append(document.createTextNode('There are no locations yet: add them in the '))
+                 .append($("<a href='kiosk-editor.php'>Kiosk Editor</a>"))
+                 .append(document.createTextNode('.')));
   }
-  $("#preferred_kiosk_names").trigger('create');
-  show_modal("#kiosk_modal", $("#kiosk_name_field"), function(event) {
-    handle_name_kiosk(address, $("#kiosk_name_field").val());
-    return false;
+  g_all_scene_kiosk_names.forEach(function(loc) {
+    names.append($("<div class='kiosk-name-prefill-button' role='button' tabindex='0'/>")
+                 .text(loc)
+                 .toggleClass('current', loc == name)
+                 .attr('title', loc == name ? 'Its location now' : 'Make it ' + loc)
+                 .on('click keydown', function(event) {
+                   if (event.type == 'keydown' && event.key != 'Enter' && event.key != ' ') return;
+                   handle_name_kiosk(address, loc);
+                   return false;
+                 }));
   });
+  show_modal("#kiosk_modal", function(event) { return false; });
 }
 
 function handle_name_kiosk(address, name) {
-  close_modal("#kiosk_modal");
+  if ($("#kiosk_modal").is(":visible")) {
+    close_modal("#kiosk_modal");
+  }
   $.ajax(g_action_url,
          {type: 'POST',
           data: {action: 'kiosk.assign',

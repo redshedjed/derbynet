@@ -16,7 +16,7 @@ require_permission(CONTROL_RACE_PERMISSION);
 <html>
 <head>
 <meta http-equiv="Content-Type" content="text/html; charset=UTF-8"/>
-<title>Kiosks</title>
+<title>Kiosk Dashboard</title>
 <link rel="stylesheet" type="text/css" href="css/jquery-ui.min.css"/>
 <?php require('inc/stylesheet.inc'); ?>
 <link rel="stylesheet" type="text/css" href="css/mobile.css"/>
@@ -50,19 +50,9 @@ var g_standings_choices = <?php
 </script>
 </head>
 <body>
-<?php make_banner('Kiosks'); ?>
-
-<div id="kiosk-toolbar" class="toolbar page-toolbar">
-  <!-- The scene is chosen in the banner (inc/banner.inc) -->
-  <div id="scenes-control">
-    <div id="scenes-status-message" class="text-muted"></div>
-  </div>
-</div>
+<?php make_banner('Kiosk Dashboard'); ?>
 
 <div class="kiosk_page">
-<div id="kiosk_control_group" class="kiosk_control_group">
-</div>
-
 <!-- Setting up kiosks: (for the Administrator) the kiosk locations and the
      scenes; another kiosk window on this computer; or make this device a kiosk -->
 <section id="set_up_displays" class="card card-accent accent-during">
@@ -86,17 +76,21 @@ var g_standings_choices = <?php
     the track, the lobby, ...); the Scene Editor sets what each location shows.</p>
 <?php } ?>
 </section>
+<div id="kiosk_control_group" class="kiosk_control_group">
+</div>
+
 </div>
 <?php require_once('inc/ajax-failure.inc'); ?>
 
 <div id='kiosk_modal' class="modal_dialog hidden block_buttons">
   <form>
-    <label for="kiosk_name_field">Name for kiosk:</label>
+    <h3>Assign kiosk: <span id="kiosk_modal_kiosk"></span></h3>
+    <p class="kiosk-modal-note">Choose its location.  It shows what the current scene
+      gives that location.</p>
+    <!-- One button per location (Kiosk Editor); a click assigns it (js/kiosk-dashboard.js) -->
     <div id="preferred_kiosk_names"></div>
-    <input type="text" id="kiosk_name_field"/>
     <!-- The kiosk's cameras, each made a track camera or not (js/kiosk-dashboard.js) -->
     <div id="kiosk_modal_cameras"></div>
-    <input type="submit" value="Assign"/>
     <input type="button" value="Cancel"
       onclick='close_modal("#kiosk_modal");'/>
   </form>
