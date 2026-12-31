@@ -52,7 +52,7 @@ window.onload = function() {
   font-weight: var(--weight-semibold);
   font-variant-numeric: tabular-nums;
   color: var(--color-brand-strong);
-  background: #E8EFF8;
+  background: var(--color-brand-tint);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   padding: 4px 10px;

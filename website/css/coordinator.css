@@ -93,10 +93,10 @@
 
 /* The current round's card: a warm highlight with a gold edge */
 .current {
-  background-color: #FFF8E1;
+  background-color: var(--color-gold-bg);
 }
 .current.control_group {
-  border-color: #E8C65A;
+  border-color: var(--color-gold);
   border-left: 6px solid var(--stage-after);
 }
 .current.control_group h3 {
@@ -423,7 +423,7 @@ div.scheduling_control div.master_heat_reminder .master_heat_msg {
   width: 0%;
   height: 100%;
   float: left;
-  background: #E8C65A;
+  background: var(--color-gold);
 }
 
 .new_round_control h3 {
@@ -591,7 +591,7 @@ input.lane-time::-webkit-outer-spin-button {
   font-weight: var(--weight-semibold);
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: #8A6100;
+  color: var(--color-gold-text);
 }
 #now-racing-group .current_round_actions {
   flex-basis: 100%;
@@ -600,7 +600,7 @@ input.lane-time::-webkit-outer-spin-button {
   align-items: flex-start;
   gap: var(--space-2);
   padding-top: var(--space-3);
-  border-top: 1px solid #EAD9A0;
+  border-top: 1px solid var(--color-gold-line);
 }
 #now-racing-group-buttons {
   display: contents;

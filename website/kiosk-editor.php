@@ -13,6 +13,7 @@ require_once('inc/scenes.inc');
 
 require_permission(SET_UP_PERMISSION);
 
+migrate_location_replays();  // (Show replays moved to the page's settings)
 $locations = kiosk_locations();
 
 // Which display (if any) has each location as its name right now
@@ -58,12 +59,6 @@ function h($s) {
 .location input[name=name] {
   flex: 0 1 200px;
   font-weight: var(--weight-semibold);
-}
-.location .replays-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  white-space: nowrap;
 }
 .location input[type=text],
 #add-location input[type=text] {
@@ -120,8 +115,8 @@ function h($s) {
 </style>
 <script type="text/javascript">
 // Changes are sent one after another, in order.  A name is saved when its box
-// is left (or Enter is pressed), and Show replays when it's ticked, without
-// reloading the page, so nothing else typed is lost.  Moving, deleting and
+// is left (or Enter is pressed), without reloading the page, so nothing else
+// typed is lost.  Moving, deleting and
 // adding reload the page, once whatever was being typed is saved.
 var g_sending = Promise.resolve();
 
@@ -192,19 +187,6 @@ function on_move(button, delta) {
   names.splice(j, 0, names.splice(i, 1)[0]);
   reload_after({op: 'order', names: names.join(',')});
 }
-// Replays over this location's display: saved at once; the display picks it
-// up within a few seconds.
-function on_replays(checkbox) {
-  var row = location_row(checkbox);
-  kiosk_location({op: 'replays', name: row.attr('data-name'),
-                  on: checkbox.checked ? 1 : 0}).then(function(ok) {
-    if (ok) {
-      show_status(row, 'Saved');
-    } else {
-      checkbox.checked = !checkbox.checked;
-    }
-  });
-}
 function on_add() {
   reload_after({op: 'add', name: $("#new-name").val()});
   return false;
@@ -228,10 +210,9 @@ $(function() {
     lobby, the screen at the awards stage.  The
     <a href="scenes.php?back=kiosk-editor.php">Scene Editor</a> sets what each location
     shows in each scene.  On the Kiosk Dashboard, give each display its location with
-    <b>Assign Name</b>.  <b>Show replays</b> plays the track cameras' replay over whatever
-    that display shows, at the end of each heat (cameras are set up in
-    <a href="settings.php">Settings &gt; Cameras</a>; which kiosk's camera is which is
-    chosen when you assign the kiosk its name).</p>
+    <b>Assign</b>.  Whether a display plays the track cameras' replays is ticked with
+    its page, on the Kiosk Dashboard and in each scene (the cameras are set up in
+    <a href="settings.php">Settings &gt; Cameras</a>).</p>
 
 <?php foreach ($locations as $i => $loc) {
   $here = isset($displays[strtolower($loc['name'])]) ? $displays[strtolower($loc['name'])] : array();
@@ -240,12 +221,6 @@ $(function() {
     <div class="fields">
       <input type="text" name="name" value="<?php echo h($loc['name']); ?>"
              placeholder="Kiosk Name" aria-label="Kiosk Name"/>
-      <label class="replays-toggle"
-             title="Play track-camera replays over whatever this display shows">
-        <input type="checkbox" onchange="on_replays(this);"<?php
-          if (!empty($loc['replays'])) echo ' checked="checked"'; ?>/>
-        Show replays
-      </label>
       <span class="status" role="status" aria-live="polite"></span>
     </div>
     <div class="shown-on">

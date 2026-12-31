@@ -15,7 +15,11 @@ $as_kiosk = $g_stand_kiosk !== null;
 <link rel="stylesheet" type="text/css" href="css/photo-stand.css"/>
 <script type="text/javascript" src="js/jquery.js"></script>
 <script type="text/javascript" src="js/jquery-migrate.js"></script>
-<?php if ($as_kiosk) { require('inc/kiosk-poller.inc'); } ?>
+<?php if ($as_kiosk) { require('inc/kiosk-poller.inc'); } else { ?>
+<!-- The settings' dropdowns and choices, themed as on the other pages -->
+<link rel="stylesheet" type="text/css" href="css/mobile.css"/>
+<script type="text/javascript" src="js/mobile.js"></script>
+<?php } ?>
 <script type="text/javascript" src="js/camera-source.js"></script>
 <script type="text/javascript" src="js/photo-frame.js"></script>
 <script type="text/javascript">
@@ -67,8 +71,10 @@ var g_stand_kiosk = <?php echo $as_kiosk ? json_encode((object) $g_stand_kiosk) 
     <section class="card" id="stand-settings">
       <div class="stand-row">
         <span class="stand-label">Photos of</span>
-        <label><input type="radio" name="stand-repo" value="head"/> Racers</label>
-        <label><input type="radio" name="stand-repo" value="car"/> Cars</label>
+        <span class="stand-choices">
+          <input type="radio" name="stand-repo" id="stand-repo-head" value="head"/><label for="stand-repo-head">Racers</label>
+          <input type="radio" name="stand-repo" id="stand-repo-car" value="car"/><label for="stand-repo-car">Cars</label>
+        </span>
       </div>
       <div class="stand-row">
         <label class="stand-label" for="stand-when">Take the photo</label>

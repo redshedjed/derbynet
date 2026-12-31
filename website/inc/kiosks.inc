@@ -61,26 +61,70 @@ function madlib_string($addr) {
   return 'Kiosk '.kiosk_number($addr);
 }
 
-// What the Kiosk Editor says about a kiosk location (a display's name, e.g.
-// 'Main'):
-//   replays: play track-camera replays over whatever it shows
-// The locations are kept in RaceInfo (kiosk-locations); see inc/scenes.inc.
-// (Which cameras a kiosk streams belongs to the kiosk itself, not its
-// location: see cameras_for_kiosk() in inc/replay.inc.)
-function location_settings($name) {
-  $settings = array('replays' => false);
-  if ($name === null || $name === '') {
-    return $settings;
+// Whether a display plays track-camera replays over its page is one of the
+// page's settings ('replays', like 'wifi_qr'), chosen on the Kiosk Dashboard
+// and in the Scene Editor, so a scene can turn replays on and off.  (It used to
+// belong to the location, in the Kiosk Editor: see migrate_location_replays.)
+// (Which cameras a kiosk streams belongs to the kiosk itself: see
+// cameras_for_kiosk() in inc/replay.inc.)
+function page_shows_replays($parameters_json) {
+  $params = json_decode($parameters_json, true);
+  return is_array($params) && !empty($params['replays']);
+}
+
+// $page (a Kiosks or SceneKiosk page, perhaps with '#{json}' parameters, and
+// for Kiosks perhaps a leading '!') with replays switched on
+function page_with_replays($page) {
+  $bang = '';
+  if (substr($page, 0, 1) == '!') {
+    $bang = '!';
+    $page = substr($page, 1);
   }
+  $ex = explode('#', $page, 2);
+  $params = count($ex) > 1 ? json_decode($ex[1], true) : array();
+  if (!is_array($params)) {
+    $params = array();
+  }
+  $params['replays'] = true;
+  return $bang.$ex[0].'#'.json_encode($params);
+}
+
+// Once: a location ticked "Show replays" in the Kiosk Editor (before that
+// moved to the page's settings) has replays switched on for the kiosks named
+// for it, and in every scene that gives it a page.
+function migrate_location_replays() {
+  global $db;
   $locations = json_decode(read_raceinfo('kiosk-locations', '[]'), true);
-  if (is_array($locations)) {
-    foreach ($locations as $loc) {
-      if (strtolower($loc['name']) == strtolower($name)) {
-        $settings['replays'] = !empty($loc['replays']);
-      }
-    }
+  if (!is_array($locations)) {
+    return;
   }
-  return $settings;
+  $changed = false;
+  foreach ($locations as &$loc) {
+    if (empty($loc['replays'])) {
+      continue;
+    }
+    try {
+      foreach (array('Kiosks' => 'name', 'SceneKiosk' => 'kiosk_name') as $table => $col) {
+        $stmt = $db->prepare('SELECT DISTINCT page FROM '.$table.' WHERE '.$col.' = :name'
+                             .' AND page IS NOT NULL AND page <> \'\'');
+        $stmt->execute(array(':name' => $loc['name']));
+        $upd = $db->prepare('UPDATE '.$table.' SET page = :new'
+                            .' WHERE '.$col.' = :name AND page = :old');
+        foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $page) {
+          $upd->execute(array(':new' => page_with_replays($page),
+                              ':name' => $loc['name'], ':old' => $page));
+        }
+      }
+    } catch (PDOException $p) {
+      // No such table yet: nothing to carry over there
+    }
+    unset($loc['replays']);
+    $changed = true;
+  }
+  unset($loc);
+  if ($changed) {
+    write_raceinfo('kiosk-locations', json_encode(array_values($locations)));
+  }
 }
 
 // Splits $row['page'] into separate ['page'] and ['parameters'] fields.  Since
@@ -120,12 +164,13 @@ function current_kiosk_page($page) {
 // page.
 //
 // Returns an array with a 'page' key and optionally 'name' (of the kiosk) and
-// 'parameters' (a json string); 'replays', from its location (see
-// location_settings); and 'cameras', the track cameras it streams,
+// 'parameters' (a json string); 'replays', from those parameters (see
+// page_shows_replays); and 'cameras', the track cameras it streams,
 // [{name, device}] (see cameras_for_kiosk()).
 function kiosk_page($addr) {
   global $db;
   require_once('inc/replay.inc');
+  migrate_location_replays();
   do {  // Retry loop to allow for having to create the table
     $retry = false;
     try {
@@ -138,8 +183,6 @@ function kiosk_page($addr) {
         if (!isset($row['name'])) {
           $row['name'] = '';
         }
-        $location = location_settings($row['name']);
-        $row['replays'] = $location['replays'];
         $row['cameras'] = cameras_for_kiosk($addr);
         if (@$row['page'][0] == '!') {
           $row['page'] = substr($row['page'], 1);
@@ -156,6 +199,7 @@ function kiosk_page($addr) {
         }
         if (@$row['page']) {
           parse_kiosk_params($row);
+          $row['replays'] = page_shows_replays($row['parameters']);
           return $row;
         }
         // else row exists, but no page set
@@ -215,6 +259,7 @@ function mark_all_kiosks_for_reload() {
 function all_kiosks() {
   global $db;
   require_once('inc/replay.inc');
+  migrate_location_replays();
   $kiosks = array();
   $clients = array();
   try {

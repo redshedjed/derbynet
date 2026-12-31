@@ -151,7 +151,7 @@ img.ui-draggable-dragging {
 /* A drop target under a dragged photo */
 .droppableHover,
 .thumblist li.droppableHover {
-  background-color: #E8EFF8;
+  background-color: var(--color-brand-tint);
   box-shadow: inset 4px 0 0 var(--color-brand);
 }
 

@@ -225,7 +225,7 @@ var KioskPoller = (function(KioskPoller) {
     }
   }
 
-  // A kiosk whose location shows replays, or that streams track cameras,
+  // A kiosk whose page has Show replays ticked, or that streams track cameras,
   // runs inside a layer for them (inc/replay-kiosk.inc).  True if either has
   // changed since this page loaded, so the whole window should reload to add,
   // drop or redo the layer.
@@ -237,7 +237,7 @@ var KioskPoller = (function(KioskPoller) {
     } catch (e) {
     }
     if (framed && !layer) {
-      return false;  // e.g., beneath replay.php, which does its own replays
+      return false;  // (framed by some other page)
     }
     if (!framed && /[?&]inner=/.test(window.location.search)) {
       return false;  // Asked for without a layer

@@ -1,4 +1,24 @@
+/* Now Racing, side by side (inc/columnar-now-racing.inc,
+   js/now-racing-columnar.js): a card per lane across the screen, each with
+   its lane chip, the heat time, the car and the racer, rolling up to the next
+   heat.  Styled to match the Now Racing table (now-racing.css): white cards
+   on the page gray, thin lines, the lane's color in its chip, and the heat
+   winner in gold.
+
+   Heights, in screen heights (vh), so it fills any screen:
+     banner 6.8, gap 1.2, lane chip 8, the rolling part 73.5 (heat time 6.5,
+     car 28.5, racer 38.5), best times 9 at the bottom.
+   js/now-racing-columnar.js asks for photos to fit: the car's 24vh (28.5 less
+   its number) and the racer's 34vh (38.5 less the name). */
+
+html, body { width: 100%; height: 100%; margin: 0; padding: 0; }
+body { overflow: hidden; }
+
+:root {
+  --banner-height: 6.8vh;  /* the banner's share of the screen, exactly */
+}
 div.banner {
+  box-sizing: border-box;
   height: 6.8vh;
 }
 div.banner div.banner_title {
@@ -8,190 +28,253 @@ div.banner img {
   max-height: 6.2vh;
 }
 
+/* ---------------- The lanes ---------------- */
+
 div#all-lanes {
-  /* This kills the gap between inline-block elements */
-  font-size: 0px;
+  display: flex;
+  gap: 1vw;
+  padding: 1.2vh 1vw 0 1vw;
 }
 div.lane {
-  display: inline-block;
-  border-width: 0px;
-  margin-top: 0px;
-  margin-bottom: 0px;
-  margin-left: 0px;
-  margin-right: 0px;
-  background-color: var(--color-brand);
-  box-sizing: border-box;
-  border-right: 2px solid var(--color-page);
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background-color: var(--color-surface);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
 }
 div.lane_number {
-  height: 10vh;
-  font-size: 6.3vh;
-  text-align: center;
-  color: white;
-  font-weight: bold;
-  position: relative;
-  top: 1vh;
-/*
-  background-image: url("img/derby-wheel.jpg");
-  background-size: contain;
-  background-position: center;
-  background-repeat: no-repeat;
-*/
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 8vh;
+  flex: none;
+  font-size: 5.5vh;
+  border-bottom: max(2px, 0.25vh) solid var(--gray-200);
 }
 
 div.rollable {
-  /* heat_time is specified by font-size; line-height is 1.3 times that. */
-  height: 73.4vh;
-  background-color: var(--color-surface);
+  height: 73.5vh;
   overflow-y: hidden;
 }
+div.racer-entry {
+  transition: background-color 300ms ease;
+}
 
+/* The heat time: flashes the brand tint as it arrives (.flash) */
 div.heat_time {
+  height: 6.5vh;
   font-size: 5vh;
+  line-height: 6.5vh;
   text-align: center;
   font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
   color: var(--color-text);
-  background-color: #E9E9E4;  /* --scouting-tan-light; also in js/now-racing-columnar.js */
+  border-bottom: max(1px, 0.15vh) solid var(--gray-200);
+  transition: background-color 300ms ease;
+}
+div.heat_time.flash {
+  background-color: var(--color-brand-tint-strong);
+  transition: none;
 }
 
 div.car {
-  height: 29vh; /* See columnar-now-racing.inc, and div.car img clause, below. */
+  height: 28.5vh;
   position: relative;
+  display: flow-root;  /* (keeps the photo's margin, set by the script, inside) */
 }
 div.car img {
   /* margins get computed and set by js code */
-  margin-left: auto;
-  margin-right: auto;
+  display: block;
   object-fit: scale-down;
-  /* div.car, above, less the car number (5vh) and the space kept around the
-     photo (1vh each side; js/now-racing-columnar.js) */
+  /* div.car, less the car number (4.5vh) and the space kept around the photo
+     (1vh each side; js/now-racing-columnar.js) */
   max-height: 22vh;
 }
-/* This is the field for the car number (only) */
+/* The car number, under its photo */
 div.car div.number {
-  background-color: var(--color-brand-strong);
-  color: white;
-  text-align: center;
-  font-size: 4vh;
-  height: 5vh; /* See columnar-now-racing.inc */
   position: absolute;
-  bottom: 0px;
+  bottom: 0;
   width: 100%;
-}
-div.car div.carname {
-  display: none;  /* becomes display: block if there's text. */
-  /* white-space: nowrap;
-     overflow: hidden; */
-  position: absolute;
-  bottom: 5vh;
-  width: 100%;
-  font-size: 3vh;
+  height: 4.5vh;
+  font-size: 3.6vh;
+  line-height: 4.5vh;
   text-align: center;
-  background-color: rgba(0, 42, 92, 0.75);  /* --color-brand-strong */
-  color: white;
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-brand);
 }
-/* Finish place written over the top of the car image and number with a
-   transparent background. */
-div.car div.place {
-  position: absolute;
-  width: 100%;
-  bottom: 5vh;
-  text-align: center;
-  /* Match the image height, or height of div.car - height of div.number */
-  font-size: 24vh;
-  font-weight: bold;
-  line-height: 1em;
-  color: var(--color-accent);
-  background: transparent;
-  /* Becomes semi-transparent via animation after appearing */
+div.car div.number:not(:empty)::before {
+  content: "Car ";
+  font-size: 0.55em;
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
 }
-div.racer {
-  height: 38vh; /* See columnar-now-racing.inc, and div.racer img clause, below */
-  position: relative;
-}
-div.racer img {
-  margin-left: auto;
-  margin-right: auto;
-  object-fit: scale-down;
-  max-height: 28vh;  /* From div.racer, above, less 1vh each side to keep clear */
-}
+div.car div.carname,
 div.racer div.note {
   display: none;  /* becomes display: block if there's text. */
-  background-color: rgba(0, 42, 92, 0.75);  /* --color-brand-strong */
-  color: white;
-  text-align: center;
-  overflow: hidden;
-  font-size: 2vh;
   position: absolute;
-  bottom: 4vh;
   width: 100%;
-}
-div.racer div.name {
-  background-color: var(--color-brand-strong);
-  color: white;
+  box-sizing: border-box;
+  padding: 0.3vh 0.6vw;
   text-align: center;
   white-space: nowrap;
   overflow: hidden;
-  font-size: 3vh;
-  height: 4vh; /* See columnar-now-racing.inc */
-  position: absolute;
-  bottom: 0px;
-  width: 100%;
-  text-align: center;
+  text-overflow: ellipsis;
+  background-color: rgba(255, 255, 255, 0.88);
 }
+div.car div.carname {
+  bottom: 4.5vh;
+  font-size: 2.6vh;
+  font-style: italic;
+  color: var(--color-text);
+}
+div.racer div.note {
+  bottom: 4.5vh;
+  font-size: 2vh;
+  color: var(--color-text-muted);
+}
+
+/* The finish place: a badge at the top corner of the car, shown as the
+   results come in (.shown); the winner's is gold */
+div.car div.place {
+  position: absolute;
+  top: 1vh;
+  right: 1vh;
+  z-index: 1;
+  width: 7.5vh;
+  height: 7.5vh;
+  font-size: 4.6vh;
+  line-height: 7.5vh;
+  text-align: center;
+  font-weight: var(--weight-bold);
+  color: var(--color-text);
+  background-color: var(--color-surface);
+  border-radius: 50%;
+  box-shadow: 0 0 0 max(2px, 0.3vh) var(--gray-300), var(--shadow-md);
+  opacity: 0;
+  transform: scale(0.4);
+  transition: opacity 250ms ease, transform 250ms cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+div.car div.place.shown {
+  opacity: 1;
+  transform: scale(1);
+}
+
+div.racer {
+  height: 38.5vh;
+  position: relative;
+  display: flow-root;
+}
+div.racer img {
+  display: block;
+  object-fit: scale-down;
+  max-height: 32vh;  /* div.racer, less the name (4.5vh) and 1vh each side */
+}
+div.racer div.name {
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  box-sizing: border-box;
+  height: 4.5vh;
+  padding: 0 0.6vw;
+  font-size: 3vh;
+  line-height: 4.5vh;
+  text-align: center;
+  font-weight: var(--weight-semibold);
+  color: var(--color-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-top: max(1px, 0.15vh) solid var(--gray-200);
+}
+
+/* The heat winner (or winners, in a tie): the lane in gold, as on the Now
+   Racing table */
+div.racer-entry.winner {
+  background-color: var(--color-winner-bg);
+}
+div.racer-entry.winner div.heat_time {
+  box-shadow: inset 0 max(6px, 0.7vh) 0 var(--color-winner);
+}
+div.racer-entry.winner div.car div.place {
+  background-color: var(--color-winner);
+  box-shadow: 0 0 0 max(2px, 0.3vh) var(--color-surface), var(--shadow-md);
+}
+div.racer-entry.winner div.carname,
+div.racer-entry.winner div.note {
+  background-color: rgba(255, 244, 204, 0.9);  /* --color-winner-bg */
+}
+
+/* ---------------- Best heat times, along the bottom ---------------- */
 
 div.bottom-banner {
   position: fixed;
-  bottom: 0px;
-  height: 9.8vh;  /* 100 - 6.8(banner) - 10(lane_number) - 73.4(rollable) */
-  width: 100%;
-  background-color: var(--color-page);
+  left: 1vw;
+  right: 1vw;
+  bottom: 0.5vh;
+  height: 9vh;
+  display: flex;
+  flex-wrap: wrap;  /* tiles that don't fit go to a second row, out of sight */
+  align-items: center;
+  align-content: flex-start;
+  gap: 3vh 0.6vw;
+  box-sizing: border-box;
+  padding-top: 1.1vh;
+  overflow: hidden;
   color: var(--color-text);
 }
-
 div.bottom-banner div.label {
-  width: 12vh;
-  height: 9.8vh;
-  margin-left: 1.5vh;
-  font-size: 2.5vh;
-  display: inline-block;
-  text-align: center;
+  flex: none;
+  width: 7vw;
+  font-size: 1.8vh;
+  line-height: 1.2;
+  font-weight: var(--weight-semibold);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-text-muted);
 }
-
 div.bottom-banner div.best-time {
-  width: 10vh;
-  height: 9.8vh;
-  display: inline-block;
-  font-size: 3.5vh;
+  flex: none;
+  min-width: 6vw;
+  padding: 0.5vh 0.8vw;
   text-align: center;
-  border-right: 0.8vh solid var(--color-page);
-  background-color: var(--color-brand);
-  color: white;
+  background-color: var(--color-surface);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
 }
 div.bottom-banner div.best-time div.carno {
-  margin-top: 0.5vh;
+  font-size: 3vh;
+  line-height: 1.15;
+  font-weight: var(--weight-bold);
+  color: var(--color-brand);
 }
-
 div.bottom-banner div.best-time div.time {
-  font-size: 2.5vh;
+  font-size: 2vh;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-muted);
+}
+/* The fastest of all */
+div.bottom-banner div.label + div.best-time {
+  background-color: var(--color-winner-bg);
+  box-shadow: inset 0 0 0 max(2px, 0.25vh) var(--color-winner), var(--shadow-card);
 }
 
-
-html, body, table { width: 100%; height: 100%; margin: 0; padding: 0; }
-
-/* To avoid scrollbars, probably not necessary */
-body { overflow: hidden; }
-
+/* ---------------- Paused, or the schedule needs adjusting ---------------- */
 
 #overlay_background {
-    position: fixed;
-    z-index:100;
-    top: 0px;
-    left: 0px;
-    height:100%;
-    width:100%;
-    background: #000;
-    display: none;
+  position: fixed;
+  z-index: 100;
+  top: 0px;
+  left: 0px;
+  height: 100%;
+  width: 100%;
+  background: var(--color-backdrop);
+  display: none;
 }
 
 .overlay_foreground {
@@ -199,32 +282,14 @@ body { overflow: hidden; }
   width: 512px;
   padding: 15px 20px;
   background-color: transparent;
-/*  -webkit-border-radius: 6px;
-  -moz-border-radius: 6px;
-  border-radius: 6px;
-  -webkit-box-shadow: 0 1px 5px rgba(0, 0, 0, 0.5);
-  -moz-box-shadow: 0 1px 5px rgba(0, 0, 0, 0.5);
-  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.5); */
 }
-
-#timer_overlay {
-  color: #a7101c;
-  font-size: 50px;
-  font-weight: bold;
-  text-align: center;
-}
-
-#timer_overlay p {
-  background: white;
-  opacity: 0.75;
-}
-
 
 #reschedule_overlay p {
-  color: #cf1f25;
+  color: var(--color-danger);
   font-size: xxx-large;
   text-align: center;
   font-weight: bold;
-  background: white;
-  opacity: 0.75;
+  background: var(--color-surface);
+  border-radius: var(--radius-lg);
+  opacity: 0.9;
 }

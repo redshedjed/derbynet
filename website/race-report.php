@@ -151,7 +151,7 @@ if (isset($_GET['csv']) && $report) {
     last heat's finish; the estimate is the heats at the Race Plan's
     <?php echo $r['rate']; ?> heats per hour.
     <a href="race-report.php?date=<?php echo h($date); ?>&amp;csv=rounds">Download as CSV</a></p>
-  <div class="rr-table-wrap">
+  <div class="table-scroll">
   <table class="rr-table">
     <thead><tr>
       <th>Round</th><th>Planned</th><th>Started</th><th></th><th>Finished</th>
@@ -204,7 +204,7 @@ if (isset($_GET['csv']) && $report) {
   <?php if (count($r['gaps']) == 0) { ?>
   <p>None.</p>
   <?php } else { ?>
-  <div class="rr-table-wrap">
+  <div class="table-scroll">
   <table class="rr-table">
     <thead><tr><th>From</th><th>To</th><th class="num">Length</th><th>What happened</th></tr></thead>
     <tbody>
@@ -239,7 +239,7 @@ if (isset($_GET['csv']) && $report) {
     <?php } ?>
   </ul>
   <?php if (count($r['timer_trouble']) > 0) { ?>
-  <div class="rr-table-wrap">
+  <div class="table-scroll">
   <table class="rr-table">
     <thead><tr><th>Time</th><th>Round</th><th>Trouble</th></tr></thead>
     <tbody>

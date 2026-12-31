@@ -30,6 +30,7 @@ $mobile_ready_pages = array(
   'slideshow.php',
   'standings.php',
   'timer.php',
+  'timer-test.php',
   'system-info.php',
   'vote.php',
 );

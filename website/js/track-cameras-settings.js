@@ -204,8 +204,8 @@ function render_track_cameras(data) {
     list.append(item);
   });
   if (displays.length == 0) {
-    list.append($("<li/>").text('None yet.  In the Kiosk Editor, tick Show replays for the'
-                                + " locations whose displays should show them."));
+    list.append($("<li/>").text("None yet.  Tick Show replays with a display's page on the"
+                                + " Kiosk Dashboard, or in a scene."));
   }
 }
 

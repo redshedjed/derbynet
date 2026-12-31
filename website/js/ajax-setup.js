@@ -33,7 +33,8 @@ var ConnectionWatch = {
         .css({position: 'fixed', left: '50%', bottom: '1em', transform: 'translateX(-50%)',
               zIndex: 10000, maxWidth: 'calc(100vw - 2em)', boxSizing: 'border-box',
               padding: '0.6em 1.2em', borderRadius: '999px',
-              background: '#FFF4CC', color: '#5C4400', border: '1px solid #E0C060',
+              background: 'var(--color-warning-bg, #FFF4CC)', color: 'var(--color-warning, #5C4400)',
+              border: '1px solid var(--color-gold, #E0C060)',
               boxShadow: '0 2px 8px rgba(0,0,0,0.2)', fontSize: '1rem', textAlign: 'center'})
         .appendTo('body');
     }

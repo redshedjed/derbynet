@@ -39,7 +39,7 @@
 }
 .curgroup .d0 th,
 .curgroup .d1 th {
-  background-color: #E8EFF8;
+  background-color: var(--color-brand-tint);
   color: var(--color-brand-strong);
 }
 
@@ -188,8 +188,8 @@ h2.now_running a {
 /* The winner of each finished heat: the gold of the Now Racing screen's
    winner (and the Race Schedule's), and a gold "1st" by the time */
 td.heat_winner {
-  background: #FFF4CC !important;
-  box-shadow: inset max(4px, 0.4vw) 0 0 #E8A800;
+  background: var(--color-winner-bg) !important;
+  box-shadow: inset max(4px, 0.4vw) 0 0 var(--color-winner);
   font-weight: var(--weight-semibold);
 }
 td.heat_winner::after {
@@ -202,7 +202,7 @@ td.heat_winner::after {
   font-weight: var(--weight-bold);
   vertical-align: 0.1em;
   color: var(--color-text);
-  background: #E8A800;
+  background: var(--color-winner);
 }
 
 /* Rounds with no racers to show (not scheduled yet, or, when showing one

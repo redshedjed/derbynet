@@ -48,15 +48,21 @@ class ImportRoster extends ImportCsvGenerator {
   }
 
   protected function make_relabeling_section() {
-    ?><br/>
-        <label for="supergroup-label">The full roster is a (or the)</label>
-        <input id="supergroup-label" name="supergroup-label" type="text" class="not-mobile"
-               value="<?php echo supergroup_label(); ?>"/>,
-        <br/>
-        <label for="partition-label">and a sub-division is a(n)</label>
-        <input id="partition-label" name="partition-label" type="text" class="not-mobile"
-               value="<?php echo partition_label(); ?>"/>.
+    ?>
+    <div class="relabel">
+      <label for="supergroup-label">The full roster is a (or the)</label>
+      <input id="supergroup-label" name="supergroup-label" type="text" class="not-mobile"
+             value="<?php echo supergroup_label(); ?>"/>
+      <label for="partition-label">and a sub-division is a(n)</label>
+      <input id="partition-label" name="partition-label" type="text" class="not-mobile"
+             value="<?php echo partition_label(); ?>"/>
+    </div>
     <?php
+  }
+
+  protected function intro() {
+    return "A spreadsheet (.xlsx, .xls, .ods or .csv) with a row for each racer.  Once"
+      ." it's read, drag each field's label onto the column it's in.";
   }
 }
 ?><!DOCTYPE html>

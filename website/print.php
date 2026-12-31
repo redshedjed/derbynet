@@ -235,7 +235,7 @@ foreach ($doc_classes as $c => $details) {
       $max_century = 1 + intdiv($max_carno, 100);
       for ($century = 0; $century < $max_century; ++$century) {
         $ref = isset($century_assignments[$century]) ? $century_assignments[$century] : null;
-        echo "<li data-emblem='".$emblem_index($ref)."' style='height: 60px; background-color: #f6f6f6;'>";
+        echo "<li data-emblem='".$emblem_index($ref)."' style='height: 60px; background-color: var(--color-surface-sunken);'>";
         echo "<p class='emblem-range'>{$century}00-{$century}99";
         echo $emblem_img($ref);
         echo "</p>";
@@ -249,7 +249,7 @@ foreach ($doc_classes as $c => $details) {
       foreach (all_partitions() as $partition) {  // all_partitions returns in sort order
         ++$century;
         $ref = isset($partition_assignments[$century]) ? $partition_assignments[$century] : null;
-        echo "<li data-emblem='".$emblem_index($ref)."' style='height: 60px; background-color: #f6f6f6;'>";
+        echo "<li data-emblem='".$emblem_index($ref)."' style='height: 60px; background-color: var(--color-surface-sunken);'>";
         echo "<p class='emblem-range'>";
         echo htmlspecialchars($partition, ENT_QUOTES, 'UTF-8');
         echo $emblem_img($ref);

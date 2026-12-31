@@ -51,6 +51,17 @@ div.page-div div.mselect {
 }
 div.kiosk > .block_buttons {
   grid-area: params;
+  max-width: 480px;
+}
+/* (Not the large stacked buttons .block_buttons usually means: a page's
+   Configure button, as on the Kiosk Dashboard) */
+div.kiosk > .block_buttons input[type=button] {
+  display: inline-block;
+  width: auto;
+  min-height: 0;
+  margin: var(--space-1) 0 0 0;
+  padding: 4px 14px;
+  font-size: var(--text-sm);
 }
 
 /* Preview: the kiosk page at 1920x1080, scaled to fit.  The wrapper is

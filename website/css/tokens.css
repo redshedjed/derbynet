@@ -110,6 +110,35 @@
   --tile-silver: #A3A8AF;  /* home menu: following the race */
   --tile-black: var(--scouting-ink);  /* home menu: about, log in / out */
 
+  /* ---- Tints and strong shades ----
+     The pale brand blue behind something chosen, current or informational
+     (a selected row, an info notice, a drop zone), and the darker shades a
+     colored button takes when pressed. */
+  --color-brand-tint: #E8EFF8;
+  --color-brand-tint-soft: #F3F7FC;    /* hovered rows; a lighter wash */
+  --color-brand-tint-strong: #DCE7F5;  /* pressed */
+  --color-brand-tint-border: #B9CCE4;
+  --color-danger-strong: #8F0E19;
+  --color-success-strong: #17602D;
+  /* Gold: "look here", without alarm (the round in progress, a planned time) */
+  --color-gold: #E8C65A;
+  --color-gold-bg: #FFF8E1;
+  --color-gold-line: #EAD9A0;
+  --color-gold-text: #8A6100;
+
+  /* ---- Racing ---- */
+  /* A heat's winner, wherever results show (Now Racing, Race Schedule,
+     Results by Racer) */
+  --color-winner: #E8A800;
+  --color-winner-bg: #FFF4CC;
+  /* The Race Schedule's two live heats */
+  --color-staging: #B8860B;       /* Now Staging */
+  --color-staging-deep: #8A6508;
+  --color-staging-bg: #FFF6D9;
+  --color-on-deck: #2E7D32;       /* On Deck */
+  --color-on-deck-deep: #1F5E23;
+  --color-on-deck-bg: #EAF6EB;
+
   /* ---- Layout ---- */
   --banner-height: 64px;  /* setup.css positions a box just under the banner */
   --tap-target: 44px;     /* minimum height for things people tap */

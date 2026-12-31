@@ -9,6 +9,12 @@ require_permission(SET_UP_PERMISSION);
 require_once('inc/import-csv.inc');
 
 class ImportAwards extends ImportCsvGenerator {
+  protected function intro() {
+    return "A spreadsheet with a row for each award: its name and type, and if it has"
+      ." one already, its winner's car number.  Once it's read, drag each field's"
+      ." label onto the column it's in.";
+  }
+
   protected function make_state_of_play_div() {
     try {
       $nawards = read_single_value("SELECT COUNT(*) FROM Awards", array());

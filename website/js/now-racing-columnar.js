@@ -44,7 +44,8 @@ class ResultAnimator {
 
   undoHeatResults() {
     $("div.lane div.heat_time").html("&nbsp;");
-    $("div.lane div.place").text("").css({background: 'transparent'});
+    $("div.lane div.place").text("").removeClass('shown');
+    $("div.lane div.racer-entry").removeClass('winner');
     this.reset();
   }
 
@@ -61,24 +62,20 @@ class ResultAnimator {
       let lane = heat_results[i].lane;
       let racer_entry_div = $("div.lane").eq(lane_to_column(lane)).find("div.racer-entry:first");
       let time_div = racer_entry_div.find("div.heat_time");
+      // The time flashes in (css/now-racing-columnar.css), and the place pops
+      // up over the car; the winner's lane turns gold
       time_div.text(Number.parseFloat(heat_results[i].time).toFixed(precision))
-        .css({'background-color': '#CE1126'});
-      let time_animation = new Promise(function(result) {
-        time_div.animate({'backgroundColor': '#E9E9E4'},
-                         300,
-                         function() { result(true); });
+        .addClass('flash');
+      racer_entry_div.find("div.place").text(heat_results[i].place).addClass('shown');
+      if (heat_results[i].place == 1) {
+        racer_entry_div.addClass('winner');
+      }
+      await new Promise(function(resolve) {
+        requestAnimationFrame(function() {
+          time_div.removeClass('flash');
+          setTimeout(resolve, 300);
+        });
       });
-      let place_div = racer_entry_div.find("div.place");
-      // Instead of text, it might look better to work up images for the place,
-      // with background shadow, etc., as needed.
-      place_div.text(i + 1)
-        .css({'background-color': 'white'});
-      let place_animation = new Promise(function(result) {
-        place_div.animate({'background-color': 'rgba(255,255,255,0.6)'},
-                          300,
-                          function() { result(true); });
-      });
-      await Promise.all([time_animation, place_animation]);
     }
     this.results_written = true;
 
@@ -270,8 +267,6 @@ function next_heat() {
         }, 500);
     });
 }
-
-$(function() { $("div.lane").css("width", g_column_width_exact); });
 
 $(function() {
     $('div.racer img').on('load', vcenter_image);

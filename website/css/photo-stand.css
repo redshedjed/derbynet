@@ -128,7 +128,8 @@ body.stand-kiosk #stand-preview-box {
 .stand-label {
   font-weight: var(--weight-semibold);
 }
-#stand-settings select {
+#stand-settings select,
+#stand-settings div.mselect {
   max-width: 100%;
 }
 
@@ -185,4 +186,19 @@ body.stand-kiosk #stand-preview-box {
 }
 .stand-barcode-grid figcaption {
   font-size: var(--text-sm, 0.9rem);
+}
+/* The settings' dropdowns (themed by js/mobile.js) as wide as their longest
+   choice, not the whole column */
+#stand-settings div.mselect {
+  flex: 1 1 auto;
+  min-width: 200px;
+  font-size: var(--text-base);
+}
+/* Racers / Cars, as two themed buttons side by side */
+.stand-choices {
+  display: flex;
+  gap: var(--space-2);
+}
+.stand-choices .mradio {
+  margin: 0;
 }

@@ -21,27 +21,57 @@ require_permission(SET_UP_PERMISSION);  // Administrator
 <meta http-equiv="Content-Type" content="text/html; charset=UTF-8"/>
 <title>Race History</title>
 <?php require('inc/stylesheet.inc'); ?>
-<script type="text/javascript" src="js/jquery.js"></script>
-<script type="text/javascript" src="js/jquery-migrate.js"></script>
-<script type="text/javascript">
-$(function() {
-    $("#lane-bias").on('click', function() {
-        let details = $("#lane-bias-details");
-        if (details.css("display") == "none") {
-          // Opening
-          $("#lane-bias-triangle").attr('src', 'img/triangle_south.png');
-          details.slideDown(200);
-        } else {
-          // Closing
-          $("#lane-bias-triangle").attr('src', 'img/triangle_east.png');
-          details.slideUp(200);
-        }
-      });
-  });
-</script>
 <style type="text/css">
+/* Lane bias: the verdict, then the figures behind it, opened on a click */
+details.lane-bias summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  cursor: pointer;
+  list-style: none;
+}
+details.lane-bias summary::-webkit-details-marker {
+  display: none;
+}
+details.lane-bias summary::before {
+  content: "";
+  flex: none;
+  width: 0.45em;
+  height: 0.45em;
+  border-right: 2px solid var(--color-text-muted);
+  border-bottom: 2px solid var(--color-text-muted);
+  transform: rotate(-45deg);
+  transition: transform 150ms ease;
+}
+details.lane-bias[open] summary::before {
+  transform: rotate(45deg);
+}
+details.lane-bias table {
+  margin: var(--space-3) 0 var(--space-2) 0;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+details.lane-bias table td {
+  text-align: right;
+  padding: var(--space-1) var(--space-3);
+  border-bottom: 1px solid var(--gray-200);
+}
+details.lane-bias table td:first-child {
+  text-align: left;
+  font-weight: var(--weight-semibold);
+}
+details.lane-bias p {
+  margin: var(--space-1) 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+.lane-bias-warning {
+  color: var(--color-danger);
+  font-weight: var(--weight-semibold);
+}
+
 /* Events timeline: each event is two rows, a small line with the heat and
-   time (event-identifier), then what happened (event-explanation). */
+   when (event-identifier), then what happened (event-explanation). */
 table.event-history {
   width: 100%;
   border-collapse: collapse;
@@ -49,41 +79,45 @@ table.event-history {
 table.event-history td {
   border: 0;
   text-align: left;
+  vertical-align: top;
   padding: 2px var(--space-3);
 }
 table.event-history tr.event-identifier td {
-  padding-top: var(--space-2);
+  padding-top: var(--space-3);
   border-top: 1px solid var(--gray-200);
   font-size: var(--text-sm);
   color: var(--color-text-muted);
 }
-table.event-history tr.event-explanation td {
-  padding-bottom: var(--space-2);
+table.event-history tr.event-identifier td:first-child:not(:empty) {
+  font-weight: var(--weight-semibold);
+  color: var(--color-brand);
 }
-table.event-history tr.event-explanation.first td,
-table.event-history tr.event-explanation.follow-on td {
-  border: 0;
+table.event-history tr.event-identifier td:nth-child(2) {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+/* (The third column, for a turnaround time, is always empty) */
+table.event-history tr.event-identifier td:nth-child(3) {
+  display: none;
+}
+table.event-history tr.event-explanation td {
+  padding-top: 0;
+  padding-bottom: var(--space-3);
 }
 table.event-history tr.event.irregular td {
   background: var(--color-danger-bg);
 }
-
-#lane-bias {
-  cursor: pointer;
+/* With ?debug: what the formatter made of each entry */
+.history-debug {
+  background: var(--gray-100);
 }
-#lane-bias-triangle {
-  vertical-align: middle;
-  margin-right: var(--space-2);
+.history-debug-error {
+  background: var(--color-danger-bg);
+  font-weight: var(--weight-semibold);
 }
-#lane-bias-details {
-  display: none;
-}
-#lane-bias-details table td {
-  text-align: right;
-  padding: 2px var(--space-3);
-}
-.lane-bias-warning {
-  color: var(--color-danger);
+.history-debug-note {
+  background: var(--color-warning-bg);
 }
 </style>
 </head>
@@ -97,35 +131,26 @@ $bias = lane_bias_analysis();
 <section class="card card-accent accent-after">
 <h2 class="card-title">Lane bias</h2>
 
-  <div id="lane-bias">
 <?php
   if (empty($bias)) {
-    echo "<p>There isn't enough evidence to assess lane bias.</p>";
+    echo "<p>There isn't enough evidence to assess lane bias.</p>\n";
   } else {
 ?>
-    <p id="lane-bias-summary">
-    <img id="lane-bias-triangle" src="img/triangle_east.png"/>
-    &nbsp;
-<?php
+  <details class="lane-bias">
+    <summary><?php
     if ($bias['biased']) {
-      echo "<b class='lane-bias-warning'>The track lanes appear to be biased, with 90% confidence.</b>";
+      echo "<span class='lane-bias-warning'>The track lanes appear to be biased, with 90% confidence.</span>";
     } else {
       echo "There is no evidence of significant lane bias.";
     }
+    ?></summary>
+    <table><?php lane_bias_analysis(true); ?></table>
+<?php
+    echo "    <p>F statistic is ".sprintf("%5.3f", $bias['f-statistic'])." with df1=".$bias['df1']." and df2=".$bias['df2']."</p>\n";
+    echo "    <p>Critical value for F statistic is ".sprintf("%5.3f", $bias['critical-value'])."</p>\n";
 ?>
-    </p>
-
-    <div id="lane-bias-details">
-
-      <table><?php lane_bias_analysis(true); ?></table>
-
-      <?php
-        echo "<p>F statistic is ".sprintf("%5.3f", $bias['f-statistic'])." with df1=".$bias['df1']." and df2=".$bias['df2']."</p>\n";
-        echo "<p>Critical value for F statistic is ".sprintf("%5.3f", $bias['critical-value'])."</p>\n";
-      ?>
-</div>
+  </details>
 <?php } ?>
-</div>
 </section>
 
 <section class="card card-accent accent-after">

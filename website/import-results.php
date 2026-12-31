@@ -7,6 +7,11 @@ require_permission(SET_UP_PERMISSION);
 require_once('inc/import-csv.inc');
 
 class ImportResults extends ImportCsvGenerator {
+  protected function intro() {
+    return 'Results exported from another race (Export Results, on Set-Up), to carry'
+      .' its heats and times over to this one.';
+  }
+
   protected function make_encoding_section() {
 ?>
   <div id="variations">

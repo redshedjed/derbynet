@@ -10,14 +10,14 @@
 
 /* The colors of the two heats that matter most right now */
 :root {
-  --od-staging: #B8860B;         /* Now Staging: gold */
-  --od-staging-deep: #8A6508;
-  --od-staging-bg: #FFF6D9;
-  --od-deck: #2E7D32;            /* On Deck: green */
-  --od-deck-deep: #1F5E23;
-  --od-deck-bg: #EAF6EB;
-  --od-winner: #E8A800;          /* a heat's winner, as on Now Racing */
-  --od-winner-bg: #FFF4CC;
+  --od-staging: var(--color-staging);           /* Now Staging: gold */
+  --od-staging-deep: var(--color-staging-deep);
+  --od-staging-bg: var(--color-staging-bg);
+  --od-deck: var(--color-on-deck);               /* On Deck: green */
+  --od-deck-deep: var(--color-on-deck-deep);
+  --od-deck-bg: var(--color-on-deck-bg);
+  --od-winner: var(--color-winner);          /* a heat's winner, as on Now Racing */
+  --od-winner-bg: var(--color-winner-bg);
 }
 
 .group_spacer {
@@ -347,7 +347,7 @@ p.race_start {
   font-size: var(--kiosk-text-sm);
   text-align: center;
   color: var(--color-brand-strong);
-  background: #E8EFF8;
+  background: var(--color-brand-tint);
   border-bottom: 1px solid var(--gray-200);
 }
 

@@ -120,7 +120,7 @@
   box-shadow: 0 1px 2px rgba(179, 18, 31, 0.3), 0 4px 12px rgba(179, 18, 31, 0.25);
 }
 .btn-danger:hover {
-  background-color: #8F0E19;
+  background-color: var(--color-danger-strong);
 }
 
 /* A "go" action: Start Race, Start Playlist */
@@ -130,7 +130,7 @@
   box-shadow: 0 1px 2px rgba(31, 122, 58, 0.3), 0 4px 12px rgba(31, 122, 58, 0.22);
 }
 .btn-success:hover {
-  background-color: #17602D;
+  background-color: var(--color-success-strong);
 }
 
 .btn-ghost {
@@ -228,11 +228,11 @@ tr.d0 td {                     /* check-in and others mark alternate rows d0 */
   margin: var(--space-3) 0;
   border-radius: var(--radius-lg);
   border-left: 6px solid var(--notice-edge, var(--color-brand));
-  background: var(--notice-bg, #E8EFF8);
+  background: var(--notice-bg, var(--color-brand-tint));
   color: var(--notice-text, var(--color-brand-strong));
   box-shadow: var(--shadow-sm);
 }
-.notice-info    { --notice-edge: var(--color-brand);   --notice-bg: #E8EFF8;                 --notice-text: var(--color-brand-strong); }
+.notice-info    { --notice-edge: var(--color-brand);   --notice-bg: var(--color-brand-tint);--notice-text: var(--color-brand-strong); }
 .notice-success { --notice-edge: var(--color-success); --notice-bg: var(--color-success-bg); --notice-text: var(--color-success); }
 .notice-warning { --notice-edge: var(--color-warning); --notice-bg: var(--color-warning-bg); --notice-text: var(--color-warning); }
 .notice-danger  { --notice-edge: var(--color-danger);  --notice-bg: var(--color-danger-bg);  --notice-text: var(--color-danger); }
@@ -261,7 +261,7 @@ tr.d0 td {                     /* check-in and others mark alternate rows d0 */
 .file_target:hover,
 .file_target.draghover {
   border-color: var(--color-brand);
-  background-color: #F5F8FC;
+  background-color: var(--color-brand-tint-soft);
   box-shadow: var(--shadow-card-hover);
 }
 .file_target input[type='file'] {
@@ -739,4 +739,38 @@ body.fill-page > .page-toolbar {
   .segmented > .current {
     padding: 0 var(--space-3);
   }
+}
+
+/* ---------------- A kiosk page's settings ----------------
+   The controls under a kiosk's page, on the Kiosk Dashboard and in the Scene
+   Editor (js/kiosk-parameters.js): one row each.
+   A page's own setting, e.g. "Standings for [Pack]" or "Confetti [On]", or a
+   tick box such as Show replays. */
+.kiosk-param-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-top: var(--space-2);
+}
+.kiosk-param-row label {
+  font-weight: var(--weight-semibold);
+}
+.kiosk-param-row label:has(input[type=checkbox]) {
+  font-weight: var(--weight-normal);
+}
+.kiosk-param-row div.mselect {
+  flex: 1;
+  min-width: 180px;
+}
+.kiosk-param-row div.flipswitch {
+  font-size: var(--text-base);
+}
+
+/* A wide table on a narrow screen: wrap it in <div class="table-scroll"> and it
+   scrolls sideways inside its card instead of pushing the page wider. */
+.table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }

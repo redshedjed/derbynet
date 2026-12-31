@@ -71,6 +71,9 @@ function process_polled_data(data) {
   }
   var pages = data['kiosk-pages'];
   var kiosks = data['kiosks'];
+  if (pages) {
+    g_kiosk_page_choices = pages;  // (for js/kiosk-parameters.js)
+  }
   if (data.hasOwnProperty('track-cameras')) {
     g_track_cameras = data['track-cameras'];
   }

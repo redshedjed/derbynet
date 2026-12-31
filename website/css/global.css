@@ -2,8 +2,8 @@
 
 /* (inc/asset-versions.inc can't reach these: after changing either file, change
    its number, for browsers holding an old copy) */
-@import url("tokens.css?v=2");
-@import url("components.css?v=2");
+@import url("tokens.css?v=3");
+@import url("components.css?v=4");
 
 body {
   font-size: 1em;
@@ -362,7 +362,7 @@ td, th {
 .block_buttons input.delete_button:not([disabled]):hover,
 .block_buttons input.btn-danger:not([disabled]):hover,
 .block_buttons a.btn-danger:not(.disabled):hover {
-  background-color: #8F0E19;
+  background-color: var(--color-danger-strong);
   box-shadow: 0 2px 4px rgba(179, 18, 31, 0.35), 0 8px 20px rgba(179, 18, 31, 0.3);
 }
 

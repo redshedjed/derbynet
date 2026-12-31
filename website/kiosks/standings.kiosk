@@ -37,9 +37,52 @@ table.main_table {
   padding: 0.7vh 1vw;
   line-height: 1.15;
 }
+/* No results yet for these standings: a card saying so, in place of the table */
+#standings-waiting {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: calc(100vh - var(--banner-height));
+  padding: 4vh 4vw;
+  box-sizing: border-box;
+}
+#standings-waiting.hidden {
+  display: none;
+}
+#standings-waiting .card {
+  max-width: 70vw;
+  margin: 0;
+  padding: 4vh 4vw;
+  text-align: center;
+}
+#standings-waiting .card-title {
+  font-size: var(--kiosk-text-xl);
+  margin: 0 0 1vh 0;
+}
+#standings-waiting p {
+  margin: 0;
+  font-size: var(--kiosk-text-base);
+  color: var(--color-text-muted);
+}
+/* Thin lines between rows only, as on the Now Racing table */
+.main_table th, .main_table td {
+  border: 0;
+}
+.main_table th {
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-weight: var(--weight-semibold);
+  color: var(--color-text-muted);
+  background: transparent;
+  border-bottom: max(2px, 0.25vh) solid var(--gray-300);
+}
+.main_table td {
+  background: var(--color-surface);
+  border-bottom: max(1px, 0.15vh) solid var(--gray-200);
+}
 /* This draws a divider line above the very first visible row, useful for scrolling */
-.main_table tr.first_visible {
-  border-top: 3px solid black;
+.main_table tr.first_visible td {
+  border-top: max(3px, 0.4vh) solid var(--color-brand);
 }
 </style>
 <script type="text/javascript" src="js/standings.js"></script>
@@ -53,6 +96,8 @@ table.main_table {
 var g_class_keys = <?php echo json_encode($class_keys); ?>;
 var g_rank_keys = <?php echo json_encode($rank_keys); ?>;
 var g_standings_catalog = <?php echo json_encode($oracle->standings_catalog()); ?>;
+// This kiosk's choice of standings, so the reveal can start straight away
+var g_kiosk_params = <?php echo json_encode((object) kiosk_parameters()); ?>;
 
 </script>
 </head>
@@ -61,6 +106,12 @@ var g_standings_catalog = <?php echo json_encode($oracle->standings_catalog()); 
 <table class="main_table">
 <?php    $oracle->write_standings_table();  ?>
 </table>
+<div id="standings-waiting" class="hidden">
+  <section class="card card-accent accent-after">
+    <h2 class="card-title">Standings are on their way</h2>
+    <p>They'll appear here once these racers have run their heats.</p>
+  </section>
+</div>
 <?php require('inc/ajax-failure.inc'); ?>
 </body>
 </html>

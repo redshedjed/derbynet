@@ -59,8 +59,10 @@ Live Camera page can show it.
 At the end of each heat, displays set to show replays play the replay over
 whatever they're showing: each track camera that's on, one after another.
 
-- **Which displays**: in the **Kiosk Editor**, tick **Show replays** for the
-  kiosk locations that should show them (the TV by the track, say).
+- **Which displays**: tick **Show replays** with a display's page, on the
+  **Kiosk Dashboard** (for that display now) or in the **Scene Editor** (for
+  each location in that scene, so a scene can turn replays on and off). The
+  display itself needs nothing set up.
 - **How long, how many times, how fast**: the Race Dashboard's **Replay
   Settings**: the replay's length in seconds (down to half a second), how many
   times it plays, and its speed.

@@ -104,6 +104,19 @@ function find_by_classid(classes, classid) {
   }
 }
 
+// Whether the current heat has racers but no times yet (from the timer or by
+// hand), and its name: Next Heat asks before leaving such a heat unraced.
+var g_current_heat_unraced = false;
+var g_current_heat_label = '';
+function note_current_heat_results(json) {
+  var racers = json.racers || [];
+  var current = json['current-heat'] || {};
+  g_current_heat_unraced = racers.length > 0 && current.heat > 0 &&
+      !racers.some(r => r.finishtime || r.finishplace > 0);
+  g_current_heat_label = current.heat > 0
+      ? (current.class ? current.class + ', ' : '') + 'Heat ' + current.heat : '';
+}
+
 function update_for_last_heat(json) {
   var rerun_type = json['last-heat'];
   var button = $("#rerun-button");
@@ -697,6 +710,7 @@ function process_coordinator_poll_json(json) {
   $("#now-racing-group-buttons").empty();
   update_for_current_round(json['current-heat']);
   update_for_last_heat(json);
+  note_current_heat_results(json);
   update_heat_arrows(json);
 
   $("#start_race_button_div").toggleClass('hidden',

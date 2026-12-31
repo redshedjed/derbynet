@@ -25,75 +25,71 @@
 
 var g_kiosk_page_handlers = {};
 
+// The kiosk pages, [{brief:, full:}], for a page's controls that name another
+// page (Please Check In's "then show"): set by the Kiosk Dashboard (from its
+// poll) and the Scene Editor.
+var g_kiosk_page_choices = [];
+
+// Settings any page can have, each a tick box below the page's own controls:
+// [key, label, pages that don't offer it].  Show replays plays the track
+// cameras' replays over the page at the end of each heat (inc/replay-kiosk.inc);
+// it's set here, with the page, so a scene can turn replays on and off.
+var k_common_kiosk_settings = [
+  ['wifi_qr', 'Show Wi-Fi QR codes', ['kiosks/join-wifi.kiosk', 'kiosks/photo-stand.kiosk']],
+  ['next_round', 'Show next round', ['kiosks/photo-stand.kiosk']],
+  ['replays', 'Show replays', ['kiosks/photo-stand.kiosk']]
+];
+
 // Adds the controls for a kiosk showing page: the page's own (its handler's
-// decorate, if it has one), then "Show Wi-Fi QR codes", which every page has
-// but Join Wi-Fi (which is those codes) and the photo stand (a station), and
-// "Show next round", which every page but the photo stand has.
+// decorate, if it has one), then the common settings above.
 // Used by the Kiosk Dashboard and the Scene Editor.  kiosk is passed on to
 // the page's handler (the Kiosk Dashboard's kiosk; none in the Scene Editor).
-var k_pages_without_wifi_qr = ['kiosks/join-wifi.kiosk', 'kiosks/photo-stand.kiosk'];
-var k_pages_without_next_round = ['kiosks/photo-stand.kiosk'];
 function decorate_kiosk_page(page, kiosk_div, parameters, callback, kiosk) {
   page = (page || '').replace(/\\/g, '/');
   parameters = parameters || {};
-  var wifi_qr = !!parameters.wifi_qr;
-  var next_round = !!parameters.next_round;
   // A page's own controls often send just their own settings: keep the
-  // Wi-Fi and next round choices with them
-  var with_wifi_qr = function(new_params) {
+  // common ones with them
+  var with_common = function(new_params) {
     var p = Object.assign({}, new_params);
-    if (wifi_qr) {
-      p.wifi_qr = true;
-    } else {
-      delete p.wifi_qr;
-    }
-    if (next_round) {
-      p.next_round = true;
-    } else {
-      delete p.next_round;
-    }
+    k_common_kiosk_settings.forEach(function(setting) {
+      if (parameters[setting[0]]) {
+        p[setting[0]] = true;
+      } else {
+        delete p[setting[0]];
+      }
+    });
     return p;
   };
   var handler = g_kiosk_page_handlers[page];
   if (handler && handler.decorate) {
     handler.decorate(kiosk_div, parameters,
-                     function(new_params) { callback(with_wifi_qr(new_params)); },
+                     function(new_params) { callback(with_common(new_params)); },
                      kiosk);
   }
-  if (page && k_pages_without_wifi_qr.indexOf(page) < 0) {
-    $("<div class='kiosk-param-row kiosk-wifi-qr-row'/>")
+  if (!page) {
+    return;
+  }
+  k_common_kiosk_settings.forEach(function(setting) {
+    var key = setting[0];
+    if (setting[2].indexOf(page) >= 0) {
+      return;
+    }
+    $("<div class='kiosk-param-row'/>").addClass('kiosk-' + key.replace('_', '-') + '-row')
       .append($("<label/>")
               .append($("<input type='checkbox'/>")
-                      .prop('checked', wifi_qr)
+                      .prop('checked', !!parameters[key])
                       .on('change', function() {
                         var p = Object.assign({}, parameters);
                         if (this.checked) {
-                          p.wifi_qr = true;
+                          p[key] = true;
                         } else {
-                          delete p.wifi_qr;
+                          delete p[key];
                         }
                         callback(p);
                       }))
-              .append(document.createTextNode(' Show Wi-Fi QR codes')))
+              .append(document.createTextNode(' ' + setting[1])))
       .appendTo(kiosk_div);
-  }
-  if (page && k_pages_without_next_round.indexOf(page) < 0) {
-    $("<div class='kiosk-param-row kiosk-next-round-row'/>")
-      .append($("<label/>")
-              .append($("<input type='checkbox'/>")
-                      .prop('checked', next_round)
-                      .on('change', function() {
-                        var p = Object.assign({}, parameters);
-                        if (this.checked) {
-                          p.next_round = true;
-                        } else {
-                          delete p.next_round;
-                        }
-                        callback(p);
-                      }))
-              .append(document.createTextNode(' Show next round')))
-      .appendTo(kiosk_div);
-  }
+  });
 }
 
 
@@ -159,15 +155,58 @@ function show_config_please_check_in(event) {
   populate_classids(event.data.parameters);
   show_modal("#config_classes_modal", function(ev) {
     close_modal("#config_classes_modal");
-    event.data.callback({classids: compute_classids()});
+    var p = {classids: compute_classids()};
+    if (event.data.parameters.then) {
+      p.then = event.data.parameters.then;
+    }
+    event.data.callback(p);
     return false;
   });
 }
 
+// Pages that make no sense to switch to once everyone's checked in
+var k_not_then_pages = ['kiosks/please-check-in.kiosk', 'kiosks/identify.kiosk',
+                        'kiosks/photo-stand.kiosk'];
+
+// "When all are in": stay, or switch this display to another page (the
+// page's 'then' parameter; kiosks/please-check-in.kiosk does the switching)
+function decorate_check_in_then(kiosk_div, parameters, callback) {
+  var id = 'check-in-then-' + Math.floor(Math.random() * 100000);
+  var row = $("<div class='kiosk-param-row kiosk-then-row'/>").appendTo(kiosk_div);
+  row.append($("<label/>").attr('for', id).text('When all are in'));
+  var select = $("<select/>").attr('id', id).appendTo(row);
+  select.append($("<option value=''/>").text('Stay on this page'));
+  var then = (parameters.then || '').replace(/\\/g, '/');
+  var found = then == '';
+  g_kiosk_page_choices.forEach(function(choice) {
+    var full = choice.full.replace(/\\/g, '/');
+    if (k_not_then_pages.indexOf(full) >= 0) {
+      return;
+    }
+    found = found || full == then;
+    select.append($("<option/>").val(full).text('Switch to ' + choice.brief));
+  });
+  if (!found) {
+    select.append($("<option/>").val(then).text('Switch to ' + then));  // (a page since removed)
+  }
+  select.val(then);
+  select.on('change', function() {
+    var p = Object.assign({}, parameters);
+    if (select.val()) {
+      p.then = select.val();
+    } else {
+      delete p.then;
+    }
+    callback(p);
+  });
+  mobile_select(select);
+}
+
 g_kiosk_page_handlers['kiosks/please-check-in.kiosk'] = {
-  // Parameters: {classids: [ classid, ... ] }
+  // Parameters: {classids: [ classid, ... ], then: (a kiosk page, or none) }
   decorate: function(kiosk_div, parameters, callback) {
     decorate_please_check_in(kiosk_div, parameters, callback);
+    decorate_check_in_then(kiosk_div, parameters, callback);
   }
 };
 

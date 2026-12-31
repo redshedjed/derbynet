@@ -42,17 +42,20 @@ if (g_number_of_lanes == 0) {
 }
 var g_linger_ms = <?php echo $linger_ms; ?>;
 
-var g_column_width_exact = $(window).width() / (g_number_of_lanes == 0 ? 1 : g_number_of_lanes);
+// Each lane's card: the width, less a gap of 1% of it between cards and at
+// the sides (css/now-racing-columnar.css)
+var g_column_width_exact = (0.99 * $(window).width()) / (g_number_of_lanes == 0 ? 1 : g_number_of_lanes)
+    - 0.01 * $(window).width();
 var g_column_width = Math.round(g_column_width_exact);
 
-// 29vh (div.car) - 5vh (div.number, the car number)
+// 28.5vh (div.car) - 4.5vh (div.number, the car number)
 var g_car_photo_height = Math.floor(1 + 0.24 * $(window).height());
-// 38vh (div.racer) - 4vh (div.name)
+// 38.5vh (div.racer) - 4.5vh (div.name)
 var g_racer_photo_height = Math.floor(1 + 0.34 * $(window).height());
 
 $(function() {
   for (lane = 1; lane <= g_number_of_lanes; ++lane) {
-    $("div.lane").eq(lane_to_column(lane)).find("div.lane_number").text(lane);
+    $("div.lane").eq(lane_to_column(lane)).find("div.lane_number .lane-chip").text(lane);
   }
 });
 </script>
@@ -67,7 +70,7 @@ $now_running = get_running_round();
 for ($lane = 1; $lane <= $nlanes; ++$lane) {
 ?>
   <div class="lane">
-      <div class="lane_number <?php echo $lane_colors[lane_to_column($lane)]; ?>_solid_color">X</div>
+      <div class="lane_number"><span class="lane-chip <?php echo $lane_colors[lane_to_column($lane)]; ?>_solid_color">X</span></div>
       <div class="rollable">
 <?php  // Don't be fooled -- this is just the initial, empty racer-entry for each lane.
        // Real content is created by javascript code dynamically. ?> 

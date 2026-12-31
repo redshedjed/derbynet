@@ -12,9 +12,8 @@ div#state-of-play {
   margin: 0 0 var(--space-3) 0;
   border-left: 6px solid var(--color-brand);
   border-radius: var(--radius-lg);
-  background: #E8EFF8;
+  background: var(--color-brand-tint);
   color: var(--color-brand-strong);
-  box-shadow: var(--shadow-sm);
 }
 #state-of-play label {
   font-weight: var(--weight-semibold);
@@ -23,14 +22,39 @@ div#state-of-play {
   width: 10em;
 }
 
-/* Encoding, and which worksheet of a spreadsheet */
+/* What the page imports */
+.import-intro {
+  margin: 0 0 var(--space-3) 0;
+  color: var(--color-text-muted);
+}
+
+/* Encoding, which worksheet of a spreadsheet, and (Import Roster) what the
+   roster and its parts are called */
 div#variations {
   display: flex;
   flex-wrap: wrap;
-  justify-content: flex-end;
+  justify-content: flex-start;
   align-items: center;
   gap: var(--space-2) var(--space-5);
   margin: 0 0 var(--space-3) 0;
+}
+#encoding, #sheet {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+#encoding:empty, #sheet:empty {
+  display: none;
+}
+#variations .relabel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-2);
+}
+#variations .relabel input[type='text'] {
+  width: 9em;
+  margin-right: var(--space-3);
 }
 #variations:empty {
   display: none;
@@ -131,7 +155,7 @@ div#variations {
 .label_target_hover,
 .fields .fields_target_hover,
 .fields_target_hover {
-  background-color: #E8EFF8;
+  background-color: var(--color-brand-tint);
   border-color: var(--color-brand);
 }
 

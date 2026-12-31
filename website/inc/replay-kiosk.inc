@@ -1,7 +1,8 @@
 <?php
-// The layer for a kiosk whose location (Kiosk Editor) shows replays, or that
-// streams track cameras (assigned on the Kiosk Dashboard).  Included by kiosk.php; $g_kiosk_address and $kpage come
-// from there.
+// The layer for a kiosk whose page has Show replays ticked (Kiosk Dashboard,
+// or the scene), or that streams track cameras (assigned on the Kiosk
+// Dashboard).  Included by kiosk.php; $g_kiosk_address and $kpage come from
+// there.
 //
 // The kiosk's own page (Now Racing, Live Camera, Standings...) fills the
 // window in a frame, as kiosk.php?address=...&inner=1, and changes with
@@ -60,7 +61,6 @@ var g_replay_kiosk = {
 <script type="text/javascript" src="js/replay-display.js"></script>
 </head>
 <body>
-  <div id="fps" class="hidden"></div>
   <iframe id="interior" class="full-window"></iframe>
   <div id="playback-background" class="hidden full-window">
     <canvas id="playback" class="full-window"></canvas>

@@ -5,6 +5,12 @@
   gap: var(--space-2);
   margin: 0 0 var(--space-3) 0;
 }
+/* The day picker shrinks to fit a phone (its choices are long dates) */
+.race-report .rr-date select {
+  min-width: 0;
+  max-width: 100%;
+  flex: 0 1 auto;
+}
 .race-report .rr-dateline {
   margin: 0 0 var(--space-3) 0;
   font-weight: var(--weight-semibold);
@@ -56,9 +62,6 @@
   margin: 0 0 var(--space-3) 0;
   font-size: var(--text-sm);
   color: var(--color-text-muted);
-}
-.race-report .rr-table-wrap {
-  overflow-x: auto;
 }
 .race-report table.rr-table {
   width: 100%;

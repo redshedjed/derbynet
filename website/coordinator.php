@@ -204,6 +204,7 @@ $warn_no_timer = warn_no_timer();
 <div id='replay_settings_modal' class="modal_dialog hidden block_buttons">
   <form>
     <input type="hidden" name="action" value="settings.write"/>
+    <h3>Replay Settings</h3>
     <label for="replay-skipback">Duration of replay, in seconds:</label>
     <!-- Value in milliseconds, must match as a string -->
     <select id="replay-skipback" name="replay-skipback">
@@ -239,7 +240,7 @@ $warn_no_timer = warn_no_timer();
         <option value="75">0.75x</option>
         <option value="100">1x</option>
     </select>
-    <input type="submit" value="Submit"/>
+    <input type="submit" value="Save"/>
     <input type="button" value="Cancel"
       onclick='close_modal("#replay_settings_modal");'/>
   </form>
@@ -291,6 +292,20 @@ $warn_no_timer = warn_no_timer();
     <input type="submit" value="Submit"/>
     <input type="button" value="Cancel"
       onclick='g_new_round_modal_open = false; close_modal("#new-round-modal");'/>
+  </form>
+</div>
+
+<div id='skip_unraced_modal' class="modal_dialog hidden block_buttons">
+  <h3>This heat has no results</h3>
+  <p><span id="skip_unraced_heat">This heat</span> has no times: none came from the
+    timer and none were entered by hand.  If you move on, it stays unraced, and
+    its racers get no result for it until it is run.</p>
+  <form>
+    <input type="button" class="btn btn-primary" value="Enter Times by Hand"
+      onclick='close_modal("#skip_unraced_modal"); on_manual_results_button_click(false);'/>
+    <input type="submit" class="btn btn-danger" value="Skip Without Results"/>
+    <input type="button" value="Cancel"
+      onclick='close_modal("#skip_unraced_modal");'/>
   </form>
 </div>
 

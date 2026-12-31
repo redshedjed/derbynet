@@ -34,3 +34,24 @@ img.kiosk-photo {
   border-radius: max(3px, 0.5vh);
   background: var(--color-surface, white);
 }
+
+/* A lane number, in a chip of the lane's color (lane-colors.css; :where
+   keeps the gray here weaker than those colors): the Now Racing screens */
+.lane-chip {
+  display: inline-block;
+  font-size: 80%;
+  min-width: 1.5em;
+  line-height: 1.5em;
+  border-radius: var(--radius-lg);
+  font-weight: var(--weight-semibold);
+  text-align: center;
+}
+:where(.lane-chip) {
+  background-color: var(--gray-100);
+  color: var(--color-text);
+}
+.lane-chip.blue_solid_color, .lane-chip.green_solid_color,
+.lane-chip.orange_solid_color, .lane-chip.purple_solid_color,
+.lane-chip.red_solid_color {
+  color: white;
+}

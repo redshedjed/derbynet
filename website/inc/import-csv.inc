@@ -41,19 +41,18 @@ class ImportCsvGenerator {
   protected function make_encoding_section() {
 ?>
   <div id="variations">
-    &nbsp;
-    <div id="encoding">
+    <div id="encoding"></div>
+    <div id="sheet"></div>
     <?php $this->make_relabeling_section(); ?>
-    </div>
-
-    <div id="sheet">
-    </div>
   </div>
 <?php
   }
 
   // Override as needed
   protected function make_relabeling_section() {}
+
+  // What the page imports, said above the file area
+  protected function intro() { return ''; }
 
   protected function make_import_button($button_label) {
 ?>
@@ -112,7 +111,11 @@ class ImportCsvGenerator {
     // top of the entire #file_target.
 ?>
 <div class="page-content import_csv">
-  <div id="top_matter">
+  <section id="top_matter" class="card card-accent accent-before">
+    <h2 class="card-title">Choose a spreadsheet</h2>
+<?php if ($this->intro() !== '') { ?>
+    <p class="import-intro"><?php echo $this->intro(); ?></p>
+<?php } ?>
     <?php $this->make_state_of_play_div(); ?>
 
     <?php $this->make_encoding_section(); ?>
@@ -131,7 +134,7 @@ class ImportCsvGenerator {
       </label>
     </div>
 
-  </div><!-- top_matter -->
+  </section><!-- top_matter -->
 
   <?php $this->make_column_labels($labels); ?>
 

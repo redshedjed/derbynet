@@ -5,7 +5,7 @@ $debug_history_entries = false;
 function EmitErrorRow($msg) {
   global $debug_history_entries;
   if ($debug_history_entries) {
-    echo "<tr><td colspan='3' style='background: #ffaaaa; font-weight: bold;'>$msg</td></tr>";
+    echo "<tr><td colspan='3' class='history-debug history-debug-error'>$msg</td></tr>";
   }
 }
 
@@ -32,7 +32,7 @@ class SimulatedSqliteTable {
     }
     if (false && !array_is_list($this->_entries)) {  // TODO
       EmitErrorRow("InsertWithId notices we're not a list: ".$this->_idcol);
-      echo "<tr><td colspan='3' style='background: #ffff99;'>InsertWithId after appending:<br/>"
+      echo "<tr><td colspan='3' class='history-debug history-debug-note'>InsertWithId after appending:<br/>"
         .$this->DumpEntries()
         ."</td></tr>";
     }
@@ -46,7 +46,7 @@ class SimulatedSqliteTable {
       }
       $this->_entries[] = $v;
       if (false && !array_is_list($this->_entries)) {
-        echo "<tr><td colspan='3' style='background: #ffff99;'>InsertWithId after appending:<br/>"
+        echo "<tr><td colspan='3' class='history-debug history-debug-note'>InsertWithId after appending:<br/>"
           .$this->DumpEntries()
           ."</td></tr>";  // TODO
       }
@@ -142,6 +142,18 @@ class SimulatedSqliteTable {
 }
 
 class HistoryActionFormatter {
+  // (Declared, as PHP 8.2 wants: it warns about properties made on the fly)
+  private $_racers;
+  private $_classes;
+  private $_ranks;
+  private $_partitions;
+  private $_rounds;
+  private $_settings;
+  private $_roundid;
+  private $_heat;
+  private $_action;
+  private $_action_string;
+
   public function __construct() {
     $this->_racers = new SimulatedSqliteTable('racerid');
     $this->_classes = new SimulatedSqliteTable('classid');
@@ -257,7 +269,7 @@ class HistoryActionFormatter {
   private function EffectOnlyRow() {
     global $debug_history_entries;
     if ($debug_history_entries) {
-      echo "<tr><td colspan='3' style='background: #dddddd;'>Processed <b>".$this->_action_string."</b></td></tr>\n";
+      echo "<tr><td colspan='3' class='history-debug'>Processed <b>".$this->_action_string."</b></td></tr>\n";
     }
   }
 
@@ -620,7 +632,7 @@ class HistoryActionFormatter {
     }
 
     if ($debug_history_entries) {
-      return "<div style='background: #ffaaaa; font-weight: bold;'>Unformatted: ".$this->_action_string."</div>";
+      return "<div class='history-debug history-debug-error'>Unformatted: ".$this->_action_string."</div>";
     }
     return "";
   }

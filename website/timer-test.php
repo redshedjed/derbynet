@@ -95,6 +95,7 @@ $(function() {
   <input type="hidden" id="unused-lane-mask" name="unused-lane-mask"
            value="<?php echo read_raceinfo('tt-mask', read_raceinfo('unused-lane-mask', 0)); ?>"/>
 
+  <div class="table-scroll">
   <table id="lanes">
     <tr><th>Lane</th>
         <th>Occupied?</th>
@@ -102,6 +103,7 @@ $(function() {
         <th>Place</th>
     </tr>
   </table>
+  </div>
 
   <div id="start_race_button_div" class="block_buttons hidden">
     <input type="button" value="Start Race" onclick="handle_start_race_button()"/>

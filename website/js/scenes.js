@@ -52,6 +52,7 @@ function rebuild_scenes_selector() {
 }
 
 function rebuild_scenes_page() {
+  g_kiosk_page_choices = g_all_pages;  // (for js/kiosk-parameters.js)
   rebuild_kiosk_divs(g_all_scene_kiosk_names, g_all_pages);
   rebuild_scenes_selector();
 }

@@ -90,7 +90,13 @@ function show_stand_settings() {
   let s = g_stand.settings;
   $("#stand-managed-text").text(describe_stand_settings());
   $("input[name=stand-repo][value=" + s.repo + "]").prop('checked', true);
+  if (typeof mobile_radio_refresh == 'function') {
+    mobile_radio_refresh($("input[name=stand-repo]"));
+  }
   $("#stand-when").val(s.when);
+  if (typeof mobile_select_refresh == 'function') {
+    mobile_select_refresh($("#stand-when"));  // (themed by js/mobile.js)
+  }
   $("#stand-checkin").prop('checked', s.checkin);
   $("#stand-autocrop").prop('checked', s.autocrop);
   $("#stand-speak").prop('checked', s.speak);

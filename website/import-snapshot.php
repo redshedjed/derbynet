@@ -27,6 +27,10 @@ require_permission(SET_UP_PERMISSION);
    <b>deletes</b> all the data that's currently in the database.</p>
 
 <form id="upload-form">
+<section class="card card-accent accent-before">
+  <h2 class="card-title">Choose a snapshot</h2>
+  <p class="import-intro">A database snapshot made with <b>Export Database</b> (System
+    Info): every racer, result, award and setting, as they were.</p>
   <input type="hidden" name="action" value="snapshot.put"/>
   <div class="file_target">
     <input type="file" id="snapshot_file" name="snapshot"/>
@@ -42,6 +46,7 @@ require_permission(SET_UP_PERMISSION);
 <div class="block_buttons">
   <input type="submit" id="submit-snapshot" class="btn-danger" value="Import Database"/>
 </div>
+</section>
 
 </form>
 </div>

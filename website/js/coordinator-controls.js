@@ -71,6 +71,22 @@ function handle_close_round_button() {
 
 function handle_skip_heat_button() {
     if ($("#skip_heat_button").hasClass('disabled')) return;  // no heat after this one
+    // Moving on from a heat with no times leaves it unraced: say so first,
+    // and offer to enter its times by hand.  (Next Round only shows once the
+    // round's heats are all run.)
+    if (!$("#skip_heat_button").hasClass('next-round') && g_current_heat_unraced) {
+      $("#skip_unraced_heat").text(g_current_heat_label || 'This heat');
+      show_modal("#skip_unraced_modal", function(event) {
+        close_modal("#skip_unraced_modal");
+        skip_to_next_heat();
+        return false;
+      });
+      return;
+    }
+    skip_to_next_heat();
+}
+
+function skip_to_next_heat() {
     $.ajax(g_action_url,
            {type: 'POST',
             data: {action: 'heat.select',

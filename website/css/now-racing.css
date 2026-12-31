@@ -47,39 +47,19 @@ table {
     font-weight: var(--weight-semibold);
 }
 
-/* The lane number, in a chip of the lane's color (lane-colors.css; :where
-   keeps the gray here weaker than those colors) */
-.lane-chip {
-    display: inline-block;
-    font-size: 80%;
-    min-width: 1.5em;
-    line-height: 1.5em;
-    border-radius: var(--radius-lg);
-    font-weight: var(--weight-semibold);
-}
-:where(.lane-chip) {
-    background-color: var(--gray-100);
-    color: var(--color-text);
-}
-.lane-chip.blue_solid_color, .lane-chip.green_solid_color,
-.lane-chip.orange_solid_color, .lane-chip.purple_solid_color,
-.lane-chip.red_solid_color {
-    color: white;
-}
-
 /* The heat winner (or winners, in a tie) */
 #main-table tr.winner td {
-    background-color: #FFF4CC;
+    background-color: var(--color-winner-bg);
 }
 #main-table tr.winner td:first-child {
-    box-shadow: inset max(8px, 0.8vw) 0 0 #E8A800;
+    box-shadow: inset max(8px, 0.8vw) 0 0 var(--color-winner);
 }
 #main-table tr.winner td.place span {
     display: inline-block;
     min-width: 1.3em;
     line-height: 1.3em;
     border-radius: var(--radius-pill);
-    background-color: #E8A800;
+    background-color: var(--color-winner);
     color: var(--color-text);
     font-weight: bold;
 }

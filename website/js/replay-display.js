@@ -1,17 +1,17 @@
 'use strict';
 
-// The replay display (replay.php).  It shows a kiosk page full-screen,
-// records the track all the time, and when a heat finishes slides the replay
-// in over the page, then back out.
+// The replay layer over a kiosk (inc/replay-kiosk.inc), for a kiosk whose page
+// has Show replays ticked (Kiosk Dashboard, or the scene), or that streams
+// track cameras.  It shows the kiosk's page full-screen, records the track all
+// the time, and when a heat finishes slides the replay in over the page, then
+// back out.  Nothing is set up on the kiosk itself.
 //
-// What it records, chosen on its setup screen:
-//   - a camera on this computer, or
-//   - "Track cameras": every track camera switched on in Settings > Cameras
-//     (each a kiosk's camera, assigned on the Kiosk Dashboard), played one
-//     after another in that order, each with any tuning of its own.
+// What it records: every track camera switched on in Settings > Cameras (a
+// kiosk's camera, assigned on the Kiosk Dashboard, or a network camera),
+// played one after another in that order, each with any tuning of its own.
 //
-// Assumes message-poller.js, viewer-signaling.js, camera-source.js,
-// replay-recorder.js and screenfull.
+// Assumes message-poller.js, viewer-signaling.js, network-camera.js,
+// track-camera.js and replay-recorder.js.
 //
 // Commands from the server (see inc/replay.inc):
 //   START <heat>                          a heat is staged
@@ -39,11 +39,9 @@ var g_replay = {
   replayed_by_timer: false,
   seq: -1,                // Last command seen; -1 until the first poll
 
-  mode: 'local',          // 'local' or 'track'
-  local: null,            // ReplayRecorder for this computer's camera
   cameras: [],            // Track cameras from the server, in replay order:
                           //   {name, skipback, showings, rate}
-  track: {},              // camera name => {remote, recorder, tile}
+  track: {},              // camera name => {remote, recorder, network}
 };
 
 function set_replay_state(state, why) {
@@ -59,10 +57,6 @@ function clear_replay_timer() {
 // The recordings a replay plays, in order, each with its tuning.
 function replay_lineup() {
   let o = g_replay.options;
-  if (g_replay.mode == 'local') {
-    return g_replay.local ? [{name: '', recorder: g_replay.local,
-                              showings: o.showings, rate: o.rate}] : [];
-  }
   let lineup = [];
   g_replay.cameras.forEach(function(cam) {
     let entry = g_replay.track[cam.name];
@@ -75,7 +69,7 @@ function replay_lineup() {
 }
 
 function all_recorders() {
-  let recorders = g_replay.local ? [g_replay.local] : [];
+  let recorders = [];
   for (let name in g_replay.track) {
     if (g_replay.track[name].recorder) {
       recorders.push(g_replay.track[name].recorder);
@@ -91,9 +85,6 @@ function length_for_camera(name) {
 }
 
 function apply_lengths() {
-  if (g_replay.local) {
-    g_replay.local.set_length(g_replay.options.length);
-  }
   for (let name in g_replay.track) {
     if (g_replay.track[name].recorder) {
       g_replay.track[name].recorder.set_length(length_for_camera(name));
@@ -172,7 +163,7 @@ function handle_replay_message(cmdline) {
   }
 }
 
-// Freezes the recordings now, and shows them after the kiosk's delay (if any).
+// Freezes the recordings now, and shows them.
 function trigger_replay(why) {
   clear_replay_timer();
   if (g_replay.state == 'playing') {
@@ -186,15 +177,7 @@ function trigger_replay(why) {
   }
   all_recorders().forEach(function(r) { r.stop(); });
   set_replay_state('playing', why);
-  // replay.php's setup screen can hold the replay back a little; a kiosk
-  // doesn't.
-  let delay = $("#delay").length > 0 ? $("#delay")[0].valueAsNumber * 1000 : 0;
-  setTimeout(show_replay, delay > 0 ? delay : 0);
-}
-
-// For the click shield's right-click: replay what's just been recorded.
-function on_replay() {
-  trigger_replay('by hand');
+  show_replay();
 }
 
 function show_replay() {
@@ -231,13 +214,10 @@ function announce_to_interior(msg) {
 
 // ---------------- Checking in, and listening for commands ----------------
 
-// What this display calls itself on Settings > Cameras: as a kiosk, its
-// location's name; otherwise, the kiosk address it was opened with, if any.
-var g_display_name = window.g_replay_kiosk ? g_replay_kiosk.name
-    : (new URLSearchParams(window.location.search).get('address') || 'Replay display');
-// As a kiosk, kiosk-<address>: what the Kiosk Dashboard knows it by
-var g_client_id = window.g_replay_kiosk ? 'kiosk-' + g_replay_kiosk.address
-                                        : tab_id_string('display-');
+// What this display calls itself on Settings > Cameras: its location's name
+var g_display_name = g_replay_kiosk.name;
+// kiosk-<address>: what the Kiosk Dashboard knows it by
+var g_client_id = 'kiosk-' + g_replay_kiosk.address;
 
 // A command from polling: each is handled once, in order.
 function take_command(seq, cmd) {
@@ -252,18 +232,14 @@ function take_command(seq, cmd) {
 
 function display_status() {
   let parts = [g_replay.state];
-  if (g_replay.mode == 'local') {
-    parts.push(g_replay.local ? "this computer's camera" : 'no camera');
-  } else {
-    g_replay.cameras.forEach(function(cam) {
-      let entry = g_replay.track[cam.name];
-      // (The display's own webcam has no remote connection to check.)
-      let ok = entry && entry.recorder && (!entry.remote || entry.remote.connected());
-      parts.push(cam.name + (ok ? ' ok' : ' waiting'));
-    });
-    if (g_replay.cameras.length == 0) {
-      parts.push('no track cameras');
-    }
+  g_replay.cameras.forEach(function(cam) {
+    let entry = g_replay.track[cam.name];
+    // (The display's own webcam has no remote connection to check.)
+    let ok = entry && entry.recorder && (!entry.remote || entry.remote.connected());
+    parts.push(cam.name + (ok ? ' ok' : ' waiting'));
+  });
+  if (g_replay.cameras.length == 0) {
+    parts.push('no track cameras');
   }
   return parts.join(', ');
 }
@@ -313,41 +289,10 @@ function listen_for_replay_messages() {
   poll_once_for_replay();
 }
 
-// ---------------- This computer's camera ----------------
-
-function use_local_stream(stream) {
-  leave_track_mode();
-  if (g_replay.local) {
-    g_replay.local.close();
-  }
-  g_replay.local = new ReplayRecorder(stream, {length_ms: g_replay.options.length});
-  // If a replay is showing, recording starts when it's over.
-  if (g_replay.state != 'playing') {
-    g_replay.local.start();
-  }
-}
-
 // ---------------- Track cameras ----------------
 
-function enter_track_mode() {
-  g_replay.mode = 'track';
-  if (g_replay.local) {
-    g_replay.local.close();
-    g_replay.local = null;
-  }
-  $("#preview").addClass('hidden');
-  $("#track-previews").removeClass('hidden');
-  sync_track_cameras();
-}
-
-function leave_track_mode() {
-  g_replay.mode = 'local';
-  for (let name in g_replay.track) {
-    disconnect_track_camera(name);
-  }
-  $("#preview").removeClass('hidden');
-  $("#track-previews").addClass('hidden');
-}
+// Recording starts once replays are listened for (see below)
+var g_replaying = false;
 
 function disconnect_track_camera(name) {
   let entry = g_replay.track[name];
@@ -357,14 +302,13 @@ function disconnect_track_camera(name) {
   if (entry.recorder) {
     entry.recorder.close();
   }
-  entry.tile.remove();
   delete g_replay.track[name];
 }
 
 // Connects to the track cameras that are switched on, and lets go of any
 // that aren't any more.
 function sync_track_cameras() {
-  if (g_replay.mode != 'track') {
+  if (!g_replaying) {
     return;
   }
   let wanted = g_replay.cameras.map(function(cam) { return cam.name; });
@@ -381,21 +325,11 @@ function sync_track_cameras() {
       connect_track_camera(name);
     }
   });
-  // Show them in replay order
-  wanted.forEach(function(name) {
-    $("#track-previews").append(g_replay.track[name].tile);
-  });
-  $("#no-track-cameras").toggleClass('hidden', wanted.length > 0).appendTo("#track-previews");
 }
 
 function connect_track_camera(name) {
-  let tile = $("<div class='track-tile'>"
-               + "<video autoplay muted playsinline disablepictureinpicture></video>"
-               + "<div class='track-tile-label'></div>"
-               + "</div>");
-  tile.find('.track-tile-label').text(name + ': waiting for the camera');
   let cam = g_replay.cameras.find(function(c) { return c.name == name; });
-  let entry = {remote: null, recorder: null, tile: tile, network: !!(cam && cam.network)};
+  let entry = {remote: null, recorder: null, network: !!(cam && cam.network)};
   g_replay.track[name] = entry;
   if (g_own_cameras[name]) {
     // One of this kiosk's own cameras: its picture is right here
@@ -424,130 +358,42 @@ function use_camera_stream(name, stream) {
   if (!entry) {
     return;
   }
-  let tile = entry.tile;
   if (entry.recorder) {
     entry.recorder.close();
   }
-  entry.recorder = new ReplayRecorder(stream, {
-    length_ms: length_for_camera(name),
-    on_resize: function(w, h) { tile.find('.track-tile-label').text(name + ': ' + w + 'x' + h); }});
+  entry.recorder = new ReplayRecorder(stream, {length_ms: length_for_camera(name)});
+  // If a replay is showing, recording starts when it's over.
   if (g_replay.state != 'playing') {
     entry.recorder.start();
   }
-  tile.find('.track-tile-label').text(name + ': connected');
-  tile.find('video')[0].srcObject = stream;
 }
 
-// ---------------- Setup ----------------
+// ---------------- Starting up ----------------
 
-// Shows the capture rate while recording, if it's poor.
-function report_capture_rate() {
-  let worst = null;
-  all_recorders().forEach(function(r) {
-    if (r.recording) {
-      let fps = r.capture_fps();
-      if (worst === null || fps < worst) {
-        worst = fps;
-      }
-    }
-  });
-  let poor = worst !== null && worst < 20;
-  $("#fps").toggleClass('hidden', !poor).text(poor ? 'rec ' + worst + ' fps' : '')
-    .css('background-color', worst < 10 ? 'red' : 'yellow');
-}
-
-var g_camera;
 // As a kiosk streaming track cameras: a TrackCameraStation for each, by name
 var g_own_cameras = {};
 
 $(function() {
-  if (window.g_replay_kiosk) {
-    // A kiosk (inc/replay-kiosk.inc): no setup screen; the kiosk's page
-    // beneath.  (No frame-rate warning: that's for replay.php's setup, not a
-    // TV.)
-    $("#interior").attr('src', g_replay_kiosk.inner_url);
-    // Each of this kiosk's cameras assigned a track camera (Kiosk Dashboard)
-    // sends its picture under that name, from whichever page the kiosk shows.
-    (g_replay_kiosk.cameras || []).forEach(function(cam, i) {
-      let video = $("<video autoplay muted playsinline disablepictureinpicture></video>")
-          .appendTo("#own-cameras")[0];
-      g_own_cameras[cam.name] = new TrackCameraStation({
-        name: cam.name,
-        client_id: 'kiosk-' + g_replay_kiosk.address + '-camera-' + (i + 1),
-        video: video,
-        prefer_label: cam.device,
-        on_stream: function(stream) { use_camera_stream(cam.name, stream); },
-      });
-      g_own_cameras[cam.name].start();
+  // The kiosk's own page, beneath
+  $("#interior").attr('src', g_replay_kiosk.inner_url);
+  // Each of this kiosk's cameras assigned a track camera (Kiosk Dashboard)
+  // sends its picture under that name, from whichever page the kiosk shows.
+  (g_replay_kiosk.cameras || []).forEach(function(cam, i) {
+    let video = $("<video autoplay muted playsinline disablepictureinpicture></video>")
+        .appendTo("#own-cameras")[0];
+    g_own_cameras[cam.name] = new TrackCameraStation({
+      name: cam.name,
+      client_id: 'kiosk-' + g_replay_kiosk.address + '-camera-' + (i + 1),
+      video: video,
+      prefer_label: cam.device,
+      on_stream: function(stream) { use_camera_stream(cam.name, stream); },
     });
-    if (g_replay_kiosk.replays) {
-      enter_track_mode();
-      listen_for_replay_messages();
-    }
-    console.log('Replay kiosk (re)loaded');
-    return;
-  }
-
-  $(window).on('resize', function(event) { on_setup(); });
-
-  // "Remote Camera" became "Track cameras"
-  try {
-    if (window.localStorage.getItem('derbynet-camera-replay') == 'remote') {
-      window.localStorage.setItem('derbynet-camera-replay', 'track');
-    }
-  } catch (e) {
-  }
-
-  g_camera = new CameraSource({
-    video: document.getElementById("preview"),
-    picker: $("#device-picker"),
-    remember_as: 'replay',
-    constraints: () => ({width: {ideal: $(window).width()},
-                         height: {ideal: $(window).height()}}),
-    extra_choices: [{value: 'track', label: 'Track cameras (from Settings)'}],
-    on_extra_choice: function() {
-      $("#no-camera-warning").addClass('hidden');
-      enter_track_mode();
-    },
-    on_stream: function(stream) {
-      $("#no-camera-warning").addClass('hidden');
-      use_local_stream(stream);
-    },
-    on_trouble: function(message) {
-      $("#no-camera-warning").empty().append(message).removeClass('hidden');
-    },
-    // Back to the setup screen, so it's clear which camera is in use now
-    on_device_lost: function() { on_setup(); },
+    g_own_cameras[cam.name].start();
   });
-  g_camera.start();
-
-  listen_for_replay_messages();
-  setInterval(report_capture_rate, 1000);
-  console.log('Replay page (re)loaded');
-});
-
-function on_proceed() {
-  $("#interior").attr('src', $("#inner_url").val());
-
-  if (document.getElementById('go-fullscreen').checked) {
-    if (screenfull.enabled) {
-      // Temporarily remove resize handler while switching to fullscreen, to
-      // avoid having to click "Proceed" again.
-      $(window).off('resize');
-      screenfull.request();
-      setTimeout(function() {
-          $(window).on('resize', function(event) { on_setup(); });
-        }, 2000);
-    }
+  if (g_replay_kiosk.replays) {
+    g_replaying = true;
+    sync_track_cameras();
+    listen_for_replay_messages();
   }
-
-  $("#replay-setup").hide('slide', {direction: 'down'});
-  $("#playback-background").hide('slide').removeClass('hidden');
-  $("#interior").removeClass('hidden');
-  $("#click-shield").removeClass('hidden');
-}
-
-function on_setup() {
-  $("#click-shield").addClass('hidden');
-  $("#replay-setup").show('slide', {direction: 'down'});
-}
+  console.log('Replay kiosk (re)loaded');
+});

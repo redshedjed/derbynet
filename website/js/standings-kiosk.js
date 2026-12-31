@@ -105,6 +105,20 @@ var g_standings_animator = {
   }
 };
 
+// The standings a kiosk's parameters choose, if any
+function entry_for_parameters(parameters) {
+  if (parameters.hasOwnProperty('key')) {
+    return find_catalog_entry(parameters.key);
+  } else if (parameters.hasOwnProperty('classid')) {
+    return find_catalog_entry(g_class_keys[parameters.classid]);
+  } else if (parameters.hasOwnProperty('rankid')) {
+    return find_catalog_entry(g_rank_keys[parameters.rankid]);
+  } else if (parameters.hasOwnProperty('catalog-entry')) {
+    return parameters['catalog-entry'];
+  }
+  return false;
+}
+
 function on_new_catalog_choice(entry) {
   g_standings_animator.catalog_entry = entry;
   changed = true;
@@ -119,30 +133,35 @@ function on_new_catalog_choice(entry) {
     clearTimeout(g_standings_animator.reveal_timeout);
     g_standings_animator.reveal_timeout = false;
   }
+  // Nothing to show yet: say so, rather than an empty table
+  var none = select_standings_by_catalog_entry(entry).length == 0;
+  $(".main_table").toggleClass('hidden', none);
+  $("#standings-waiting").toggleClass('hidden', !none);
   g_standings_animator.autoreveal();
-}  
+}
 
 $(function() {
   
   $("tr").not(".headers").addClass('hidden');
 
   KioskPoller.param_callback = function(parameters) {
-    var entry;    // {name:, key:, presentation: }
-    if (parameters.hasOwnProperty('key')) {
-      entry = find_catalog_entry(parameters.key);
-    } else if (parameters.hasOwnProperty('classid')) {
-      entry = find_catalog_entry(g_class_keys[parameters.classid]);
-    } else if (parameters.hasOwnProperty('rankid')) {
-      entry = find_catalog_entry(g_rank_keys[parameters.rankid]);
-    } else if (parameters.hasOwnProperty('catalog-entry')) {
-      entry = parameters['catalog-entry'];
-    }
+    var entry = entry_for_parameters(parameters);    // {name:, key:, presentation: }
 
     if (entry && g_standings_animator.catalog_entry &&
         entry.key != g_standings_animator.catalog_entry.key) {
       on_new_catalog_choice(entry);
     }
   };
+
+  // Start straight away with this kiosk's choice, or the first standings
+  var first = entry_for_parameters(window.g_kiosk_params || {})
+      || (g_standings_catalog.length > 0 ? g_standings_catalog[0] : false);
+  if (first) {
+    on_new_catalog_choice(first);
+  } else {
+    $(".main_table").addClass('hidden');
+    $("#standings-waiting").removeClass('hidden');
+  }
 
   // If there's no choice of what standings to display after a few seconds, then
   // pick a default.

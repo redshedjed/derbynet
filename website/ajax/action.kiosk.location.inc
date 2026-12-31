@@ -65,7 +65,6 @@ if (!have_permission(SET_UP_PERMISSION)) {
         $stmt = $db->prepare('UPDATE Kiosks SET name = :new WHERE name = :old');
         $stmt->execute(array(':new' => $new_name, ':old' => $old));
       }
-      // (Keeping anything else about the location, such as 'replays')
       $locations[$i]['name'] = $new_name;
       $locations[$i]['note'] = $note;
     }
@@ -92,14 +91,6 @@ if (!have_permission(SET_UP_PERMISSION)) {
       }
     }
     $locations = array_merge($reordered, $locations);  // any left out keep their places at the end
-  } else if ($op == 'replays') {
-    $i = location_index($locations, $name);
-    if ($i < 0) {
-      json_failure('no-such', 'No location named '.$name.'.');
-      $ok = false;
-    } else {
-      $locations[$i]['replays'] = !empty($_POST['on']);
-    }
   } else {
     json_failure('unknown-op', 'Unrecognized operation.');
     $ok = false;

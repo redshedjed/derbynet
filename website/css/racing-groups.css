@@ -141,7 +141,7 @@ li.aggregate > p {
   font-weight: var(--weight-semibold);
 }
 li.subgroup > p, .subgroup-color {
-  background-color: #FFF4CC;
+  background-color: var(--color-winner-bg);
 }
 li.partition > p, .partition-color {
   background-color: var(--gray-200);
@@ -182,7 +182,7 @@ div#new-group {
 /* Drop target under a dragged group or den */
 li.ui-droppable-hover, p.ui-droppable-hover, div.ui-droppable-hover,
 li.ui-droppable-hover p {
-  background-color: #E8EFF8;
+  background-color: var(--color-brand-tint);
   outline: 2px solid var(--color-brand);
 }
 
