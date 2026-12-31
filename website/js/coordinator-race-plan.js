@@ -70,6 +70,9 @@ var RP_STATUS = {
 };
 
 var g_race_plan_html = '';
+// For each plan entry (by queueid), its times and heats, as a line of HTML: shown
+// on the round's line in the Race Dashboard's list (js/coordinator-poll.js)
+var g_race_plan_rows = {};
 
 function render_race_plan(plan) {
   if (!plan || !plan.entries) return;
@@ -163,7 +166,7 @@ function render_race_plan(plan) {
   if (headline) {
     html += '<p class="rp-headline ' + headline_cls + '">' + $('<span/>').text(headline).html() + '</p>';
   }
-  html += '<ol class="rp-list">';
+  var rows = {};
   $.each(entries, function(i, e) {
     var x = info[i];
     var parts = [];
@@ -183,20 +186,14 @@ function render_race_plan(plan) {
         parts.push('expected ~' + rp_clock(x.start));
       }
     }
-    var name = e['class'] + ', Round ' + e.round;
-    var status = RP_STATUS[e.status] || '';
-    html += '<li class="rp-entry rp-' + e.status + '">'
-      + '<div class="rp-top">'
-      + '<span class="rp-name">' + $('<span/>').text(name).html() + '</span>'
-      + (status ? '<span class="rp-status">' + status + '</span>' : '')
-      + '</div>'
-      + '<div class="rp-detail">' + parts.join(' \u00b7 ')
-      + (e.status == 'done' || x.projected || e.status == 'racing' || e.status == 'paused'
-         ? ' ' + rp_chip(x.late, x.projected) : '')
-      + '</div>'
-      + '</li>';
+    rows[e.queueid] = {
+      detail: parts.join(' \u00b7 ')
+        + (e.status == 'done' || x.projected || e.status == 'racing' || e.status == 'paused'
+           ? ' ' + rp_chip(x.late, x.projected) : '')
+    };
   });
-  html += '</ol>';
+  g_race_plan_rows = rows;
+
 
   if (html != g_race_plan_html) {
     g_race_plan_html = html;

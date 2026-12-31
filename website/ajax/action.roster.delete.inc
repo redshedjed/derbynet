@@ -4,7 +4,8 @@ require_once('inc/aggregate_round.inc');
 require_once('inc/events.inc');
 require_once('inc/racing-state.inc');
 
-if (!have_permission(CONTROL_RACE_PERMISSION)) {
+// Deleting a round is for the Administrator (Delete Round, Race Dashboard)
+if (!have_permission(SET_UP_PERMISSION)) {
   json_not_authorized();
 } else if (!isset($_POST['roundid'])) {
   json_failure('missing_param', 'No roundid parameter');

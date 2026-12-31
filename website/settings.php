@@ -28,6 +28,7 @@ $schedules_exist = read_single_value('SELECT COUNT(*) FROM RaceChart'
 <link rel="stylesheet" type="text/css" href="css/mobile.css"/>
 <link rel="stylesheet" type="text/css" href="css/chooser.css"/>
 <link rel="stylesheet" type="text/css" href="css/settings.css"/>
+<link rel="stylesheet" type="text/css" href="css/timer-settings.css"/>
 <script type="text/javascript" src="js/jquery.js"></script>
 <script type="text/javascript" src="js/jquery-migrate.js"></script>
 <script type="text/javascript" src="js/ajax-setup.js"></script>
@@ -37,6 +38,9 @@ $schedules_exist = read_single_value('SELECT COUNT(*) FROM RaceChart'
 <script type="text/javascript" src="js/chooser.js"></script>
 <script type="text/javascript" src="js/settings.js"></script>
 <script type="text/javascript" src="js/track-cameras-settings.js"></script>
+<script type="text/javascript" src="js/timer-alive.js"></script>
+<script type="text/javascript" src="js/timer-settings.js"></script>
+<script type="text/javascript" src="js/timer-settings-modal.js"></script>
 <script type="text/javascript">
 // Returns a string identifying the directory at which browsing for photo
 // directories should start.  See js/settings.js' browse_for_photo_directory().
@@ -90,9 +94,21 @@ if (read_raceinfo('max-runs-per-car', 0) != 0) {
 
 <div class="page-content settings_page">
 <form id="settings_form">
-  <section class="settings_group card card-accent accent-during">
+  <!-- Everything about the timer is here; the Race Dashboard's and Timer
+       Testing's Settings links come to it -->
+  <section class="settings_group card card-accent accent-during" id="timer-group">
     <h2 class="card-title">Track and Timer</h2>
     <div class="settings_group_settings">
+      <p class="timer-buttons">
+        <a class="btn btn-secondary btn-sm" href="#" onclick="open_timer_window(); return false;"
+           title="The window that talks to the timer (keep it open while racing)">Timer Window</a>
+        <input type="button" class="btn btn-secondary btn-sm" value="Timer Settings"
+           title="The timer's own settings: port, model, gate and the like"
+           onclick="handle_timer_settings_button();"/>
+        <a class="btn btn-secondary btn-sm" href="timer-test.php">Test the Timer</a>
+        <a class="btn btn-secondary btn-sm" href="fake-timer.php" target="_blank"
+           title="Race without a timer: a page that acts as the timer (keep its tab open)">Fake Timer</a>
+      </p>
       <p>
         <input id="warn-no-timer" name="warn-no-timer" class="not-mobile"
                 type="checkbox"<?php if (warn_no_timer()) echo ' checked="checked"';?>/>
@@ -337,15 +353,15 @@ function photo_aspect_select($repo_name, $label, $choices) {
   <!-- Saved as they change, by js/track-cameras-settings.js; the inputs have
        no names, so the settings form leaves them alone. -->
   <section class="settings_group card card-accent accent-during" id="cameras-group">
-    <h2 class="card-title">Cameras</h2>
+    <h2 class="card-title">Cameras and Replays</h2>
     <div class="settings_group_settings">
       <p class="settings-hint">The track cameras, by name (Start, Finish, Side...): set them
         up here before race day, with or without any kiosks running.  When a kiosk is given
         its name on the <a href="kiosk-dashboard.php">Kiosk Dashboard</a>, each camera it
         has can be made one of these; it then streams that camera whatever it's showing.
-        Displays whose location has <b>Show replays</b> (Kiosk Editor) show the cameras
-        that are on, one after another, in this order.  Length, showings and speed follow
-        the Race Dashboard's Replay Settings unless set here.  A camera can instead be a
+        Displays whose page has <b>Show replays</b> ticked (Kiosk Dashboard or Scene Editor)
+        show the cameras that are on, one after another, in this order.  Length, showings
+        and speed follow <b>Replay playback</b> below unless set for a camera.  A camera can instead be a
         <b>network camera</b> (an IP camera with an RTSP address), served to the displays by
         a video hub: a Raspberry Pi with the "video" role.</p>
       <div class="track-cameras-scroll">
@@ -364,6 +380,37 @@ function photo_aspect_select($repo_name, $label, $choices) {
                onkeydown="if (event.key == 'Enter') { event.preventDefault(); on_add_track_camera(); }"/>
         <input type="button" class="btn btn-secondary btn-sm" value="Add Camera"
                onclick="on_add_track_camera();"/>
+      </p>
+      <p><b>Replay playback</b></p>
+      <p class="replay-playback">
+        <label for="replay-skipback">Length of each replay</label>
+        <!-- In milliseconds; must match as a string -->
+        <select id="replay-skipback" name="replay-skipback" data-wrapper-class="mselect-inline"><?php
+  $skipback = read_raceinfo('replay-skipback', '3000');
+  foreach (array(500, 1000, 1500, 2000, 2500, 3000, 3500, 4000, 4500, 5000, 6000) as $ms) {
+    echo "\n          <option value=\"$ms\"".($skipback == $ms ? ' selected="selected"' : '').'>'
+        .sprintf('%.1f', $ms / 1000).' seconds</option>';
+  } ?>
+        </select>
+      </p>
+      <p class="replay-playback">
+        <label for="replay-num-showings">Times each replay is shown</label>
+        <select id="replay-num-showings" name="replay-num-showings" data-wrapper-class="mselect-inline"><?php
+  $showings = read_raceinfo('replay-num-showings', '2');
+  foreach (array(1, 2, 3) as $n) {
+    echo "\n          <option value=\"$n\"".($showings == $n ? ' selected="selected"' : '').">$n</option>";
+  } ?>
+        </select>
+      </p>
+      <p class="replay-playback">
+        <label for="replay-rate">Playback speed</label>
+        <!-- As a percentage -->
+        <select id="replay-rate" name="replay-rate" data-wrapper-class="mselect-inline"><?php
+  $rate = read_raceinfo('replay-rate', '50');
+  foreach (array(10 => '0.1x', 25 => '0.25x', 50 => '0.5x (half speed)', 75 => '0.75x', 100 => '1x (real time)') as $pct => $text) {
+    echo "\n          <option value=\"$pct\"".($rate == $pct ? ' selected="selected"' : '').">$text</option>";
+  } ?>
+        </select>
       </p>
       <p><b>Replay displays</b></p>
       <ul id="replay-displays"></ul>
@@ -569,5 +616,6 @@ function photo_aspect_select($repo_name, $label, $choices) {
 
 <?php require('inc/chooser.inc'); ?>
 
+<?php require('inc/timer-settings-modal.inc'); ?>
 </body>
 </html>

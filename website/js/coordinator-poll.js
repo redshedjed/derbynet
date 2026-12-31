@@ -64,6 +64,8 @@ g_current_heat = {roundid: 0, heat: 0, hold_until: Date.now() - 1};
 // keep this signature that gives the roundids in each category, in order.
 // We only need to rewrite the round controls when this signature changes.
 g_rounds_layout = {'now-racing': ["force a first run"],
+                   'plan-rounds': [],
+                   'plan-order': [],
                    'ready-to-race': [],
                    'not-yet-scheduled': [],
                    'done-racing': [],
@@ -79,30 +81,8 @@ g_rounds_layout = {'now-racing': ["force a first run"],
 // opposed to user input.
 g_updating_current_round = false;
 
-// If any of the "new round" modals is open, we don't want to be
-// rewriting all the controls.  This boolean tells whether we have the
-// modal open.
-g_new_round_modal_open = false;
-
-// Each time a polling result arrives, we update this array describing the
-// rounds that have completed.  If the user clicks on the "Add New Round"
-// button, this array is used to populate both the choose_new_round_modal and
-// the new_round_modal dialogs.
-// Each entry is:
-//    {classid, class, round, roundid, name, aggregate, category, subgroups,
-//     heats_run,heats_scheduled,passed,racers_scheduled,racers_unscheduled,roster_size}
-g_completed_rounds = [];
-
 // Roundids of an aggregate rounds
 g_aggregate_rounds = [];
-
-function find_by_classid(classes, classid) {
-  for (var i = 0; i < classes.length; ++i) {
-    if (classes[i].classid == classid) {
-      return classes[i];
-    }
-  }
-}
 
 // Whether the current heat has racers but no times yet (from the timer or by
 // hand), and its name: Next Heat asks before leaving such a heat unraced.
@@ -315,11 +295,10 @@ function generate_scheduling_control_group(round, current, timer_state) {
       .append($("<div data-name=\"buttons\" class=\"block_buttons collapsible\"/>"));
   // Where the round stands, also without opening it
   control_group.find('h3.roundclass')
-    .after('<p class="round_status" data-name="round_status"></p>');
-
-  if (round['next-round']) {
-    control_group.find('h3.roundclass').append('<div class="next_tag">NEXT</div>');
-  }
+    .after('<p class="round_status" data-name="round_status"></p>'
+           + '<p class="plan_detail" data-name="plan_detail"></p>');
+  // Where it stands, in a word (update_round_lines)
+  control_group.find('h3.roundclass').append(' <span class="round_pill" data-name="pill"></span>');
 
   control_group.find(".collapsible").hide();
   control_group.on('click', function(event) {
@@ -418,12 +397,17 @@ function inject_into_scheduling_control_group(round, current, timer_state) {
   actions.empty();
   buttons.parent().removeClass('adjustment-needed');
 
+  var lanes_set = timer_state.lanes != '' && timer_state.lanes > 0;
+  var quoted_class = String(round['class']).replace(/"/g, '&quot;').replace(/'/g, "\\'");
   if (round.roundid == -1) {
     buttons.append('<input type="button"'
                    + ' onclick="handle_master_next_up()" value="Next Up"/>');
   } else {
+    var needs_redo = round.adjustments && round.adjustments.length > 0;
     if (round.heats_scheduled > 0 && round.heats_run == 0) {
-      if (round.adjustments && round.adjustments.length > 0) {
+      if (needs_redo) {
+        // A late arrival: the schedule has to be made again.  Part of running
+        // the race, so on the card for everyone.
         actions
           .append($('<div class="late-arrival-prompt"></div>')
                   .append('<p>The race schedule needs to be regenerated because:</p>')
@@ -431,29 +415,15 @@ function inject_into_scheduling_control_group(round, current, timer_state) {
                   .append('<p>Start by removing the existing race schedule.</p>'))
         .parent().addClass('adjustment-needed');
       }
-      // On the card when the schedule has to be redone (the prompt above
-      // says to start by removing it); otherwise with the other buttons
-      (round.adjustments && round.adjustments.length > 0 ? actions : buttons)
-        .append('<input type="button"'
-                     + ' onclick="handle_unschedule_button(' + round.roundid
-                     + ', \'' + String(round['class']).replace(/"/g, '&quot;').replace(/'/, "\\'") + '\', '
-                     + round.round + ')"'
-                     + ' value="Unschedule Heats"/>');
-    }
-    if (round.heats_scheduled == 0 && round.unscheduled > 0) {
-      if (timer_state.lanes != '' && timer_state.lanes > 0) {
-        // Each racer runs in each lane as many times as Settings says
-        actions.append('<input type="button"'
-                       + ' onclick="handle_schedule_submit(' + round.roundid + ')"'
-                       + ' value="Schedule Heats"/>');
-      } else {
-        actions.append("<p>Can't schedule heats, because the number of lanes hasn\'t" +
-                       " been determined.<br/>" +
-                       "Enter the number of lanes on the " +
-                       "<a href='settings.php'>Settings</a> page.</p>");
+      if (needs_redo || g_is_admin) {
+        (needs_redo ? actions : buttons)
+          .append('<input type="button"'
+                  + ' onclick="handle_unschedule_button(' + round.roundid
+                  + ', \'' + quoted_class + '\', ' + round.round + ')"'
+                  + ' value="Unschedule Heats"/>');
       }
     }
-    if (round.adjustments && round.adjustments.length > 0 && round.heats_run > 0) {
+    if (needs_redo && round.heats_run > 0) {
       actions
         .append($('<div class="late-arrival-prompt"></div>')
                 .append('<p>The race schedule needs to be adjusted because:</p>')
@@ -465,41 +435,47 @@ function inject_into_scheduling_control_group(round, current, timer_state) {
         .parent().addClass('adjustment-needed');
     }
 
-    if (round.heats_scheduled == 0 && round.heats_run == 0 &&
-        (round.round > 1 || round.aggregate)) {
-      buttons.append('<input type="button"'
-                     + ' onclick="handle_delete_round_button(' + round.roundid
-                     + ', \'' + String(round['class']).replace(/"/g, '&quot;').replace(/'/, "\\'") + '\', '
-                     + round.round + ')"'
-                     + ' value="Delete Round"/>');
+    var needs_schedule = round.heats_scheduled == 0;
+    if (needs_schedule && !lanes_set) {
+      actions.append("<p>Can't make heats yet: the number of lanes isn't set"
+                     + (g_is_admin ? " (<a href='settings.php#timer-group'>Settings</a>)." : ".")
+                     + "</p>");
+    } else if (current.use_master_sched) {
+      // An interleaved schedule races its rounds together (Next Up)
+      if (needs_schedule && round.unscheduled > 0) {
+        actions.append('<input type="button"'
+                       + ' onclick="handle_schedule_submit(' + round.roundid + ')"'
+                       + ' value="Schedule Heats"/>');
+      }
+    } else if (round.roundid != current.roundid && !needs_redo) {
+      // Load Round: brings it up at its next heat without results, or heat 1;
+      // makes its heats first if it has none
+      var can_load = !needs_schedule || round.unscheduled > 0;
+      actions.append($('<input type="button" class="load-round-button" value="Load Round"/>')
+                     .attr('onclick', 'handle_load_round_button(' + round.roundid + ', '
+                           + (needs_schedule ? 'true' : 'false') + ')')
+                     .prop('disabled', !can_load)
+                     .attr('title', !can_load ? 'No racers are checked in for this round yet'
+                           : needs_schedule ? 'Make its heats and bring it up, with racing off'
+                           : round.heats_run >= round.heats_scheduled
+                           ? 'Bring it up at heat 1 (it has finished), with racing off'
+                           : round.heats_run > 0 ? 'Bring it up at its next heat, with racing off'
+                           : 'Bring it up at heat 1, with racing off'));
     }
 
-    if (round.roundid != current.roundid) {
-      // TODO: Don't offer 'race' choice for single roundid under master scheduling
-      if (round.heats_run > 0) {
+    if (g_is_admin) {
+      if (round.heats_scheduled == 0 && round.heats_run == 0 &&
+          (round.round > 1 || round.aggregate)) {
         buttons.append('<input type="button"'
-                       + ' onclick="handle_make_changes_button(' + round.roundid + ')"'
-                       + ' value="Make Changes"/>');
-      } else if (round.heats_scheduled > 0 && round.heats_run < round.heats_scheduled) {
-        actions.append('<input type="button"'
-                       + ' onclick="handle_race_button(' + round.roundid + ')"'
-                       + ' value="Race"/>');
+                       + ' onclick="handle_delete_round_button(' + round.roundid
+                       + ', \'' + quoted_class + '\', ' + round.round + ')"'
+                       + ' value="Delete Round"/>');
       }
-    }
-    if (round.heats_run > 0) {
+      if (round.heats_run > 0) {
         buttons.append('<input type="button"'
                        + ' onclick="handle_purge_button(' + round.roundid + ', ' + round.heats_run + ')"'
                        + ' value="Repeat Round"/>');
-    }
-
-    // TODO: AND there isn't already a next round or aggregate round with
-    // finishtimes...
-    // TODO: Un-generate a round?  GPRM allows deleting rounds, but
-    // apparently not the first round.
-    if (false && round.heats_scheduled > 0 && round.heats_run == round.heats_scheduled) {
-      buttons.append('<input type="button"'
-                     + ' onclick="show_new_round_modal(' + round.roundid + ')"'
-                     + ' value="New Round"/>');
+      }
     }
   }
 }
@@ -620,40 +596,6 @@ function calculate_totals(rounds) {
           heats_run: total_heats_run};
 }
 
-function offer_new_rounds(rounds, classes) {
-  if (g_new_round_modal_open) {
-    console.log("Skipping offer_new_rounds because g_new_round_modal_open is set");
-    return;
-  }
-
-  // What we really want to look at is the highest round for each
-  // class, and then decide whether that round was completed or not.
-
-  var highest_rounds = {};  // { classid => highest_round }
-  for (var i = 0; i < rounds.length; ++i) {
-    var round = rounds[i];
-    var classid = round.classid;
-    if (highest_rounds[classid] ? highest_rounds[classid].round < round.round : true) {
-      highest_rounds[classid] = round;
-    }
-  }
-
-  var completed_rounds = [];
-  for (var classid in highest_rounds) {
-    var round = highest_rounds[classid];
-    if (round.heats_scheduled > 0 && round.heats_scheduled == round.heats_run) {
-      var cl = find_by_classid(classes, classid);
-      round.subgroups = cl.subgroups;
-      completed_rounds.push(round);
-    }
-  }
-
-  g_completed_rounds = completed_rounds;
-
-  // Show or hide the block with the "Add New Rounds" button
-  $("#add-new-rounds-button").toggleClass("hidden", completed_rounds.length == 0);
-}
-
 // The "Next:" line at the top of the dashboard, saying what to do next to
 // get the race going: set lanes, schedule a round, race it, turn racing on.
 // Hidden while racing.
@@ -674,15 +616,19 @@ function update_next_step(json) {
   } else if (current_has_heats) {
     next = "Turn <b>Racing</b> on (the switch at the left) to run the heats." + simulate;
   } else if (to_race.length > 0) {
-    next = "Press <b>Race</b> on a scheduled round at the right.";
+    next = current.use_master_sched
+      ? "Press <b>Next Up</b> on the Interleaved Schedule below."
+      : "Press <b>Load Round</b> on a round below.";
   } else if (to_schedule.length > 0) {
-    next = "Press <b>Schedule Heats</b> on a round at the right to make its heats"
+    next = (current.use_master_sched
+            ? "Press <b>Schedule Heats</b> on a round below to make its heats"
+            : "Press <b>Load Round</b> on a round below: it makes the round's heats")
       + ($("#playlist-start").is(':visible')
          ? ", or press <b>Start Race Plan</b> to run the rounds in Race Plan order."
          : ".");
   } else if (rounds.some(r => r.heats_run > 0)) {
-    next = "All the scheduled heats are done.  Add the next round with"
-      + " <b>Add New Rounds</b>, or go on to present the awards.";
+    next = "All the scheduled heats are done.  The Administrator adds more rounds"
+      + " in Edit Race Plan; otherwise, go on to present the awards.";
   } else {
     next = "No racers are checked in yet: check them in on"
       + " <a href='checkin.php'>Race Check-In</a>.";
@@ -691,7 +637,20 @@ function update_next_step(json) {
     .toggleClass('hidden', next == '');
 }
 
+// The banner's Kiosk Scene picker (inc/banner.inc): turning racing on can
+// apply the racing scene, so follow the scene the server reports.  Not while
+// someone has the picker open or focused.
+function update_banner_scene(json) {
+  var sel = document.getElementById("banner-scene-select");
+  if (!sel || !json.hasOwnProperty("current-scene") || document.activeElement == sel) return;
+  var value = json["current-scene"] === "" ? "-1" : String(json["current-scene"]);
+  if (sel.value != value) sel.value = value;
+}
+
 function process_coordinator_poll_json(json) {
+  if (!$("#rounds-note").data('plan-note')) {
+    $("#rounds-note").data('plan-note', $("#rounds-note").html());  // (as the page has it)
+  }
   if (json['concerns']) {
     // When building a new roster (for a follow-on or aggregate round), there
     // may not be enough racers of a given group or subgroup to populate that
@@ -710,6 +669,7 @@ function process_coordinator_poll_json(json) {
   $("#now-racing-group-buttons").empty();
   update_for_current_round(json['current-heat']);
   update_for_last_heat(json);
+  update_banner_scene(json);
   note_current_heat_results(json);
   update_heat_arrows(json);
 
@@ -728,9 +688,25 @@ function process_coordinator_poll_json(json) {
       : 'not-yet-scheduled';
   }
 
-  offer_new_rounds(json.rounds, json['classes']);
-
-  $("#playlist-group").toggleClass('hidden', json['current-heat'].use_master_sched);
+  // The rounds in the Race Plan go in its order, at the top of the list (an
+  // interleaved schedule doesn't use the plan)
+  var use_master = json['current-heat'].use_master_sched;
+  var plan_entries = (!use_master && json['race-plan'] && json['race-plan'].entries) || [];
+  var in_plan = {};
+  plan_entries.forEach(function(e) { if (e.roundid) in_plan[e.roundid] = true; });
+  $.each(json.rounds, function(index, round) {
+    if (in_plan[round.roundid]) {
+      round.category = 'plan-rounds';
+    }
+  });
+  $("#playlist-group").toggleClass('interleaved', !!use_master);
+  $("#rounds-title").text(use_master ? 'Rounds' : 'Race Plan');
+  if (use_master) {
+    $("#rounds-note").text("The rounds race together, heat by heat, in the Interleaved"
+                           + " Schedule: Next Up brings up its next heat.");
+  } else if ($("#rounds-note").data('plan-note')) {
+    $("#rounds-note").html($("#rounds-note").data('plan-note'));
+  }
 
   if (json['current-heat'].use_master_sched) {
     var totals = calculate_totals(json.rounds);
@@ -749,6 +725,10 @@ function process_coordinator_poll_json(json) {
   }
 
   var layout = {'now-racing': [],
+                'plan-rounds': [],
+                // (the plan's order, and which of its rounds is current)
+                'plan-order': plan_entries.map(function(e) { return e.queueid + ':' + e.roundid; })
+                                .concat(['current:' + json['current-heat'].roundid]),
                 'ready-to-race': [],
                 'not-yet-scheduled': [],
                 'done-racing': [],
@@ -789,21 +769,7 @@ function process_coordinator_poll_json(json) {
         generate_scheduling_control_group(round, json['current-heat'], json['timer-state']);
       }
     });
-  }
-
-  if (json['current-heat'].use_master_sched) {
-    $("div.master_heat_reminder").remove();
-    $.each(json.rounds, function (index, round) {
-      // console.log(round);
-      if (round.heats_scheduled == 0) {
-        $("<div class='master_heat_reminder'></div>")
-          .append("<span class='master_heat_msg'>&nbsp;Not scheduled&nbsp;</span>")
-          .append("<img src='img/trouble_triangle_small.png'/>")
-          // On the round's name line, beside NEXT
-          .appendTo(
-          $("div.control_group.scheduling_control[data-roundid=" + round.roundid + "] h3.roundclass"));
-      }
-    });
+    arrange_plan_rows(plan_entries, json['current-heat']);
   }
 
   generate_timer_state_group(json['timer-state']);
@@ -834,6 +800,9 @@ function process_coordinator_poll_json(json) {
   update_next_step(json);
 
   render_race_plan(json['race-plan']);
+  update_round_lines(json);
+  $("#other-rounds-heading").toggleClass('hidden', plan_entries.length == 0 ||
+      (layout['ready-to-race'].length + layout['not-yet-scheduled'].length) == 0);
 
   // Finished rounds fold away; the fold shows how many there are
   $("#done-racing-fold").toggleClass('hidden', layout['done-racing'].length == 0)
@@ -850,15 +819,12 @@ function process_coordinator_poll_json(json) {
                                      !json['current-heat'].now_racing &&
                                      json.rounds.some(r => r['next-round'])));
 
-  // Hide the control group if there's nothing to show
-  $("#supplemental-control-group").toggleClass("hidden",
-                                               $("#add-new-rounds-button").hasClass("hidden"));
 }
 
 // Opens or closes the "Finished rounds" fold in the Rounds list
 function toggle_finished_rounds() {
-  var open = !$("#rounds-list").hasClass('show-finished');
-  $("#rounds-list").toggleClass('show-finished', open);
+  var open = !$("#playlist-group").hasClass('show-finished');
+  $("#playlist-group").toggleClass('show-finished', open);
   $("#done-racing-fold").attr('aria-expanded', open ? 'true' : 'false')
     .find('img').attr('src', open ? 'img/triangle_south.png' : 'img/triangle_east.png');
 }
@@ -901,3 +867,70 @@ $(function() {
   g_polling_interval = setInterval(coordinator_poll, 2000);
   coordinator_poll();
 });
+
+// The Race Plan's rows for rounds that aren't a card of their own: the round
+// now in progress (its card is at the top of the page) and rounds the plan
+// will make when it gets to them.  The plan's rounds are put in its order.
+function arrange_plan_rows(entries, current) {
+  var group = $("#plan-rounds-group");
+  group.children(".plan_only").remove();
+  entries.forEach(function(e) {
+    var row = e.roundid && e.roundid != current.roundid
+        ? group.children(".scheduling_control[data-roundid=" + e.roundid + "]") : $();
+    if (row.length == 0) {
+      row = $("<div class='control_group scheduling_control plan_only'/>")
+        .append($("<h3 class='roundclass'/>").text(e['class'] + ', Round ' + e.round)
+                .append(" <span class='round_pill' data-name='pill'></span>"))
+        .append("<p class='round_status' data-name='round_status'></p>")
+        .append("<p class='plan_detail' data-name='plan_detail'></p>");
+      if (e.roundid) {
+        row.attr('data-plan-roundid', e.roundid);
+      }
+    }
+    row.attr('data-queueid', e.queueid).appendTo(group);
+  });
+}
+
+// A round's status, in a word, for its pill: [text, class]
+function round_pill(round, current, plan_status) {
+  if (round.roundid == current.roundid) {
+    return current.now_racing ? ['Racing', 'racing'] : ['Loaded', 'loaded'];
+  }
+  if (round.heats_scheduled > 0 && round.heats_run >= round.heats_scheduled) return ['Done', 'done'];
+  if (round.heats_run > 0) return ['Started', 'paused'];
+  if (plan_status == 'next' || round['next-round']) return ['Next', 'next'];
+  if (round.heats_scheduled == 0) return ['Not scheduled', 'unscheduled'];
+  return ['Scheduled', 'scheduled'];
+}
+
+function set_pill(el, pill) {
+  el.text(pill[0]).attr('class', 'round_pill pill-' + pill[1]);
+}
+
+// Every round line's pill, and the Race Plan's times for each of its rounds
+// (render_race_plan, in js/coordinator-race-plan.js)
+function update_round_lines(json) {
+  var current = json['current-heat'];
+  var entries = (!current.use_master_sched && json['race-plan'] && json['race-plan'].entries) || [];
+  var plan_by_round = {};
+  entries.forEach(function(e) { if (e.roundid) plan_by_round[e.roundid] = e; });
+  $.each(json.rounds, function(i, round) {
+    var e = plan_by_round[round.roundid];
+    set_pill($(".rounds_list .scheduling_control[data-roundid=" + round.roundid + "] [data-name=pill]"),
+             round_pill(round, current, e ? e.status : null));
+  });
+  entries.forEach(function(e) {
+    var row = $("#plan-rounds-group [data-queueid=" + e.queueid + "]");
+    if (row.hasClass('plan_only')) {
+      var is_current = e.roundid && e.roundid == current.roundid;
+      set_pill(row.find("[data-name=pill]"),
+               is_current ? (current.now_racing ? ['Racing', 'racing'] : ['Loaded', 'loaded'])
+                          : e.status == 'done' ? ['Done', 'done'] : ['Planned', 'planned']);
+      row.find("[data-name=round_status]").text(
+        is_current ? e.heats_run + ' of ' + (e.heats_scheduled || '?') + ' heats run.  It\'s the round in progress, at the top.'
+                   : e.roundid ? '' : 'Not made yet: the Race Plan makes it when it gets to it');
+    }
+    var info = g_race_plan_rows[e.queueid];
+    row.find("[data-name=plan_detail]").html(info ? info.detail : '');
+  });
+}

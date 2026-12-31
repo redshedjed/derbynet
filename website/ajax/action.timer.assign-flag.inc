@@ -8,7 +8,8 @@
 
 require_once('inc/timer-config.inc');
 
-if (!have_permission(CONTROL_RACE_PERMISSION)) {
+// The timer's settings are for the Administrator, as is the Timer window
+if (!have_permission(SET_UP_PERMISSION)) {
   json_not_authorized();
   return true;  // A falsy result would make action.php report "Unrecognized action"
 }

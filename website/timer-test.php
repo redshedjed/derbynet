@@ -3,6 +3,7 @@
 require_once('inc/data.inc');
 session_write_close();
 require_once('inc/banner.inc');
+require_once('inc/authorize.inc');
 require_once('inc/locked.inc');
 require_once('inc/json-current-heat.inc');
 require_once('inc/json-timer-state.inc');
@@ -28,6 +29,7 @@ $timer_state_status = expand_timer_state_status(new TimerState());
 <script type="text/javascript" src="js/ajax-setup.js"></script>
 <script type="text/javascript" src="js/modal.js"></script>
 <script type="text/javascript" src="js/timer-settings.js"></script>
+<script type="text/javascript" src="js/timer-settings-modal.js"></script>
 <script type="text/javascript" src="js/timer-test.js"></script>
 <script type="text/javascript">
 $(function() {
@@ -66,9 +68,11 @@ $(function() {
     <h3 class="card-title">Timer Status</h3>
     <p><b id="timer_status_text">Timer status not yet updated</b></p>
     <div id="timer-details"></div>
+    <?php if (have_permission(SET_UP_PERMISSION)) { /* the timer's settings are set-up */ ?>
     <div id="timer_settings_button_div" class="block_buttons">
       <input type="button" value="Timer Settings" onclick="handle_timer_settings_button()"/>
     </div>
+    <?php } ?>
   </div>
 </div>
 
@@ -81,17 +85,16 @@ $(function() {
 </div>
 
 <div id="now-racing" class="card card-accent accent-during">
-  <label id="n-lanes-label" for="n-lanes">Number of lanes on the track:</label>
-  <input id="n-lanes" name="n-lanes" type="number" class="not-mobile" min="0" max="20"
-         value="<?php echo get_lane_count(); ?>"/>
-  <div>
-    <input id="reverse-lanes" name="reverse-lanes" class="not-mobile"
-           type="checkbox"<?php if (read_raceinfo_boolean('reverse-lanes')) echo ' checked="checked"';?>/>
-    <label id="reverse-lanes-label" for="reverse-lanes">Number lanes in reverse</label>
-    <p class="reverse-lanes-hint">Tick this if a test heat's lane 1 time shows up
-      under the lane marked 4 on the track (the timer numbers lanes the other way).</p>
-  </div>
-
+  <!-- Set on the Settings page (Track and Timer), the one place for them -->
+  <input type="hidden" id="n-lanes" value="<?php echo get_lane_count(); ?>"/>
+  <p class="lanes-summary">The track has <b><?php echo get_lane_count(); ?></b> lanes<?php
+    if (read_raceinfo_boolean('reverse-lanes')) echo ', numbered in reverse'; ?>.
+    <?php if (have_permission(SET_UP_PERMISSION)) { ?>
+    <a href="settings.php#timer-group">Change in Settings</a>
+    <?php } ?></p>
+  <p class="reverse-lanes-hint">If a test heat's lane 1 time shows up under the lane marked
+    <?php echo max(get_lane_count(), 1); ?> on the track, the timer numbers lanes the other way:
+    tick <b>Number lanes in reverse</b> in Settings.</p>
   <input type="hidden" id="unused-lane-mask" name="unused-lane-mask"
            value="<?php echo read_raceinfo('tt-mask', read_raceinfo('unused-lane-mask', 0)); ?>"/>
 
@@ -116,28 +119,7 @@ $(function() {
 </div><!-- now-racing -->
 </div><!-- timer_test_page -->
 
-<div id='timer_settings_modal' class='modal_dialog wide_modal hidden block_buttons'>
-  <h3>Timer Settings</h3>
-  <p id="timer_settings_timer"></p>
-  <p id="timer_settings_hint">Changes take effect right away, and are remembered.</p>
-  <p id="timer_settings_empty" class="hidden">No settings to show yet.
-    They appear here once a timer has connected.</p>
-
-  <div id='timer_settings_port_and_device'>
-    <div id='timer_settings_port'>
-      <select></select>
-      <div class="setting-status" role="status"></div>
-    </div>
-    <div id='timer_settings_device'>
-      <select></select>
-      <div class="setting-status" role="status"></div>
-    </div>
-  </div>
-
-  <div id="timer_settings_modal_flags"></div>
-  <input type="button" value="Close"
-      onclick='close_modal("#timer_settings_modal");'/>
-</div>
+<?php require('inc/timer-settings-modal.inc'); ?>
 
 </body>
 </html>

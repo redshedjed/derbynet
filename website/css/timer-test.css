@@ -75,21 +75,6 @@ div.test-control #log-location {
 
 /* ---------------- Lanes ---------------- */
 
-#n-lanes-label {
-  margin-right: var(--space-2);
-  font-size: var(--text-base);
-}
-#n-lanes {
-  width: 4em;
-  font-size: var(--text-lg);
-}
-#reverse-lanes {
-  margin: var(--space-2) var(--space-1) 0 0;
-}
-#reverse-lanes-label {
-  font-size: var(--text-base);
-}
-
 table#lanes {
   margin: var(--space-3) 0;
   border-collapse: collapse;
@@ -161,38 +146,14 @@ table#lanes td.time {
   }
 }
 
-#timer_settings_modal {
-  top: 10px;
-  width: 720px;
-  max-width: 94vw;
-  box-sizing: border-box;
-}
-#timer_settings_modal h3 {
-  margin: 0 0 var(--space-1) 0;
-  text-align: center;
-}
-#timer_settings_timer,
-#timer_settings_hint,
-#timer_settings_empty {
-  margin: 0 0 var(--space-3) 0;
-  text-align: center;
-  color: var(--color-text-muted);
-}
-#timer_settings_timer {
-  margin-bottom: var(--space-1);
-  font-weight: var(--weight-semibold);
-  color: var(--color-text);
-}
-#timer_settings_port,
-#timer_settings_device {
-  display: inline-block;
-  width: 49%;
-}
-
-
 /* Under "Number lanes in reverse": when to tick it */
 p.reverse-lanes-hint {
   margin: var(--space-1) 0 var(--space-2) 0;
   font-size: var(--text-sm, 0.875rem);
   color: var(--color-text-muted);
+}
+
+/* The number of lanes (set on the Settings page) */
+p.lanes-summary {
+  margin: 0 0 var(--space-1) 0;
 }

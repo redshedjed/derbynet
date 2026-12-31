@@ -15,23 +15,6 @@ g_current_heat_racers = new Array();
 // opposed to user input.
 g_updating_current_round = false;
 
-// If any of the "new round" modals is open, we don't want to be
-// rewriting all the controls.  This boolean tells whether we have the
-// modal open.
-g_new_round_modal_open = false;
-
-// Each time a polling result arrives, we update this array describing the
-// rounds that have completed.  If the user clicks on the "Add New Round"
-// button, this array is used to populate both the choose_new_round_modal and
-// the new_round_modal dialogs.
-g_completed_rounds = [];
-
-// Roundids of an aggregate rounds
-g_aggregate_rounds = [];
-// {classid:, class:, by-subgroup:} for each aggregate class for which a
-// first round could be created
-g_ready_aggregate_classes = [];
-
 // Controls for current racing group:
 
 function handle_start_race_button() {
@@ -213,7 +196,8 @@ function handle_discard_results_button() {
 // times each racer runs in each lane comes from Settings (Racing and
 // Scoring), unless n_times_per_lane is given.  then_race: and make it the
 // round being raced.
-function handle_schedule_submit(roundid, n_times_per_lane, then_race) {
+// Schedule Heats (an interleaved schedule's rounds)
+function handle_schedule_submit(roundid, n_times_per_lane) {
     var data = {action: 'schedule.generate',
                 roundid: roundid};
     if (n_times_per_lane) {
@@ -227,9 +211,6 @@ function handle_schedule_submit(roundid, n_times_per_lane, then_race) {
                 alert("Unsuccessful scheduling: " + data.outcome.description);
               }
               process_coordinator_poll_json(data);
-              if (then_race && data.outcome.summary == "success") {
-                handle_race_button(roundid);
-              }
             }
            });
 }
@@ -253,15 +234,36 @@ function handle_reschedule_button(button, roundid) {
          });
 }
 
-function handle_race_button(roundid) {
+// Load Round: makes the round the current one, with racing off (the Racing
+// switch turns it on).  The server picks the heat: the first one without
+// results, or heat 1 if they all have results.  A round without heats yet
+// gets them first.
+function handle_load_round_button(roundid, needs_schedule) {
+  var load = function() {
     $.ajax(g_action_url,
            {type: 'POST',
             data: {action: 'heat.select',
                    roundid: roundid,
-                   heat: 1,
-                   now_racing: 1},
+                   now_racing: 0},
             success: function(json) { process_coordinator_poll_json(json); }
-            });
+           });
+  };
+  if (!needs_schedule) {
+    load();
+    return;
+  }
+  $.ajax(g_action_url,
+         {type: 'POST',
+          data: {action: 'schedule.generate', roundid: roundid},
+          success: function(data) {
+            if (data.outcome.summary != 'success') {
+              alert("Couldn't make this round's heats: " + data.outcome.description);
+              process_coordinator_poll_json(data);
+              return;
+            }
+            load();
+          }
+         });
 }
 
 function handle_unschedule_button(roundid, classname, round) {
@@ -294,17 +296,6 @@ function handle_delete_round_button(roundid, classname, round) {
     });
 }
 
-function handle_make_changes_button(roundid) {
-    $.ajax(g_action_url,
-           {type: 'POST',
-            data: {action: 'heat.select',
-                   roundid: roundid,
-                   heat: 1,
-                   now_racing: 0},
-            success: function(json) { process_coordinator_poll_json(json); }
-           });
-}
-
 function handle_purge_button(roundid, heats_run) {
   var control_group = $("div[data-roundid=\"" + roundid + "\"]");
   $("#purge_round_name").text(control_group.find(".roundclass").text());
@@ -325,159 +316,6 @@ function handle_purge_button(roundid, heats_run) {
     });
     return false;
   });
-}
-
-function show_choose_new_round_modal() {
-  populate_new_round_modals();
-
-  // There's no submit, or even a form, in this modal; just a bunch
-  // of buttons with their own actions:
-  //
-  // - handle_new_round_follow_on to create a follow-on round to an existing round
-  // - handle_new_round_aggregate_class to create a first round for an existing aggregate class
-  // - handle_new_round_make_aggregate to create an aggregate round ("Grand Final")
-  show_modal("#choose_new_round_modal", function(event) {
-    return false;
-  });
-}
-
-// When the "aggregate-by" checkbox changes, slide to hide or show
-// constituent-rounds div
-function on_aggregate_by_change() {
-  $("#constituent-rounds").css('margin-left',
-                               $("#aggregate-by-checkbox").is(':checked') ? '-500px' : '0px');
-  update_bucketed_checkbox(!$("#aggregate-by-checkbox").is(':checked'));
-}
-
-function update_bucketed_checkbox(for_group) {
-  $("#bucketed-checkbox")
-    .attr('data-on-text',
-          $("#bucketed-checkbox").attr(for_group ? 'data-group-text' : 'data-subgroup-text'));
-  flipswitch_refresh($("#bucketed-checkbox"));
-}
-
-
-// Create a follow-on round to an existing round.
-function handle_new_round_follow_on(roundid) {
-  console.log('follow-on for roundid=' + roundid);  // TODO
-  close_modal_leave_background("#choose_new_round_modal");
-  $("#new-round-modal div").removeClass("hidden");
-  $(".aggregate-only").addClass("hidden");
-  $("#new-round-modal #new_round_roundid").val(roundid);
-
-  update_bucketed_checkbox(/* for_group */ false);
-  $("#new-round-modal #bucketed-checkbox")
-    .prop('checked', false)
-    .trigger("change", true)
-    .toggleClass('hidden',
-                 !g_use_subgroups &&
-                 g_aggregate_rounds.includes(roundid));
-
-  show_modal("#new-round-modal", function(event) {
-    on_submit_new_round_follow_on(roundid);
-    return false;
-  });
-}
-
-function on_submit_new_round_follow_on(roundid) {
-  close_modal("#new-round-modal");
-  $.ajax(g_action_url,
-         {type: 'POST',
-          data: {action: 'roster.new',
-                 roundid: roundid,
-                 top: Number($("#new-round-top").val()),
-                 bucketed: $("#bucketed-checkbox").prop('checked') ? 1 : 0},
-          success: function(data) {
-            process_coordinator_poll_json(data); }
-         });
-}
-
-// Manufacture a new aggregate round (ephemeral aggregate class) from top
-// finishers in several completed rounds.
-function handle_new_round_make_aggregate() {
-  close_modal_leave_background("#choose_new_round_modal");
-  $("#new-round-modal div").removeClass("hidden");
-  $("#aggregate-by-div").toggleClass('hidden', !g_use_subgroups);
-  if (!g_use_subgroups) {
-    $('#aggregate-by-checkbox').prop('checked', false);
-  } else if (g_completed_rounds.length == 1 &&
-             g_completed_rounds[0].subgroups.length > 1) {
-    console.log('single round completed');
-    // Single round completed
-    $('#aggregate-by-checkbox').prop('checked', true);
-    flipswitch_refresh($('#aggregate-by-checkbox'));
-    on_aggregate_by_change();
-  }
-
-  update_bucketed_checkbox(/* for_group */ true);
-
-  g_new_round_modal_open = true;
-  show_modal("#new-round-modal", function(event) {
-    on_submit_new_round_make_aggregate();
-    return false;
-  });
-}
-
-function on_submit_new_round_make_aggregate() {
-  g_new_round_modal_open = false;
-  close_modal("#new-round-modal");
-  $.ajax(g_action_url,
-         {type: 'POST',
-          data:  'action=roster.new&' +
-                 $("#new-round-common input").serialize() + '&' +
-                 $("#agg-classname-div input").serialize() + '&' +
-                ($("#aggregate-by-checkbox").is(':checked')
-                 ? $("#constituent-subgroups input").serialize()
-                 : $("#constituent-rounds input").serialize()),
-          success: function(data) { process_coordinator_poll_json(data); }
-         });
-}
-
-// Create first round for a pre-defined aggregate class
-function handle_new_round_aggregate_class(classid, by_subgroup) {
-  close_modal_leave_background("#choose_new_round_modal");
-  $("#new-round-modal div").removeClass("hidden");
-  $("div.for-choosing-constituents").addClass("hidden");
-  $("#agg-classname-div").addClass("hidden");
-  g_new_round_modal_open = true;
-
-  update_bucketed_checkbox(/* for_group */ !by_subgroup);
-
-  show_modal("#new-round-modal", function(event) {
-    on_submit_new_round_aggregate_class(classid);
-    return false;
-  });
-}
-
-function on_submit_new_round_aggregate_class(classid) {
-  close_modal("#new-round-modal");
-  g_new_round_modal_open = false;
-
-  $.ajax(g_action_url,
-         {type: 'POST',
-          data: {action: 'roster.new',
-                 classid: classid,
-                 top: $("#new-round-top").val(),
-                 bucketed: $("#bucketed-checkbox").prop('checked') ? 1 : 0},
-          success: function(data) {
-            process_coordinator_poll_json(data); }
-         });
-}
-
-function show_replay_settings_modal() {
-    show_modal("#replay_settings_modal", function(event) {
-        handle_replay_settings_submit();
-        return false;
-    });
-}
-
-function handle_replay_settings_submit() {
-    close_modal("#replay_settings_modal");
-    $.ajax(g_action_url,
-           {type: 'POST',
-            data: $("#replay_settings_modal form").serialize(),
-            success: function(data) { process_coordinator_poll_response(data); }
-           });
 }
 
 function handle_master_next_up() {
@@ -509,118 +347,4 @@ function clear_notifications() {
   $("#notifications p").remove();
   $("#notifications").addClass('hidden');
   return false;
-}
-
-function populate_new_round_modals() {
-  // Each round in completed_rounds is the highest round for its class and all
-  // its heats have been run.
-  var completed_rounds = g_completed_rounds.slice(0);  // Copy the array
-
-  var add_aggregate = completed_rounds.length > 1 ||
-      // A subgroup-based aggregate round could run after a single round involving
-      // multiple subgroups.
-      (g_use_subgroups && completed_rounds.length == 1 &&
-       completed_rounds[0].subgroups.length > 1);
-
-  var modal = $("#choose_new_round_modal");
-  modal.empty();
-  var constituent_rounds_div = $("#constituent-rounds").empty();
-  var constituent_subgroups_div = $("#constituent-subgroups").empty();
-  while (completed_rounds.length > 0) {
-    var roundno = completed_rounds[0].round;
-    modal.append('<h3>Add Round ' + (roundno + 1) + '</h3>');
-    var i = 0;
-    while (i < completed_rounds.length) {
-      if (completed_rounds[i].round == roundno) {
-        var round = completed_rounds[i];
-        console.log(round);
-        // For completed rounds, offer a button to generate a follow-on round
-        var button = $('<input type="button"/>');
-        button.attr('value', round['class']);
-        // Although syntactically it looks like a new round variable is created
-        // each time through the loop, it's actually just one variable that's
-        // reused/assigned each time.  Capturing that reused variable in the on-click
-        // function won't work, so, we need to record the current roundid on
-        // the button itself.
-        button.attr('data-roundid', round.roundid);
-        button.on('click', function(event) {
-          handle_new_round_follow_on($(this).attr('data-roundid'));
-        });
-        modal.append(button);
-
-        // A completed round can also be incorporated into a new aggregate round
-        constituent_rounds_div.append(
-          $('<div class="flipswitch-div"></div>')
-            .append($('<label class="aggregate-label"/>')
-                    .attr('for', 'classid_' + round.classid)
-                    .text(round['class']))
-            .append($('<input type="checkbox" class="flipswitch" checked="checked"/>')
-                    .attr('id', 'classid_' + round.classid)
-                    .attr('name', 'classid_' + round.classid)));
-
-        // A completed round gives subgroups to choose from
-        for (var ri = 0; ri < round.subgroups.length; ++ri) {
-          var subgroup = round.subgroups[ri];
-          
-          constituent_subgroups_div.append(
-            $('<div class="flipswitch-div"></div>')
-              .append($('<label class="aggregate-label"/>')
-                      .attr('for', 'rankid_' + subgroup.rankid)
-                      .text(subgroup.name))
-              .append($('<input type="checkbox" class="flipswitch" checked="checked"/>')
-                      .attr('id', 'rankid_' + subgroup.rankid)
-                      .attr('name', 'rankid_' + subgroup.rankid)));
-        }
-        
-        completed_rounds.splice(i, 1);
-      } else {
-        ++i;
-      }
-    }
-  }
-
-  if (add_aggregate) {
-    modal.append('<h3>Add Aggregate Round</h3>');
-    for (var i = 0; i < g_ready_aggregate_classes.length; ++i) {
-      // If there's only one round completed, then only by-subgroup aggregates
-      // could possibly be next.
-      if (completed_rounds.length > 1 || g_ready_aggregate_classes[i]['by-subgroup']) {
-        var agg = g_ready_aggregate_classes[i];
-        var button = $('<input type="button"/>');
-        button.attr('value', agg['class']);
-        button.attr('data-classid', agg.classid);
-        button.attr('data-by-subgroup', agg['by-subgroup']);
-        button.on('click', function(event) {
-          handle_new_round_aggregate_class(
-            $(this).attr('data-classid'),
-            $(this).attr('data-by-subgroup'));
-        });
-        modal.append(button);
-      }
-
-      // Aggregate rounds ready for scheduling can also be incorporated as
-      // non-racing constituents for a new aggregate round.
-      if (!g_ready_aggregate_classes[i]['by-subgroup']) {
-        var id = 'classid_' + g_ready_aggregate_classes[i]['classid'];
-        constituent_rounds_div.append(
-          $('<div class="flipswitch-div"></div>')
-            .append($('<label class="aggregate-label"/>')
-                    .attr('for', id)
-                    .text(g_ready_aggregate_classes[i]['class']))
-            // leave these unchecked by default
-            .append($('<input type="checkbox" class="flipswitch"/>')
-                    .attr('id', id)
-                    .attr('name', id)));
-      }
-    }
-    var button = $('<input type="button" value="Aggregate Round"/>');
-    button.on('click', function(event) { handle_new_round_make_aggregate(); });
-    modal.append(button);
-
-    flipswitch($("#constituent-div").find("input[type='checkbox']"));
-  }
-  
-  modal.append('<h3>&nbsp;</h3>');
-  modal.append('<input type="button" value="Cancel"'
-               + ' onclick=\'close_modal("#choose_new_round_modal");\'/>');
 }

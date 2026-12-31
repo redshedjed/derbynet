@@ -333,6 +333,11 @@ g_kiosk_page_handlers['kiosks/award-presentations.kiosk'] = {
 //////////////////////////////////////////////////////////////////////////
 // live-camera
 //////////////////////////////////////////////////////////////////////////
+// The track cameras (Settings > Cameras), as last fetched: the cards are
+// redrawn whenever a setting changes, and drawing the Camera choice from this
+// at once keeps it from flashing up empty and unstyled while they're fetched.
+var g_live_camera_list = null;
+
 g_kiosk_page_handlers['kiosks/live-camera.kiosk'] = {
   // Parameters: { camera: (name) }.  One is always chosen: with none yet, the
   // first in the list is chosen and saved.
@@ -344,30 +349,48 @@ g_kiosk_page_handlers['kiosks/live-camera.kiosk'] = {
     select.on("change", function() {
       callback({camera: select.val()});
     });
-    // The track cameras come from Settings > Cameras
+    // cameras: the list, or null when it hasn't been fetched yet (then just
+    // the one chosen, if any, until it has)
+    var fill = function(cameras) {
+      select.empty().prop('disabled', cameras === null);
+      if (cameras === null) {
+        select.append($("<option/>").val(parameters.camera || '').text(parameters.camera || ''));
+        return;
+      }
+      cameras.forEach(function(cam) {
+        select.append($("<option/>").val(cam.name)
+                      .text(cam.name + (cam.enabled ? '' : ' (off)')));
+      });
+      if (parameters.camera) {
+        if (!cameras.some(function(cam) { return cam.name == parameters.camera; })) {
+          // Chosen once, since removed: keep showing it
+          select.append($("<option/>").val(parameters.camera)
+                        .text(parameters.camera + ' (removed)'));
+        }
+        select.val(parameters.camera);
+      } else if (cameras.length > 0) {
+        callback({camera: cameras[0].name});
+      } else {
+        select.append($("<option value=''/>").text('No track cameras (Settings > Cameras)'))
+          .prop('disabled', true);
+      }
+    };
+    fill(g_live_camera_list);
+    mobile_select(select);
+    // Fetched every time, in case they've changed; redrawn only if they have
     $.ajax('action.php',
            {type: 'GET',
             data: {query: 'replay.cameras'},
             success: function(data) {
-              (data.cameras || []).forEach(function(cam) {
-                select.append($("<option/>").val(cam.name)
-                              .text(cam.name + (cam.enabled ? '' : ' (off)')));
+              var cameras = (data.cameras || []).map(function(cam) {
+                return {name: cam.name, enabled: !!cam.enabled};
               });
-              if (parameters.camera) {
-                if (select.find("option").filter(function() {
-                      return $(this).val() == parameters.camera; }).length == 0) {
-                  // Chosen once, since removed: keep showing it
-                  select.append($("<option/>").val(parameters.camera)
-                                .text(parameters.camera + ' (removed)'));
-                }
-                select.val(parameters.camera);
-              } else if (data.cameras && data.cameras.length > 0) {
-                callback({camera: data.cameras[0].name});
-              } else {
-                select.append($("<option value=''/>").text('No track cameras (Settings > Cameras)'))
-                  .prop('disabled', true);
+              if (JSON.stringify(cameras) == JSON.stringify(g_live_camera_list)) {
+                return;
               }
-              mobile_select(select);
+              g_live_camera_list = cameras;
+              fill(cameras);
+              mobile_select_refresh(select);
             }});
   }
 };
